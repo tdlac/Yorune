@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<org.oxycblt.auxio.playback.ui.RoundModeMaskableFrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:padding="0dp"
+    app:shapeAppearance="@style/ShapeAppearance.Auxio.PlayerCard">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:padding="0dp">
+
+        <org.oxycblt.auxio.image.CoverView
+            android:id="@+id/cover"
+            style="@style/Widget.Auxio.Image.Full"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:padding="0dp"
+            android:scaleType="centerCrop"
+            app:enablePlaybackIndicator="false"
+            app:enableSelectionBadge="false"
+            app:shapeAppearance="@style/ShapeAppearance.Auxio.PlayerCard"
+            app:layout_constraintDimensionRatio="1:1"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"/>
+
+        <org.oxycblt.auxio.playback.ui.stepper.StepperOverlay
+            android:id="@+id/cover_fast_seek_overlay"
+            style="@style/Widget.Auxio.Image.Full"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:padding="0dp"
+            app:shapeAppearance="@style/ShapeAppearance.Auxio.PlayerCard"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintDimensionRatio="1:1"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</org.oxycblt.auxio.playback.ui.RoundModeMaskableFrameLayout>
+

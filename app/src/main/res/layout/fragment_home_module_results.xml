@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?attr/colorSurface"
+    android:transitionGroup="true"
+    tools:context=".home.modules.HomeModuleResultsFragment">
+
+    <org.oxycblt.auxio.ui.CoordinatorAppBarLayout
+        android:id="@+id/home_module_results_appbar"
+        style="@style/Widget.Auxio.AppBarLayout"
+        app:liftOnScroll="true"
+        app:liftOnScrollTargetViewId="@id/home_module_results_list">
+
+        <org.oxycblt.auxio.ui.MultiToolbar
+            android:id="@+id/home_module_results_toolbars"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <org.oxycblt.auxio.ui.AuxioToolbar
+                android:id="@+id/home_module_results_toolbar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:layout_scrollFlags="scroll|enterAlways"
+                app:menu="@menu/toolbar_home_module_results"
+                app:navigationContentDescription="@string/lbl_back"
+                app:navigationIcon="@drawable/ic_back_24"
+                app:title="@string/lbl_top_rated"
+                tools:title="Top rated" />
+
+            <org.oxycblt.auxio.ui.AuxioToolbar
+                android:id="@+id/home_module_results_selection_toolbar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clickable="true"
+                android:focusable="true"
+                app:layout_scrollFlags="scroll|enterAlways"
+                app:menu="@menu/toolbar_selection"
+                app:navigationContentDescription="@string/lbl_cancel"
+                app:navigationIcon="@drawable/ic_close_24" />
+
+        </org.oxycblt.auxio.ui.MultiToolbar>
+
+    </org.oxycblt.auxio.ui.CoordinatorAppBarLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:layout_behavior="com.google.android.material.appbar.AppBarLayout$ScrollingViewBehavior">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/home_module_results_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingBottom="@dimen/spacing_medium"
+            tools:listitem="@layout/item_album_grid" />
+
+        <com.google.android.material.progressindicator.CircularProgressIndicator
+            android:id="@+id/home_module_results_loading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/home_module_results_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="@dimen/spacing_large"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/home_module_results_message"
+                style="@style/Widget.Auxio.TextView.Item.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                tools:text="@string/lbl_module_empty" />
+
+            <org.oxycblt.auxio.ui.RippleFixMaterialButton
+                android:id="@+id/home_module_results_retry"
+                style="@style/Widget.Auxio.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/spacing_small"
+                android:text="@string/lbl_module_retry"
+                android:visibility="gone" />
+
+        </LinearLayout>
+
+    </FrameLayout>
+
+</androidx.coordinatorlayout.widget.CoordinatorLayout>

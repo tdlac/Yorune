@@ -1,0 +1,299 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/wrapper_to_please_compiler"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/detail_constraint"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="?attr/colorSurface"
+        android:transitionGroup="true">
+
+        <org.oxycblt.auxio.ui.MultiToolbar
+            android:id="@+id/detail_toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <org.oxycblt.auxio.ui.AuxioToolbar
+                android:id="@+id/detail_normal_toolbar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clickable="true"
+                android:focusable="true"
+                app:menu="@menu/toolbar_detail_land"
+                app:navigationIcon="@drawable/ic_back_24" />
+
+            <org.oxycblt.auxio.ui.AuxioToolbar
+                android:id="@+id/detail_selection_toolbar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clickable="true"
+                android:focusable="true"
+                app:menu="@menu/toolbar_selection"
+                app:navigationIcon="@drawable/ic_close_24" />
+
+            <org.oxycblt.auxio.ui.AuxioToolbar
+                android:id="@+id/detail_edit_toolbar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clickable="true"
+                android:focusable="true"
+                app:menu="@menu/toolbar_edit"
+                app:navigationIcon="@drawable/ic_close_24" />
+
+        </org.oxycblt.auxio.ui.MultiToolbar>
+
+        <com.google.android.material.divider.MaterialDivider
+            android:id="@+id/detail_toolbar_divider"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:layout_constraintTop_toBottomOf="@+id/detail_toolbar" />
+
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/detail_pane"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:clipToPadding="false"
+            android:paddingBottom="88dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toStartOf="@+id/detail_right_pane"
+            app:layout_constraintHorizontal_weight="0.38"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/detail_toolbar_divider">
+
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:id="@+id/detail_header"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingHorizontal="20dp"
+                android:paddingTop="20dp"
+                android:paddingBottom="16dp">
+
+                <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+                    android:id="@+id/detail_cover_card"
+                    android:layout_width="104dp"
+                    android:layout_height="104dp"
+                    app:cardBackgroundColor="@android:color/transparent"
+                    app:cardCornerRadius="16dp"
+                    app:cardElevation="0dp"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent"
+                    app:strokeWidth="0dp">
+
+                    <org.oxycblt.auxio.image.CoverView
+                        android:id="@+id/detail_cover"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        app:enablePlaybackIndicator="false"
+                        app:enableSelectionBadge="false"
+                        tools:ignore="ContentDescription" />
+
+                </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+                <TextView
+                    android:id="@+id/detail_type"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"
+                    android:visibility="gone"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent"
+                    tools:text="Artist" />
+
+                <LinearLayout
+                    android:id="@+id/detail_header_content"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="0dp"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toEndOf="@id/detail_cover_card"
+                    app:layout_constraintTop_toTopOf="@id/detail_cover_card">
+
+                    <TextView
+                        android:id="@+id/detail_name"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:lineSpacingExtra="2dp"
+                        android:maxLines="3"
+                        android:textAppearance="@style/TextAppearance.Auxio.DisplayHeader"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="16sp" />
+
+                    <TextView
+                        android:id="@+id/detail_subhead"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/detail_info"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="?attr/colorOutline"
+                        android:textSize="12sp" />
+
+                    <include
+                        android:id="@+id/review_card"
+                        layout="@layout/view_review_card"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:visibility="gone" />
+
+                    <include
+                        android:id="@+id/doujin_card"
+                        layout="@layout/view_doujin_card"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:visibility="gone" />
+
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:overScrollMode="never"
+                        android:scrollbars="none">
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/detail_play_button"
+                                style="@style/Widget.Material3.Button.TonalButton"
+                                android:layout_width="40dp"
+                                android:layout_height="32dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:padding="0dp"
+                                android:visibility="gone"
+                                app:cornerRadius="16dp"
+                                app:icon="@drawable/ic_play_24"
+                                app:iconGravity="textStart"
+                                app:iconPadding="0dp"
+                                app:iconSize="18dp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/detail_shuffle_button"
+                                style="@style/Widget.Material3.Button.TonalButton"
+                                android:layout_width="40dp"
+                                android:layout_height="32dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:padding="0dp"
+                                app:cornerRadius="16dp"
+                                app:icon="@drawable/ic_shuffle_24"
+                                app:iconGravity="textStart"
+                                app:iconPadding="0dp"
+                                app:iconSize="18dp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/detail_queue_button"
+                                style="@style/Widget.Material3.Button.TonalButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="32dp"
+                                android:layout_marginStart="8dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingStart="10dp"
+                                android:paddingEnd="12dp"
+                                android:text="@string/lbl_add_to_end"
+                                android:textSize="12sp"
+                                app:cornerRadius="16dp"
+                                app:icon="@drawable/ic_queue_add_24"
+                                app:iconSize="16dp" />
+
+                        </LinearLayout>
+
+                    </HorizontalScrollView>
+
+                </LinearLayout>
+
+            </androidx.constraintlayout.widget.ConstraintLayout>
+
+        </androidx.core.widget.NestedScrollView>
+
+        <com.google.android.material.divider.MaterialDivider
+            android:id="@+id/detail_pane_divider"
+            android:layout_width="1dp"
+            android:layout_height="0dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toEndOf="@+id/detail_pane"
+            app:layout_constraintTop_toBottomOf="@+id/detail_toolbar_divider" />
+
+        <LinearLayout
+            android:id="@+id/detail_right_pane"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:orientation="vertical"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintHorizontal_weight="0.62"
+            app:layout_constraintStart_toEndOf="@+id/detail_pane_divider"
+            app:layout_constraintTop_toBottomOf="@+id/detail_toolbar_divider">
+
+            <com.google.android.material.tabs.TabLayout
+                android:id="@+id/detail_tabs"
+                style="@style/Widget.Auxio.TabLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/colorSurface"
+                android:visibility="gone"
+                app:tabGravity="fill"
+                app:tabMode="fixed" />
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1">
+
+                <org.oxycblt.auxio.list.recycler.FastScrollRecyclerView
+                    android:id="@+id/detail_recycler"
+                    style="@style/Widget.Auxio.RecyclerView.Grid"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:paddingBottom="88dp"
+                    tools:listitem="@layout/item_song" />
+
+                <org.oxycblt.auxio.detail.DetailProfileScrollView
+                    android:id="@+id/detail_profile"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:id="@+id/detail_profile_content"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="@dimen/spacing_medium"
+                        android:paddingTop="@dimen/spacing_small"
+                        android:paddingBottom="88dp" />
+                </org.oxycblt.auxio.detail.DetailProfileScrollView>
+
+            </FrameLayout>
+
+        </LinearLayout>
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+</FrameLayout>

@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <!-- 1. 画布基调层（Canvas） -->
+    <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+        android:id="@+id/preview_canvas_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:cardBackgroundColor="?attr/colorSurface"
+        app:cardCornerRadius="@dimen/token_radius_md"
+        app:cardElevation="0dp"
+        app:strokeColor="?attr/colorOutlineVariant"
+        app:strokeWidth="@dimen/token_divider_height">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="@dimen/token_space_sm">
+
+            <!-- 2. 容器层（Container） + 4. 点缀标签（Secondary） -->
+            <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+                android:id="@+id/preview_container_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+                app:cardCornerRadius="@dimen/token_radius_sm"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorOutlineVariant"
+                app:strokeWidth="@dimen/token_divider_height">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="@dimen/token_space_md"
+                    android:paddingVertical="@dimen/token_space_sm">
+
+                    <FrameLayout
+                        android:id="@+id/preview_cover_badge"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:layout_marginEnd="@dimen/token_space_sm"
+                        android:background="@drawable/bg_album_status_chip">
+
+                        <ImageView
+                            android:id="@+id/preview_cover_icon"
+                            android:layout_width="16dp"
+                            android:layout_height="16dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_album_24"
+                            tools:tint="?attr/colorOnPrimaryContainer" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/preview_title"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="@string/accent_preview_title"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="@dimen/token_text_body"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/preview_subtitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="@string/accent_preview_subtitle"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="@dimen/token_text_overline" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/preview_secondary_chip"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/token_space_sm"
+                        android:background="@drawable/bg_album_status_chip"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:paddingHorizontal="10dp"
+                        android:paddingVertical="4dp"
+                        android:text="@string/accent_preview_badge"
+                        android:textColor="?attr/colorOnSecondaryContainer"
+                        android:textSize="@dimen/token_text_overline"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+            <!-- 2. 播放承托面 + 3. 主强调色（Primary） -->
+            <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+                android:id="@+id/preview_playback_bar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                app:cardBackgroundColor="@color/playback_surface"
+                app:cardCornerRadius="@dimen/token_radius_sm"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/playback_outline"
+                app:strokeWidth="@dimen/token_divider_height">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="@dimen/token_space_md"
+                    android:paddingVertical="6dp">
+
+                    <LinearLayout
+                        android:id="@+id/preview_playback_track_bg"
+                        android:layout_width="0dp"
+                        android:layout_height="4dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_album_status_chip"
+                        android:orientation="horizontal"
+                        android:weightSum="100">
+
+                        <View
+                            android:id="@+id/preview_playback_track"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="58"
+                            android:background="@drawable/bg_album_status_chip" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/preview_playback_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="@dimen/token_space_sm"
+                        android:text="@string/set_custom_color_role_playback"
+                        android:textColor="@color/playback_on_surface_variant"
+                        android:textSize="@dimen/token_text_overline" />
+
+                    <FrameLayout
+                        android:id="@+id/preview_play_btn"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:background="@drawable/bg_cloud_pill_badge">
+
+                        <ImageView
+                            android:id="@+id/preview_play_icon"
+                            android:layout_width="14dp"
+                            android:layout_height="14dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_play_arrow_rounded_24"
+                            tools:tint="@color/playback_on_accent" />
+                    </FrameLayout>
+                </LinearLayout>
+            </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+        </LinearLayout>
+    </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+    <!-- 4 层色点图例 -->
+    <LinearLayout
+        android:id="@+id/preview_legend_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <View
+            android:id="@+id/legend_dot_canvas"
+            android:layout_width="10dp"
+            android:layout_height="10dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="@dimen/token_space_md"
+            android:text="@string/accent_layer_canvas"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="@dimen/token_text_overline" />
+
+        <View
+            android:id="@+id/legend_dot_container"
+            android:layout_width="10dp"
+            android:layout_height="10dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="@dimen/token_space_md"
+            android:text="@string/accent_layer_container"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="@dimen/token_text_overline" />
+
+        <View
+            android:id="@+id/legend_dot_primary"
+            android:layout_width="10dp"
+            android:layout_height="10dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:layout_marginEnd="@dimen/token_space_md"
+            android:text="@string/accent_layer_primary"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="@dimen/token_text_overline" />
+
+        <View
+            android:id="@+id/legend_dot_secondary"
+            android:layout_width="10dp"
+            android:layout_height="10dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="4dp"
+            android:text="@string/accent_layer_secondary"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="@dimen/token_text_overline" />
+    </LinearLayout>
+
+</LinearLayout>

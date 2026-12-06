@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<org.oxycblt.auxio.ui.RoundModeMaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="@dimen/token_space_md"
+    app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+    app:cardCornerRadius="@dimen/token_radius_lg"
+    app:cardElevation="0dp"
+    app:strokeColor="?attr/colorOutlineVariant"
+    app:strokeWidth="@dimen/token_divider_height">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="@dimen/token_space_lg">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:id="@+id/cloud_source_icon_bg"
+                android:layout_width="@dimen/token_icon_badge_lg"
+                android:layout_height="@dimen/token_icon_badge_lg"
+                android:background="@drawable/bg_cloud_icon_badge">
+
+                <ImageView
+                    android:id="@+id/cloud_source_icon"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    app:tint="?attr/colorOnPrimaryContainer"
+                    tools:ignore="ContentDescription"
+                    tools:src="@drawable/ic_folder_special_24" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/token_space_md"
+                android:layout_marginEnd="@dimen/token_space_sm"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/cloud_source_title"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/inter_semibold"
+                        android:maxLines="1"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="@dimen/token_text_title_sm"
+                        tools:text="中国移动云盘" />
+
+                    <TextView
+                        android:id="@+id/cloud_source_protocol"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/token_space_sm"
+                        android:background="@drawable/bg_cloud_pill_neutral"
+                        android:paddingHorizontal="8dp"
+                        android:paddingVertical="2dp"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="@dimen/token_text_overline"
+                        tools:text="直连" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/cloud_source_subtitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="@dimen/token_text_caption"
+                    tools:text="已授权 · 根目录 /Music" />
+            </LinearLayout>
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/cloud_source_switch"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/token_divider_height"
+            android:layout_marginTop="@dimen/token_space_md"
+            android:alpha="0.4"
+            android:background="?attr/colorOutlineVariant" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/token_space_sm"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/cloud_source_status"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="?attr/colorOutline"
+                android:textSize="@dimen/token_text_caption"
+                tools:text="当前主同步源" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/cloud_source_primary_btn"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginEnd="@dimen/token_space_xs"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="@dimen/token_space_md"
+                android:text="@string/lbl_cloud_set_active"
+                android:textSize="@dimen/token_text_caption"
+                app:cornerRadius="@dimen/token_radius_pill" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/cloud_source_config_btn"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="14dp"
+                android:text="@string/lbl_cloud_configure"
+                android:textSize="@dimen/token_text_caption"
+                app:cornerRadius="@dimen/token_radius_pill" />
+        </LinearLayout>
+
+    </LinearLayout>
+
+</org.oxycblt.auxio.ui.RoundModeMaterialCardView>

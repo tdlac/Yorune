@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Centralized Editorial Material Design 3 Design Tokens for Yorune / Auxio.
+    Use these semantic dimension tokens across all new and refactored layouts
+    instead of raw hardcoded dp/sp values.
+
+    Three-tier surface hierarchy (both light & dark):
+      - Canvas (Home / Settings / Detail): ?attr/colorSurface
+      - Mid-tone container (Playback / Queue / Floating Bar / Cards):
+          ?attr/colorSurfaceContainerLow / ?attr/colorSurfaceContainer
+      - High-contrast icons & active controls:
+          ?attr/colorOnSurface / ?attr/colorPrimary / ?attr/colorOnPrimaryContainer
+-->
+<resources>
+    <!-- Corner Radius Tokens -->
+    <dimen name="token_radius_xs">8dp</dimen>
+    <dimen name="token_radius_sm">12dp</dimen>
+    <dimen name="token_radius_md">16dp</dimen>
+    <dimen name="token_radius_lg">20dp</dimen>
+    <dimen name="token_radius_modal">28dp</dimen>
+    <dimen name="token_radius_pill">999dp</dimen>
+
+    <!-- Spacing Tokens (4dp baseline grid) -->
+    <dimen name="token_space_xs">4dp</dimen>
+    <dimen name="token_space_sm">8dp</dimen>
+    <dimen name="token_space_md">12dp</dimen>
+    <dimen name="token_space_lg">16dp</dimen>
+    <dimen name="token_space_xl">20dp</dimen>
+    <dimen name="token_space_2xl">24dp</dimen>
+
+    <!-- Typography Scale Tokens -->
+    <dimen name="token_text_overline">11sp</dimen>
+    <dimen name="token_text_caption">12sp</dimen>
+    <dimen name="token_text_body_sm">13sp</dimen>
+    <dimen name="token_text_body">14sp</dimen>
+    <dimen name="token_text_title_sm">16sp</dimen>
+    <dimen name="token_text_title_md">18sp</dimen>
+    <dimen name="token_text_title_lg">20sp</dimen>
+
+    <!-- Component & Icon Tokens -->
+    <dimen name="token_icon_badge">34dp</dimen>
+    <dimen name="token_icon_badge_lg">40dp</dimen>
+    <dimen name="token_button_height">40dp</dimen>
+    <dimen name="token_touch_target">48dp</dimen>
+    <dimen name="token_divider_height">1dp</dimen>
+</resources>

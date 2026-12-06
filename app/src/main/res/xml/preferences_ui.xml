@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto"
+    app:title="@string/set_appearance">
+
+    <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
+        app:icon="@drawable/ic_light_24"
+        app:summary="@string/set_group_theme_desc"
+        app:title="@string/set_group_theme">
+
+        <org.oxycblt.auxio.settings.ui.IntListPreference
+            app:defaultValue="@integer/theme_auto"
+            app:entries="@array/entries_theme"
+            app:entryIcons="@array/icons_theme"
+            app:entryValues="@array/values_theme"
+            app:key="@string/set_key_theme"
+            app:title="@string/set_theme" />
+
+        <org.oxycblt.auxio.settings.ui.WrappedDialogPreference
+            app:key="@string/set_key_accent"
+            app:title="@string/set_accent" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="@string/set_key_black_theme"
+            app:summary="@string/set_black_mode_desc"
+            app:title="@string/set_black_mode" />
+
+        <org.oxycblt.auxio.settings.ui.IntListPreference
+            app:defaultValue="@integer/font_scale_default"
+            app:entries="@array/entries_font_scale"
+            app:entryValues="@array/values_font_scale"
+            app:key="@string/set_key_font_scale"
+            app:title="@string/set_font_scale"
+            app:useSimpleSummaryProvider="true" />
+
+    </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
+
+    <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
+        app:icon="@drawable/ic_image_24"
+        app:summary="@string/set_group_covers_desc"
+        app:title="@string/set_group_covers">
+
+        <org.oxycblt.auxio.settings.ui.IntListPreference
+            app:defaultValue="@integer/cover_mode_balanced"
+            app:entries="@array/entries_cover_mode"
+            app:entryValues="@array/values_cover_mode"
+            app:key="@string/set_key_cover_mode"
+            app:title="@string/set_cover_mode" />
+
+        <org.oxycblt.auxio.settings.ui.IntListPreference
+            app:defaultValue="0"
+            app:entries="@array/entries_cover_aspect_mode"
+            app:entryValues="@array/values_cover_aspect_mode"
+            app:key="@string/set_key_cover_aspect_mode"
+            app:title="@string/set_cover_aspect_mode"
+            app:useSimpleSummaryProvider="true" />
+
+        <org.oxycblt.auxio.settings.ui.IntListPreference
+            app:defaultValue="@integer/corner_scale_default"
+            app:entries="@array/entries_corner_scale"
+            app:entryValues="@array/values_corner_scale"
+            app:key="@string/set_key_corner_scale"
+            app:title="@string/set_corner_scale"
+            app:useSimpleSummaryProvider="true" />
+
+    </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
+
+    <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
+        app:icon="@drawable/ic_grid_view_24"
+        app:summary="@string/set_group_chrome_desc"
+        app:title="@string/set_group_chrome">
+
+        <org.oxycblt.auxio.settings.ui.WrappedDialogPreference
+            app:key="@string/set_key_home_tabs"
+            app:summary="@string/set_lib_tabs_desc"
+            app:title="@string/set_lib_tabs" />
+
+        <org.oxycblt.auxio.settings.ui.WrappedDialogPreference
+            app:key="@string/set_key_home_modules"
+            app:summary="@string/set_home_modules_desc"
+            app:title="@string/set_home_modules" />
+
+        <Preference
+            app:key="@string/set_key_customize_playback"
+            app:title="@string/lbl_customize_playback" />
+
+        <org.oxycblt.auxio.settings.ui.IntListPreference
+            app:defaultValue="@integer/action_mode_next"
+            app:entries="@array/entries_bar_action"
+            app:entryValues="@array/values_bar_action"
+            app:key="@string/set_key_bar_action"
+            app:title="@string/set_bar_action"
+            app:useSimpleSummaryProvider="true" />
+
+    </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
+
+</PreferenceScreen>

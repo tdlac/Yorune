@@ -1,0 +1,322 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  全屏歌词页 = 封面融成全屏氛围底 + 大字歌词浮层（namida / caress 风格）。
+  封面不再单独占一块布局：它铺满整页做背景，模糊+压暗后只提供色彩氛围；
+  歌词视口从顶栏下方一直铺到底部控件，是绝对的视觉主角。
+  配色取自 res/values/theme_playback.xml 的 playback_* 资源；弹窗用 Theme_Auxio，
+  只有装共享组件的容器（fullscreen_controls）另套 ThemeOverlay.Auxio.Playback 让 ?attr 落到夜色子树。
+-->
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/fullscreen_lyrics_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/playback_surface_lowest"
+    android:clickable="true"
+    android:focusable="true">
+
+    <!-- 氛围底：满幅封面 + 模糊(RenderEffect, API31+) + 压暗 scrim。代码负责模糊与绑定。 -->
+    <org.oxycblt.auxio.image.CoverView
+        android:id="@+id/lyric_ambient_cover"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        app:enablePlaybackIndicator="false"
+        app:enableSelectionBadge="false"
+        app:shapeAppearance="@style/ShapeAppearance.Auxio.LyricsCover"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        tools:ignore="ContentDescription" />
+
+    <!-- 压暗层：把封面压成雾面氛围，保证大字歌词对比度 -->
+    <View
+        android:id="@+id/lyric_ambient_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/lyrics_ambient_scrim"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- 歌词视口：铺满全屏高度并在顶/底控件下方柔化渐隐，阅读沉浸感更完整。 -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/fullscreen_lyrics_recycler"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:clipToPadding="false"
+        android:fadingEdgeLength="64dp"
+        android:overScrollMode="never"
+        android:requiresFadingEdge="vertical"
+        android:scrollbars="none"
+        app:layout_constraintBottom_toTopOf="@id/fullscreen_controls"
+        app:layout_constraintTop_toBottomOf="@id/fullscreen_header" />
+
+    <!-- 顶部轻量栏 (左上角关闭按钮 + 居中曲名与「人物 · CV」副标题) -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/fullscreen_header"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingStart="16dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="12dp"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <ImageButton
+            android:id="@+id/btn_close_lyric"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_down_24"
+            android:contentDescription="@string/desc_collapse"
+            app:tint="@color/playback_on_surface"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent" />
+
+        <LinearLayout
+            android:id="@+id/fullscreen_title_container"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="44dp"
+            android:layout_marginEnd="40dp"
+            android:orientation="vertical"
+            android:gravity="center_vertical"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent">
+
+            <TextView
+                android:id="@+id/fullscreen_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/playback_on_surface"
+                android:textSize="20sp"
+                android:textAppearance="@style/TextAppearance.Auxio.DisplaySong"
+                android:singleLine="true"
+                android:ellipsize="marquee"
+                android:marqueeRepeatLimit="marquee_forever"
+                android:scrollHorizontally="true"
+                android:gravity="center"
+                android:textAlignment="center"
+                tools:text="Song Title" />
+
+            <TextView
+                android:id="@+id/fullscreen_artist"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="@color/playback_on_surface_variant"
+                android:textSize="13sp"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:textAlignment="center"
+                tools:text="Character · CV" />
+
+        </LinearLayout>
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- 空状态提示 -->
+    <TextView
+        android:id="@+id/fullscreen_empty"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/lbl_no_lyrics"
+        android:textColor="@color/playback_on_surface_variant"
+        android:textSize="16sp"
+        android:visibility="gone"
+        app:layout_constraintTop_toBottomOf="@id/fullscreen_header"
+        app:layout_constraintBottom_toTopOf="@id/fullscreen_controls"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <!-- 手动翻看时浮出：回到当前行 -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_lyric_resume"
+        style="@style/Widget.Material3.Button.TonalButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="12dp"
+        android:alpha="0"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:minHeight="36dp"
+        android:paddingHorizontal="16dp"
+        android:text="@string/lbl_lyrics_resume"
+        android:textAllCaps="false"
+        android:textColor="@color/playback_on_surface"
+        android:textSize="13sp"
+        android:visibility="gone"
+        app:backgroundTint="@color/playback_surface_high"
+        app:cornerRadius="18dp"
+        app:elevation="0dp"
+        app:layout_constraintBottom_toTopOf="@id/fullscreen_controls"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
+
+    <!-- 底部控制条：namida 极简风格——细进度条 + [时间 | 上一首 | 圆形播放键 | 下一首 | 时间]，静止淡化。 -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/fullscreen_controls"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:paddingHorizontal="24dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="18dp"
+        android:theme="@style/ThemeOverlay.Auxio.Playback"
+        app:layout_constraintBottom_toBottomOf="parent">
+
+        <org.oxycblt.auxio.playback.ui.StyledSeekBar
+            android:id="@+id/fullscreen_progress"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintWidth_max="460dp" />
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/fullscreen_transport_row"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/fullscreen_progress"
+            app:layout_constraintWidth_max="460dp">
+
+            <TextView
+                android:id="@+id/fullscreen_time_pos"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:alpha="0.82"
+                android:fontFamily="@font/inter_semibold"
+                android:fontFeatureSettings="tnum"
+                android:textColor="@color/playback_on_surface_variant"
+                android:textSize="12sp"
+                app:layout_constraintBottom_toBottomOf="@id/fullscreen_play_pause"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="@id/fullscreen_play_pause"
+                tools:text="0:01" />
+
+            <ImageButton
+                android:id="@+id/fullscreen_skip_prev"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_marginEnd="20dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/desc_skip_prev"
+                android:src="@drawable/ic_skip_previous_rounded_24"
+                app:layout_constraintBottom_toBottomOf="@id/fullscreen_play_pause"
+                app:layout_constraintEnd_toStartOf="@+id/fullscreen_play_pause"
+                app:layout_constraintTop_toTopOf="@id/fullscreen_play_pause"
+                app:tint="@color/playback_on_surface" />
+
+            <ImageButton
+                android:id="@+id/fullscreen_play_pause"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:background="@drawable/bg_lyrics_play_circle"
+                android:contentDescription="@string/desc_play_pause"
+                android:padding="10dp"
+                android:scaleType="fitCenter"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                app:srcCompat="@drawable/sel_playing_state_24"
+                app:tint="@color/playback_on_surface" />
+
+            <ImageButton
+                android:id="@+id/fullscreen_skip_next"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_marginStart="20dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/desc_skip_next"
+                android:src="@drawable/ic_skip_next_rounded_24"
+                app:layout_constraintBottom_toBottomOf="@id/fullscreen_play_pause"
+                app:layout_constraintStart_toEndOf="@+id/fullscreen_play_pause"
+                app:layout_constraintTop_toTopOf="@id/fullscreen_play_pause"
+                app:tint="@color/playback_on_surface" />
+
+            <TextView
+                android:id="@+id/fullscreen_time_dur"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:alpha="0.82"
+                android:fontFamily="@font/inter_semibold"
+                android:fontFeatureSettings="tnum"
+                android:textColor="@color/playback_on_surface_variant"
+                android:textSize="12sp"
+                app:layout_constraintBottom_toBottomOf="@id/fullscreen_play_pause"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="@id/fullscreen_play_pause"
+                tools:text="1:58" />
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- 展开态：近全屏封面，盖住整页。点按或下滑收起。数据仍是 bind(song)，自设封面照常显示。 -->
+    <FrameLayout
+        android:id="@+id/cover_expand_host"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:background="@color/playback_surface"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <org.oxycblt.auxio.image.CoverView
+            android:id="@+id/expanded_cover"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scaleType="fitCenter"
+            app:enablePlaybackIndicator="false"
+            app:enableSelectionBadge="false"
+            app:shapeAppearance="@style/ShapeAppearance.Auxio.LyricsCover"
+            tools:ignore="ContentDescription" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="96dp"
+            android:background="@drawable/bg_cover_expand_top_scrim" />
+
+        <ImageButton
+            android:id="@+id/expanded_cover_close"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="12dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/desc_collapse"
+            android:src="@drawable/ic_down_24"
+            app:tint="@color/playback_on_surface" />
+
+        <TextView
+            android:id="@+id/expanded_cover_hint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="24dp"
+            android:alpha="0.7"
+            android:text="@string/lbl_cover_swipe_down"
+            android:textColor="@color/playback_on_surface"
+            android:textSize="12sp" />
+
+    </FrameLayout>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Cache databases are useless between devices, drop them -->
+    <exclude
+        domain="database"
+        path="music_cache.db" />
+    <!--
+        The default preference file holds the WebDAV credentials in plain text, so it never
+        leaves the device through system backup; the in-app export is the supported way to move
+        settings. Both names are listed because the debug build carries its own application id.
+    -->
+    <exclude
+        domain="sharedpref"
+        path="org.oxycblt.auxio_preferences.xml" />
+    <exclude
+        domain="sharedpref"
+        path="org.oxycblt.auxio.debug_preferences.xml" />
+</full-backup-content>

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto"
+    app:title="@string/set_root_title">
+
+    <org.oxycblt.auxio.settings.ui.LibraryStatusPreference
+        app:key="@string/set_key_library_status"
+        app:layout="@layout/preference_library_status"
+        app:selectable="false"
+        app:title="@string/set_library_status" />
+
+    <Preference
+        app:icon="@drawable/ic_accent_24"
+        app:key="@string/set_key_ui"
+        app:layout="@layout/item_preference_nav"
+        app:summary="@string/set_appearance_desc"
+        app:title="@string/set_appearance" />
+
+    <Preference
+        app:icon="@drawable/ic_play_24"
+        app:key="@string/set_key_playback"
+        app:layout="@layout/item_preference_nav"
+        app:summary="@string/set_playback_desc"
+        app:title="@string/set_playback" />
+
+    <Preference
+        app:icon="@drawable/ic_equalizer_24"
+        app:key="@string/set_key_audio"
+        app:layout="@layout/item_preference_nav"
+        app:summary="@string/set_audio_desc"
+        app:title="@string/set_audio" />
+
+    <Preference
+        app:icon="@drawable/ic_indexer_24"
+        app:key="@string/set_key_library"
+        app:layout="@layout/item_preference_nav"
+        app:summary="@string/set_library_desc"
+        app:title="@string/set_library" />
+
+    <Preference
+        app:icon="@drawable/ic_lyrics_24"
+        app:key="@string/set_key_lyrics"
+        app:layout="@layout/item_preference_nav"
+        app:summary="@string/set_lyrics_notifications_desc"
+        app:title="@string/set_lyrics_notifications" />
+
+    <Preference
+        app:icon="@drawable/ic_save_24"
+        app:key="@string/set_key_data"
+        app:layout="@layout/item_preference_nav"
+        app:summary="@string/set_data_desc"
+        app:title="@string/set_data" />
+
+    <Preference
+        app:icon="@drawable/ic_stats_24"
+        app:key="@string/set_key_stats_prefs"
+        app:layout="@layout/item_preference_nav"
+        app:summary="@string/set_listen_stats_desc"
+        app:title="@string/lbl_listen_stats" />
+
+    <Preference
+        app:icon="@drawable/ic_about_24"
+        app:key="@string/set_key_about_prefs"
+        app:layout="@layout/item_preference_nav"
+        app:summary="@string/set_about_desc"
+        app:title="@string/set_about" />
+
+</PreferenceScreen>

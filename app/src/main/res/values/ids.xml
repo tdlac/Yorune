@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="tag_playback_accent_roles" type="id" />
+    <item name="tag_alpha_spring" type="id" />
+    <item name="tag_scale_spring" type="id" />
+    <item name="tag_translate_x_spring" type="id" />
+    <item name="tag_translate_y_spring" type="id" />
+    <item name="tag_translate_z_spring" type="id" />
+    <item name="tag_initial_padding" type="id" />
+</resources>

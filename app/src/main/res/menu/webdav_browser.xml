@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/action_webdav_browser_search"
+        android:icon="@drawable/ic_search_24"
+        android:title="@string/lbl_webdav_browser_search"
+        app:showAsAction="always" />
+
+    <item
+        android:id="@+id/action_webdav_browser_refresh"
+        android:title="@string/lbl_webdav_browser_refresh"
+        app:showAsAction="never" />
+
+</menu>

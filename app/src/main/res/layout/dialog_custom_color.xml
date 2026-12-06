@@ -1,0 +1,557 @@
+<?xml version="1.0" encoding="utf-8"?>
+<org.oxycblt.auxio.ui.RoundModeMaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    app:cardBackgroundColor="?attr/colorSurfaceContainer"
+    app:cardCornerRadius="@dimen/token_radius_modal"
+    app:cardElevation="0dp"
+    app:strokeColor="?attr/colorOutlineVariant"
+    app:strokeWidth="@dimen/token_divider_height">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/token_space_xl"
+        android:paddingTop="@dimen/token_space_xl"
+        android:paddingBottom="@dimen/token_space_lg">
+
+        <!-- 顶部标题栏 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingBottom="@dimen/token_space_md">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="@font/inter_semibold"
+                android:text="@string/set_custom_color"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="@dimen/token_text_title_md" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/custom_color_close_btn"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:contentDescription="@string/lbl_cancel"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:padding="0dp"
+                app:icon="@drawable/ic_close_24"
+                app:iconGravity="textStart"
+                app:iconPadding="0dp"
+                app:iconSize="20dp"
+                app:iconTint="?attr/colorOnSurfaceVariant" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/token_divider_height"
+            android:alpha="0.45"
+            android:background="?attr/colorOutlineVariant" />
+
+        <!-- 可滚动内容区 -->
+        <androidx.core.widget.NestedScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:overScrollMode="never"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingTop="@dimen/token_space_md"
+                android:paddingBottom="@dimen/token_space_sm">
+
+                <TextView
+                    android:id="@+id/dynamic_unsupported"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/token_space_sm"
+                    android:text="@string/set_custom_color_no_dynamic"
+                    android:textColor="?attr/colorError"
+                    android:textSize="@dimen/token_text_caption"
+                    android:visibility="gone"
+                    tools:visibility="visible" />
+
+                <!-- 浅色 / 深色档切换 -->
+                <com.google.android.material.button.MaterialButtonToggleGroup
+                    android:id="@+id/mode_toggle_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:checkedButton="@id/mode_light_btn"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/mode_light_btn"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="38dp"
+                        android:layout_weight="1"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="@string/custom_mode_light"
+                        android:textSize="@dimen/token_text_body_sm"
+                        app:cornerRadius="@dimen/token_radius_pill" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/mode_dark_btn"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="38dp"
+                        android:layout_weight="1"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="@string/custom_mode_dark"
+                        android:textSize="@dimen/token_text_body_sm"
+                        app:cornerRadius="@dimen/token_radius_pill" />
+                </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                <!-- 4 层实景实时预览 -->
+                <include
+                    android:id="@+id/custom_preview"
+                    layout="@layout/view_four_layer_preview"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/token_space_md" />
+
+                <!-- 快捷风格 & 预设模板导入 -->
+                <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/token_space_md"
+                    app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+                    app:cardCornerRadius="@dimen/token_radius_md"
+                    app:cardElevation="0dp"
+                    app:strokeColor="?attr/colorOutlineVariant"
+                    app:strokeWidth="@dimen/token_divider_height">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="@dimen/token_space_md">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/custom_style_title"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="@dimen/token_text_body_sm"
+                                android:textStyle="bold" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/generate_from_primary_btn"
+                                style="@style/Widget.Material3.Button.TextButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="32dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:minWidth="0dp"
+                                android:paddingHorizontal="10dp"
+                                android:text="@string/custom_generate_from_primary"
+                                android:textSize="@dimen/token_text_caption"
+                                app:cornerRadius="@dimen/token_radius_pill" />
+                        </LinearLayout>
+
+                        <com.google.android.material.button.MaterialButtonToggleGroup
+                            android:id="@+id/style_toggle_group"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/token_space_xs"
+                            app:checkedButton="@id/style_tonal_btn"
+                            app:selectionRequired="true"
+                            app:singleSelection="true">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/style_tonal_btn"
+                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                android:layout_width="0dp"
+                                android:layout_height="34dp"
+                                android:layout_weight="1"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingHorizontal="4dp"
+                                android:text="@string/custom_style_tonal"
+                                android:textSize="@dimen/token_text_caption"
+                                app:cornerRadius="@dimen/token_radius_pill" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/style_vibrant_btn"
+                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                android:layout_width="0dp"
+                                android:layout_height="34dp"
+                                android:layout_weight="1"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingHorizontal="4dp"
+                                android:text="@string/custom_style_vibrant"
+                                android:textSize="@dimen/token_text_caption"
+                                app:cornerRadius="@dimen/token_radius_pill" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/style_expressive_btn"
+                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                android:layout_width="0dp"
+                                android:layout_height="34dp"
+                                android:layout_weight="1"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingHorizontal="4dp"
+                                android:text="@string/custom_style_expressive"
+                                android:textSize="@dimen/token_text_caption"
+                                app:cornerRadius="@dimen/token_radius_pill" />
+                        </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/token_space_sm"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginEnd="@dimen/token_space_sm"
+                                android:text="@string/custom_template_label"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="@dimen/token_text_caption" />
+
+                            <HorizontalScrollView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:scrollbars="none">
+
+                                <LinearLayout
+                                    android:id="@+id/template_swatches"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:orientation="horizontal" />
+                            </HorizontalScrollView>
+                        </LinearLayout>
+                    </LinearLayout>
+                </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+                <!-- 4 层独立微调卡片 -->
+                <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/token_space_md"
+                    app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+                    app:cardCornerRadius="@dimen/token_radius_md"
+                    app:cardElevation="0dp"
+                    app:strokeColor="?attr/colorOutlineVariant"
+                    app:strokeWidth="@dimen/token_divider_height">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="@dimen/token_space_md">
+
+                        <!-- 4 层切换卡片 -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal">
+
+                            <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+                                android:id="@+id/layer_canvas_card"
+                                android:layout_width="0dp"
+                                android:layout_height="54dp"
+                                android:layout_marginEnd="6dp"
+                                android:layout_weight="1"
+                                android:clickable="true"
+                                android:focusable="true"
+                                app:cardBackgroundColor="?attr/colorSurface"
+                                app:cardCornerRadius="14dp"
+                                app:cardElevation="0dp"
+                                app:strokeColor="?attr/colorOutlineVariant"
+                                app:strokeWidth="1dp">
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:gravity="center"
+                                    android:orientation="vertical"
+                                    android:paddingHorizontal="4dp">
+
+                                    <View
+                                        android:id="@+id/layer_canvas_dot"
+                                        android:layout_width="18dp"
+                                        android:layout_height="18dp" />
+
+                                    <TextView
+                                        android:id="@+id/layer_canvas_label"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="4dp"
+                                        android:ellipsize="end"
+                                        android:maxLines="1"
+                                        android:text="@string/accent_layer_canvas"
+                                        android:textColor="?attr/colorOnSurfaceVariant"
+                                        android:textSize="@dimen/token_text_caption" />
+                                </LinearLayout>
+                            </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+                            <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+                                android:id="@+id/layer_container_card"
+                                android:layout_width="0dp"
+                                android:layout_height="54dp"
+                                android:layout_marginEnd="6dp"
+                                android:layout_weight="1"
+                                android:clickable="true"
+                                android:focusable="true"
+                                app:cardBackgroundColor="?attr/colorSurface"
+                                app:cardCornerRadius="14dp"
+                                app:cardElevation="0dp"
+                                app:strokeColor="?attr/colorOutlineVariant"
+                                app:strokeWidth="1dp">
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:gravity="center"
+                                    android:orientation="vertical"
+                                    android:paddingHorizontal="4dp">
+
+                                    <View
+                                        android:id="@+id/layer_container_dot"
+                                        android:layout_width="18dp"
+                                        android:layout_height="18dp" />
+
+                                    <TextView
+                                        android:id="@+id/layer_container_label"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="4dp"
+                                        android:ellipsize="end"
+                                        android:maxLines="1"
+                                        android:text="@string/accent_layer_container"
+                                        android:textColor="?attr/colorOnSurfaceVariant"
+                                        android:textSize="@dimen/token_text_caption" />
+                                </LinearLayout>
+                            </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+                            <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+                                android:id="@+id/layer_primary_card"
+                                android:layout_width="0dp"
+                                android:layout_height="54dp"
+                                android:layout_marginEnd="6dp"
+                                android:layout_weight="1"
+                                android:clickable="true"
+                                android:focusable="true"
+                                app:cardBackgroundColor="?attr/colorSurface"
+                                app:cardCornerRadius="14dp"
+                                app:cardElevation="0dp"
+                                app:strokeColor="?attr/colorOutlineVariant"
+                                app:strokeWidth="1dp">
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:gravity="center"
+                                    android:orientation="vertical"
+                                    android:paddingHorizontal="4dp">
+
+                                    <View
+                                        android:id="@+id/layer_primary_dot"
+                                        android:layout_width="18dp"
+                                        android:layout_height="18dp" />
+
+                                    <TextView
+                                        android:id="@+id/layer_primary_label"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="4dp"
+                                        android:ellipsize="end"
+                                        android:maxLines="1"
+                                        android:text="@string/accent_layer_primary"
+                                        android:textColor="?attr/colorOnSurfaceVariant"
+                                        android:textSize="@dimen/token_text_caption" />
+                                </LinearLayout>
+                            </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+                            <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+                                android:id="@+id/layer_secondary_card"
+                                android:layout_width="0dp"
+                                android:layout_height="54dp"
+                                android:layout_weight="1"
+                                android:clickable="true"
+                                android:focusable="true"
+                                app:cardBackgroundColor="?attr/colorSurface"
+                                app:cardCornerRadius="14dp"
+                                app:cardElevation="0dp"
+                                app:strokeColor="?attr/colorOutlineVariant"
+                                app:strokeWidth="1dp">
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:gravity="center"
+                                    android:orientation="vertical"
+                                    android:paddingHorizontal="4dp">
+
+                                    <View
+                                        android:id="@+id/layer_secondary_dot"
+                                        android:layout_width="18dp"
+                                        android:layout_height="18dp" />
+
+                                    <TextView
+                                        android:id="@+id/layer_secondary_label"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="4dp"
+                                        android:ellipsize="end"
+                                        android:maxLines="1"
+                                        android:text="@string/accent_layer_secondary"
+                                        android:textColor="?attr/colorOnSurfaceVariant"
+                                        android:textSize="@dimen/token_text_caption" />
+                                </LinearLayout>
+                            </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/layer_desc_text"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/token_space_sm"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="@dimen/token_text_caption"
+                            tools:text="画布：主页、设置页与详情页底色氛围" />
+
+                        <!-- 当前层专属快捷色板 -->
+                        <HorizontalScrollView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/token_space_sm"
+                            android:scrollbars="none">
+
+                            <LinearLayout
+                                android:id="@+id/layer_quick_swatches"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal" />
+                        </HorizontalScrollView>
+
+                        <!-- 连续 HSV 调色盘 -->
+                        <org.oxycblt.auxio.ui.ColorPickerView
+                            android:id="@+id/layer_color_picker"
+                            android:layout_width="match_parent"
+                            android:layout_height="156dp"
+                            android:layout_marginTop="@dimen/token_space_sm" />
+
+                        <!-- HEX 输入 + 自动联动恢复 -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/token_space_sm"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.textfield.TextInputLayout
+                                android:id="@+id/layer_hex_layout"
+                                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:hint="@string/set_custom_color_hint"
+                                app:boxCornerRadiusBottomEnd="14dp"
+                                app:boxCornerRadiusBottomStart="14dp"
+                                app:boxCornerRadiusTopEnd="14dp"
+                                app:boxCornerRadiusTopStart="14dp">
+
+                                <com.google.android.material.textfield.TextInputEditText
+                                    android:id="@+id/layer_hex_input"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:importantForAutofill="no"
+                                    android:inputType="text"
+                                    android:maxLines="1"
+                                    android:textSize="@dimen/token_text_body_sm"
+                                    tools:text="#4A90D9" />
+                            </com.google.android.material.textfield.TextInputLayout>
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/layer_reset_auto_btn"
+                                style="@style/Widget.Material3.Button.OutlinedButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="40dp"
+                                android:layout_marginStart="@dimen/token_space_sm"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:paddingHorizontal="12dp"
+                                android:text="@string/custom_layer_auto_reset"
+                                android:textSize="@dimen/token_text_caption"
+                                app:cornerRadius="@dimen/token_radius_pill" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/token_divider_height"
+            android:layout_marginTop="@dimen/token_space_sm"
+            android:alpha="0.45"
+            android:background="?attr/colorOutlineVariant" />
+
+        <!-- 底部操作栏 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="end|center_vertical"
+            android:orientation="horizontal"
+            android:paddingTop="@dimen/token_space_md">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/custom_color_cancel_btn"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/token_button_height"
+                android:layout_marginEnd="@dimen/token_space_sm"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingHorizontal="@dimen/token_space_lg"
+                android:text="@string/lbl_cancel"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="@dimen/token_text_body_sm"
+                app:cornerRadius="@dimen/token_radius_pill" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/custom_color_apply_btn"
+                style="@style/Widget.Material3.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/token_button_height"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingHorizontal="22dp"
+                android:text="@string/lbl_apply"
+                android:textSize="@dimen/token_text_body_sm"
+                app:cornerRadius="@dimen/token_radius_pill" />
+        </LinearLayout>
+
+    </LinearLayout>
+
+</org.oxycblt.auxio.ui.RoundModeMaterialCardView>

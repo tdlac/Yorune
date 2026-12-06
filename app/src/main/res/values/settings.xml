@@ -1,0 +1,359 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Note: The old way of naming keys was to prefix them with KEY_. Now it's to prefix them with auxio_. -->
+    <string name="set_key_ui" translatable="false">auxio_ui</string>
+    <string name="set_key_personalize" translatable="false">auxio_personalize</string>
+    <string name="set_key_music" translatable="false">auxio_music</string>
+    <string name="set_key_audio" translatable="false">auxio_audio</string>
+    <string name="set_key_playback" translatable="false">auxio_playback</string>
+    <string name="set_key_library" translatable="false">auxio_library_prefs</string>
+    <string name="set_key_lyrics" translatable="false">auxio_lyrics_prefs</string>
+    <string name="set_key_data" translatable="false">auxio_data_prefs</string>
+    <string name="set_key_about_prefs" translatable="false">auxio_about_prefs</string>
+    <string name="set_key_stats_prefs" translatable="false">auxio_stats_prefs</string>
+    <string name="set_key_library_status" translatable="false">auxio_library_status</string>
+    <string name="set_key_home_modules" translatable="false">auxio_home_modules</string>
+
+    <string name="set_key_theme" translatable="false">KEY_THEME2</string>
+    <string name="set_key_black_theme" translatable="false">KEY_BLACK_THEME</string>
+    <string name="set_key_accent" translatable="false">auxio_accent2</string>
+    <!-- A2 custom accent: two seeds (light/dark) stored as 24-bit RGB ints. -1 = not set. -->
+    <string name="set_key_custom_seed_light" translatable="false">auxio_custom_seed_light</string>
+    <string name="set_key_custom_seed_dark" translatable="false">auxio_custom_seed_dark</string>
+    <!-- 4-layer custom color scheme keys -->
+    <string name="set_key_custom_style" translatable="false">auxio_custom_style</string>
+    <string name="set_key_custom_canvas_light" translatable="false">auxio_custom_canvas_light</string>
+    <string name="set_key_custom_container_light" translatable="false">auxio_custom_container_light</string>
+    <string name="set_key_custom_secondary_light" translatable="false">auxio_custom_secondary_light</string>
+    <string name="set_key_custom_canvas_dark" translatable="false">auxio_custom_canvas_dark</string>
+    <string name="set_key_custom_container_dark" translatable="false">auxio_custom_container_dark</string>
+    <string name="set_key_custom_secondary_dark" translatable="false">auxio_custom_secondary_dark</string>
+
+    <string name="set_key_reindex" translatable="false">auxio_reindex</string>
+    <string name="set_key_rescan" translatable="false">auxio_rescan</string>
+    <string name="set_key_clear_covers" translatable="false">auxio_clear_covers</string>
+    <string name="set_key_manage_downloads" translatable="false">auxio_manage_downloads</string>
+    <string name="set_key_clear_residue" translatable="false">auxio_clear_residue</string>
+    <string name="set_key_low_space" translatable="false">auxio_low_space</string>
+    <string name="set_key_rebuild_cache" translatable="false">auxio_rebuild_cache</string>
+    <string name="set_key_backup" translatable="false">auxio_backup</string>
+    <string name="set_key_restore" translatable="false">auxio_restore</string>
+    <string name="set_key_observing" translatable="false">auxio_observing</string>
+    <string name="set_key_music_dirs" translatable="false">auxio_music_dirs</string>
+    <string name="set_key_excluded_dirs" translatable="false">auxio_excluded_dirs</string>
+    <string name="set_key_fs_cache" translatable="false">auxio_fs_cache</string>
+    <string name="set_key_cover_mode" translatable="false">auxio_cover_mode2</string>
+    <string name="set_key_square_covers" translatable="false">auxio_square_covers</string>
+    <string name="set_key_exclude_non_music" translatable="false">auxio_exclude_non_music</string>
+    <string name="set_key_with_hidden" translatable="false">auxio_with_hidden</string>
+    <string name="set_key_saf_multithread" translatable="false">auxio_saf_multithread</string>
+    <string name="set_key_music_locations" translatable="false">auxio_music_locations2</string>
+    <string name="set_key_excluded_locations" translatable="false">auxio_excluded_locations</string>
+    <string name="set_key_filter_mode" translatable="false">auxio_filter_mode</string>
+    <string name="set_key_filtered_locations" translatable="false">auxio_filtered_locations</string>
+    <string name="set_key_separators" translatable="false">auxio_separators</string>
+    <string name="set_key_auto_sort_names" translatable="false">auxio_auto_sort_names</string>
+    <string name="set_key_locations_mode" translatable="false">auxio_locations_mode</string>
+
+    <string name="set_key_headset_autoplay" translatable="false">auxio_headset_autoplay</string>
+    <string name="set_key_mute_on_speaker" translatable="false">auxio_mute_on_speaker</string>
+    <string name="set_key_replay_gain" translatable="false">auxio_replay_gain</string>
+    <string name="set_key_equalizer" translatable="false">auxio_equalizer</string>
+    <string name="set_key_pre_amp" translatable="false">auxio_pre_amp</string>
+    <string name="set_key_pre_amp_with" translatable="false">auxio_pre_amp_with</string>
+    <string name="set_key_pre_amp_without" translatable="false">auxio_pre_amp_without</string>
+
+    <string name="set_key_play_in_list_with" translatable="false">auxio_play_in_list_with</string>
+    <string name="set_key_play_in_parent_with" translatable="false">auxio_play_in_parent_with</string>
+    <string name="set_key_keep_shuffle" translatable="false">KEY_KEEP_SHUFFLE</string>
+    <string name="set_key_rewind_prev" translatable="false">KEY_PREV_REWIND</string>
+    <string name="set_key_prev_rewind_window" translatable="false">auxio_prev_rewind_window</string>
+    <string name="set_key_repeat_pause" translatable="false">KEY_LOOP_PAUSE</string>
+    <string name="set_key_remember_pause" translatable="false">auxio_remember_pause</string>
+    <string name="set_key_remember_position" translatable="false">auxio_remember_position</string>
+    <string name="set_key_record_listen_stats" translatable="false">auxio_record_listen_stats</string>
+    <string name="set_key_sleep_timer" translatable="false">auxio_sleep_timer</string>
+
+    <string name="set_key_home_tabs" translatable="false">auxio_home_tabs</string>
+    <string name="set_key_hide_collaborators" translatable="false">auxio_hide_collaborators</string>
+    <string name="set_key_round_mode" translatable="false">auxio_round_covers</string>
+    <string name="set_key_font_scale" translatable="false">auxio_font_scale</string>
+    <string name="set_key_corner_scale" translatable="false">auxio_corner_scale</string>
+    <string name="set_key_bar_action" translatable="false">auxio_bar_action</string>
+    <string name="set_key_playback_layout" translatable="false">auxio_playback_layout</string>
+    <string name="set_key_playback_bottom_actions" translatable="false">auxio_playback_bottom_actions</string>
+    <string name="set_key_compact_meta_fields" translatable="false">auxio_compact_meta_fields</string>
+    <string name="set_key_cover_aspect_mode" translatable="false">auxio_cover_aspect_mode</string>
+    <string name="set_key_playback_cover_accent" translatable="false">auxio_playback_cover_accent</string>
+    <string name="set_key_customize_playback" translatable="false">auxio_customize_playback</string>
+
+    <string name="set_key_webdav" translatable="false">auxio_webdav</string>
+    <string name="set_key_webdav_server_url" translatable="false">auxio_webdav_server_url</string>
+    <string name="set_key_webdav_username" translatable="false">auxio_webdav_username</string>
+    <string name="set_key_webdav_password" translatable="false">auxio_webdav_password</string>
+    <string name="set_key_webdav_wifi_only" translatable="false">auxio_webdav_wifi_only</string>
+
+    <string name="set_key_search_filters" translatable="false">auxio_search_filters</string>
+
+    <string name="set_key_task_exit" translatable="false">auxio_task_exit</string>
+
+    <string name="set_key_songs_sort" translatable="false">auxio_songs_sort</string>
+    <string name="set_key_albums_sort" translatable="false">auxio_albums_sort</string>
+    <string name="set_key_albums_grid_span" translatable="false">auxio_albums_grid_span</string>
+    <string name="set_key_album_view_config" translatable="false">auxio_album_view_config</string>
+    <string name="set_key_song_view_config" translatable="false">auxio_song_view_config</string>
+    <string name="set_key_album_artist_view_config" translatable="false">auxio_album_artist_view_config</string>
+    <string name="set_key_artist_view_config" translatable="false">auxio_artist_view_config</string>
+    <string name="set_key_genre_view_config" translatable="false">auxio_genre_view_config</string>
+    <string name="set_key_artists_grid_span" translatable="false">auxio_artists_grid_span</string>
+    <string name="set_key_album_artists_grid_span" translatable="false">auxio_album_artists_grid_span</string>
+    <string name="set_key_genres_grid_span" translatable="false">auxio_genres_grid_span</string>
+    <string name="set_key_artists_sort" translatable="false">auxio_artists_sort</string>
+    <string name="set_key_album_artists_sort" translatable="false">auxio_album_artists_sort</string>
+    <string name="set_key_genres_sort" translatable="false">auxio_genres_sort</string>
+    <string name="set_key_playlists_sort" translatable="false">auxio_playlists_sort</string>
+
+    <string name="set_key_album_songs_sort" translatable="false">auxio_album_sort</string>
+    <string name="set_key_artist_songs_sort" translatable="false">auxio_artist_sort</string>
+    <string name="set_key_genre_songs_sort" translatable="false">auxio_genre_sort</string>
+    <string name="set_key_genre_albums_sort" translatable="false">auxio_genre_albums_sort</string>
+    <string name="set_key_genre_artists_sort" translatable="false">auxio_genre_artists_sort</string>
+
+    <string name="set_key_library_revision" translatable="false">auxio_library_revision</string>
+
+    <string name="set_key_force_reload_workaround" translatable="false">auxio_force_reload</string>
+    <string name="set_key_floating_lyrics" translatable="false">auxio_floating_lyrics</string>
+    <string name="set_key_floating_lyrics_locked" translatable="false">auxio_floating_lyrics_locked</string>
+    <string name="set_key_floating_lyrics_x" translatable="false">auxio_floating_lyrics_x</string>
+    <string name="set_key_floating_lyrics_y" translatable="false">auxio_floating_lyrics_y</string>
+    <string name="set_key_floating_lyrics_font_size" translatable="false">auxio_floating_lyrics_font_size</string>
+    <string name="set_key_floating_lyrics_font_size_ds" translatable="false">auxio_floating_lyrics_font_size_ds</string>
+    <string name="set_key_floating_lyrics_opacity" translatable="false">auxio_floating_lyrics_opacity</string>
+    <string name="set_key_floating_lyrics_shadow" translatable="false">auxio_floating_lyrics_shadow</string>
+    <string name="set_key_floating_lyrics_background" translatable="false">auxio_floating_lyrics_background</string>
+    <string name="set_key_floating_lyrics_color" translatable="false">auxio_floating_lyrics_color</string>
+    <string name="set_key_floating_lyrics_text_color" translatable="false">auxio_floating_lyrics_text_color</string>
+    <string name="set_key_floating_lyrics_bg_color" translatable="false">auxio_floating_lyrics_bg_color</string>
+    <string name="set_key_floating_lyrics_dual_line" translatable="false">auxio_floating_lyrics_dual_line</string>
+
+    <string name="set_key_notification_lyrics" translatable="false">auxio_notification_lyrics</string>
+    <string name="set_key_notification_lyrics_override" translatable="false">auxio_notification_lyrics_override</string>
+    <string name="set_key_notification_statusbar_lyrics" translatable="false">auxio_notification_statusbar_lyrics</string>
+
+
+    <string-array name="entries_floating_lyrics_colors">
+        <item>@string/set_floating_lyrics_color_white</item>
+        <item>@string/set_floating_lyrics_color_ivory</item>
+        <item>@string/set_floating_lyrics_color_sky</item>
+        <item>@string/set_floating_lyrics_color_amber</item>
+        <item>@string/set_floating_lyrics_color_black</item>
+    </string-array>
+
+    <string-array name="entries_floating_lyrics_backgrounds">
+        <item>@string/set_floating_lyrics_bg_charcoal</item>
+        <item>@string/set_floating_lyrics_bg_silver</item>
+        <item>@string/set_floating_lyrics_bg_navy</item>
+        <item>@string/set_floating_lyrics_bg_wine</item>
+        <item>@string/set_floating_lyrics_background_none</item>
+    </string-array>
+
+    <string-array name="entries_theme">
+        <item>@string/set_theme_auto</item>
+        <item>@string/set_theme_day</item>
+        <item>@string/set_theme_night</item>
+    </string-array>
+
+    <array name="icons_theme">
+        <item>@drawable/ic_auto_24</item>
+        <item>@drawable/ic_light_24</item>
+        <item>@drawable/ic_dark_24</item>
+    </array>
+
+    <integer-array name="values_theme">
+        <item>@integer/theme_auto</item>
+        <item>@integer/theme_light</item>
+        <item>@integer/theme_dark</item>
+    </integer-array>
+
+    <string-array name="entries_font_scale">
+        <item>@string/set_font_scale_compact</item>
+        <item>@string/set_font_scale_default</item>
+        <item>@string/set_font_scale_medium</item>
+        <item>@string/set_font_scale_large</item>
+    </string-array>
+
+    <integer-array name="values_font_scale">
+        <item>@integer/font_scale_compact</item>
+        <item>@integer/font_scale_default</item>
+        <item>@integer/font_scale_medium</item>
+        <item>@integer/font_scale_large</item>
+    </integer-array>
+
+    <string-array name="entries_corner_scale">
+        <item>@string/set_corner_scale_none</item>
+        <item>@string/set_corner_scale_subtle</item>
+        <item>@string/set_corner_scale_default</item>
+        <item>@string/set_corner_scale_rounded</item>
+    </string-array>
+
+    <integer-array name="values_corner_scale">
+        <item>@integer/corner_scale_none</item>
+        <item>@integer/corner_scale_subtle</item>
+        <item>@integer/corner_scale_default</item>
+        <item>@integer/corner_scale_rounded</item>
+    </integer-array>
+
+    <string-array name="entries_cover_mode">
+        <item>@string/set_cover_mode_off</item>
+        <item>@string/set_cover_mode_save_space</item>
+        <item>@string/set_cover_mode_balanced</item>
+        <item>@string/set_cover_mode_high_quality</item>
+        <item>@string/set_cover_mode_as_is</item>
+    </string-array>
+
+    <integer-array name="values_cover_mode">
+        <item>@integer/cover_mode_off</item>
+        <item>@integer/cover_mode_save_space</item>
+        <item>@integer/cover_mode_balanced</item>
+        <item>@integer/cover_mode_high_quality</item>
+        <item>@integer/cover_mode_as_is</item>
+    </integer-array>
+
+    <string-array name="entries_cover_aspect_mode">
+        <item>@string/set_cover_aspect_original</item>
+        <item>@string/set_cover_aspect_square</item>
+        <item>@string/set_cover_aspect_4_3</item>
+    </string-array>
+
+    <integer-array name="values_cover_aspect_mode">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </integer-array>
+
+    <string-array name="entries_bar_action">
+        <item>@string/set_action_mode_next</item>
+        <item>@string/set_action_mode_repeat</item>
+        <item>@string/lbl_shuffle</item>
+    </string-array>
+
+    <integer-array name="values_bar_action">
+        <item>@integer/action_mode_next</item>
+        <item>@integer/action_mode_repeat</item>
+        <item>@integer/action_mode_shuffle</item>
+    </integer-array>
+
+    <string-array name="entries_playback_layout">
+        <item>@string/set_playback_layout_cover</item>
+        <item>@string/set_playback_layout_lyrics</item>
+    </string-array>
+
+    <integer-array name="values_playback_layout">
+        <item>@integer/playback_layout_cover_first</item>
+        <item>@integer/playback_layout_lyrics_first</item>
+    </integer-array>
+
+    <string-array name="entries_play_in_list_with">
+        <item>@string/set_play_song_from_all</item>
+        <item>@string/set_play_song_from_album</item>
+        <item>@string/set_play_song_from_artist</item>
+        <item>@string/set_play_song_from_genre</item>
+        <item>@string/set_play_song_by_itself</item>
+    </string-array>
+
+    <string-array name="entries_prev_rewind_window">
+        <item>@string/set_prev_rewind_3s</item>
+        <item>@string/set_prev_rewind_10s</item>
+        <item>@string/set_prev_rewind_30s</item>
+    </string-array>
+
+    <integer-array name="values_prev_rewind_window">
+        <item>@integer/prev_rewind_3s</item>
+        <item>@integer/prev_rewind_10s</item>
+        <item>@integer/prev_rewind_30s</item>
+    </integer-array>
+
+    <integer-array name="values_play_in_list_with">
+        <item>@integer/play_song_from_all</item>
+        <item>@integer/play_song_from_album</item>
+        <item>@integer/play_song_from_artist</item>
+        <item>@integer/play_song_from_genre</item>
+        <item>@integer/play_song_by_itself</item>
+    </integer-array>
+
+    <string-array name="entries_play_in_parent_with">
+        <item>@string/set_play_song_none</item>
+        <item>@string/set_play_song_from_all</item>
+        <item>@string/set_play_song_from_album</item>
+        <item>@string/set_play_song_from_artist</item>
+        <item>@string/set_play_song_from_genre</item>
+        <item>@string/set_play_song_by_itself</item>
+    </string-array>
+
+    <integer-array name="values_play_in_parent_with">
+        <item>@integer/play_song_none</item>
+        <item>@integer/play_song_from_all</item>
+        <item>@integer/play_song_from_album</item>
+        <item>@integer/play_song_from_artist</item>
+        <item>@integer/play_song_from_genre</item>
+        <item>@integer/play_song_by_itself</item>
+    </integer-array>
+
+    <string-array name="entries_replay_gain">
+        <item>@string/set_replay_gain_mode_off</item>
+        <item>@string/set_replay_gain_mode_track</item>
+        <item>@string/set_replay_gain_mode_album</item>
+        <item>@string/set_replay_gain_mode_dynamic</item>
+    </string-array>
+
+    <integer-array name="values_replay_gain">
+        <item>@integer/replay_gain_off</item>
+        <item>@integer/replay_gain_track</item>
+        <item>@integer/replay_gain_album</item>
+        <item>@integer/replay_gain_dynamic</item>
+    </integer-array>
+
+    <integer name="prev_rewind_3s">3</integer>
+    <integer name="prev_rewind_10s">10</integer>
+    <integer name="prev_rewind_30s">30</integer>
+
+    <integer name="theme_auto">-1</integer>
+    <integer name="theme_light">1</integer>
+    <integer name="theme_dark">2</integer>
+
+    <integer name="play_song_none">-2147483648</integer>
+    <integer name="play_song_from_all">0xA11F</integer>
+    <integer name="play_song_from_album">0xA120</integer>
+    <integer name="play_song_from_artist">0xA121</integer>
+    <integer name="play_song_from_genre">0xA122</integer>
+    <integer name="play_song_by_itself">0xA124</integer>
+
+    <integer name="replay_gain_off">0xA110</integer>
+    <integer name="replay_gain_track">0xA111</integer>
+    <integer name="replay_gain_album">0xA112</integer>
+    <integer name="replay_gain_dynamic">0xA113</integer>
+
+    <integer name="action_mode_next">0xA119</integer>
+    <integer name="action_mode_repeat">0xA11A</integer>
+    <integer name="action_mode_shuffle">0xA11B</integer>
+
+    <integer name="playback_layout_cover_first">0xA144</integer>
+    <integer name="playback_layout_lyrics_first">0xA145</integer>
+    <integer name="playback_layout_compact_info">0xA146</integer>
+
+    <integer name="cover_mode_off">0xA11C</integer>
+    <integer name="cover_mode_save_space">0xA125</integer>
+    <integer name="cover_mode_balanced">0xA11D</integer>
+    <integer name="cover_mode_high_quality">0xA11E</integer>
+    <integer name="cover_mode_as_is">0xA126</integer>
+
+    <integer name="font_scale_compact">0xA160</integer>
+    <integer name="font_scale_default">0xA161</integer>
+    <integer name="font_scale_medium">0xA162</integer>
+    <integer name="font_scale_large">0xA163</integer>
+
+    <integer name="corner_scale_none">0xA164</integer>
+    <integer name="corner_scale_subtle">0xA165</integer>
+    <integer name="corner_scale_default">0xA166</integer>
+    <integer name="corner_scale_rounded">0xA167</integer>
+</resources>

@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  播放态子树：浅色主题下采用清透浅色表面配柔和阴影，与整页浅色视觉统一；
+  深色主题由 values-night/theme_playback.xml 覆盖回「夜色留白」深色板。
+  全屏歌词页（封面雾化暗底）固定使用 ThemeOverlay.Auxio.Playback.Dark。
+-->
+<resources>
+    <color name="playback_surface">#FFFCFBF9</color>
+    <color name="playback_surface_lowest">#FFF2F0EC</color>
+    <color name="playback_surface_container">#FFF3F1ED</color>
+    <color name="playback_surface_high">#FFEBE8E2</color>
+    <color name="playback_surface_highest">#FFE0DDD6</color>
+    <color name="playback_on_surface">#FF1C1D20</color>
+    <color name="playback_on_surface_variant">#FF5E6168</color>
+    <color name="playback_accent">#FF4A4458</color>
+    <color name="playback_on_accent">#FFFFFFFF</color>
+    <color name="playback_outline">#FFE3E0DA</color>
+    <color name="playback_ripple">#1A1C1D20</color>
+    <color name="playback_error">#FFB3261E</color>
+    <color name="playback_on_error">#FFFFFFFF</color>
+    <color name="playback_error_container">#FFF9DEDC</color>
+    <color name="playback_on_error_container">#FF410E0B</color>
+
+    <!-- 浅色全屏歌词页：柔和浅暖白雾面罩层 + 柔白当前行承载面，深色字对比清晰 -->
+    <color name="lyrics_ambient_scrim">#CCFAF9F6</color>
+    <color name="lyric_plate_fill">#70FFFFFF</color>
+    <color name="lyric_plate_stroke">#00000000</color>
+    <color name="playback_dark_surface">#FF262C2F</color>
+    <color name="playback_dark_surface_lowest">#FF1B2124</color>
+    <color name="playback_dark_surface_container">#FF2B3235</color>
+    <color name="playback_dark_surface_high">#FF323A3D</color>
+    <color name="playback_dark_surface_highest">#FF3A4347</color>
+    <color name="playback_dark_on_surface">#FFF2EFE9</color>
+    <color name="playback_dark_on_surface_variant">#FF9AA3A5</color>
+    <color name="playback_dark_accent">#FFE3D7C4</color>
+    <color name="playback_dark_outline">#FF465154</color>
+    <color name="playback_dark_ripple">#29F2EFE9</color>
+
+    <style name="ThemeOverlay.Auxio.Playback" parent="">
+        <item name="colorSurface">@color/playback_surface</item>
+        <item name="android:colorBackground">@color/playback_surface</item>
+        <item name="colorOnBackground">@color/playback_on_surface</item>
+        <item name="colorOnSurface">@color/playback_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/playback_on_surface_variant</item>
+        <item name="colorSurfaceVariant">@color/playback_surface_high</item>
+        <item name="colorSurfaceContainerLowest">@color/playback_surface_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/playback_surface</item>
+        <item name="colorSurfaceContainer">@color/playback_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/playback_surface_high</item>
+        <item name="colorSurfaceContainerHighest">@color/playback_surface_highest</item>
+
+        <item name="colorPrimary">@color/playback_accent</item>
+        <item name="colorOnPrimary">@color/playback_on_accent</item>
+        <item name="colorPrimaryContainer">@color/playback_accent</item>
+        <item name="colorOnPrimaryContainer">@color/playback_on_accent</item>
+        <item name="colorSecondary">@color/playback_accent</item>
+        <item name="colorOnSecondary">@color/playback_on_accent</item>
+        <item name="colorSecondaryContainer">@color/playback_surface_high</item>
+        <item name="colorOnSecondaryContainer">@color/playback_on_surface</item>
+        <item name="colorTertiary">@color/playback_accent</item>
+        <item name="colorOnTertiary">@color/playback_on_accent</item>
+        <item name="colorTertiaryContainer">@color/playback_surface_high</item>
+        <item name="colorOnTertiaryContainer">@color/playback_on_surface</item>
+        <item name="colorError">@color/playback_error</item>
+        <item name="colorOnError">@color/playback_on_error</item>
+        <item name="colorErrorContainer">@color/playback_error_container</item>
+        <item name="colorOnErrorContainer">@color/playback_on_error_container</item>
+
+        <item name="colorOutline">@color/playback_outline</item>
+        <item name="colorOutlineVariant">@color/playback_outline</item>
+        <item name="colorControlNormal">@color/playback_on_surface_variant</item>
+        <item name="colorControlHighlight">@color/playback_ripple</item>
+        <item name="android:textColorPrimary">@color/playback_on_surface</item>
+        <item name="android:textColorSecondary">@color/playback_on_surface_variant</item>
+        <item name="android:textColorHint">@color/playback_on_surface_variant</item>
+        <item name="elevationOverlayEnabled">false</item>
+    </style>
+
+    <style name="ThemeOverlay.Auxio.Playback.Dark" parent="">
+        <item name="colorSurface">@color/playback_dark_surface</item>
+        <item name="android:colorBackground">@color/playback_dark_surface</item>
+        <item name="colorOnBackground">@color/playback_dark_on_surface</item>
+        <item name="colorOnSurface">@color/playback_dark_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/playback_dark_on_surface_variant</item>
+        <item name="colorSurfaceVariant">@color/playback_dark_surface_high</item>
+        <item name="colorSurfaceContainerLowest">@color/playback_dark_surface_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/playback_dark_surface</item>
+        <item name="colorSurfaceContainer">@color/playback_dark_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/playback_dark_surface_high</item>
+        <item name="colorSurfaceContainerHighest">@color/playback_dark_surface_highest</item>
+
+        <item name="colorPrimary">@color/playback_dark_accent</item>
+        <item name="colorOnPrimary">@color/playback_dark_surface</item>
+        <item name="colorPrimaryContainer">@color/playback_dark_accent</item>
+        <item name="colorOnPrimaryContainer">@color/playback_dark_surface</item>
+        <item name="colorSecondary">@color/playback_dark_accent</item>
+        <item name="colorOnSecondary">@color/playback_dark_surface</item>
+        <item name="colorSecondaryContainer">@color/playback_dark_surface_high</item>
+        <item name="colorOnSecondaryContainer">@color/playback_dark_on_surface</item>
+        <item name="colorTertiary">@color/playback_dark_accent</item>
+        <item name="colorOnTertiary">@color/playback_dark_surface</item>
+        <item name="colorTertiaryContainer">@color/playback_dark_surface_high</item>
+        <item name="colorOnTertiaryContainer">@color/playback_dark_on_surface</item>
+        <item name="colorError">#FFF2B8B5</item>
+        <item name="colorOnError">#FF4A1D1F</item>
+        <item name="colorErrorContainer">#FF5C2A2C</item>
+        <item name="colorOnErrorContainer">#FFF7CCC9</item>
+
+        <item name="colorOutline">@color/playback_dark_outline</item>
+        <item name="colorOutlineVariant">@color/playback_dark_outline</item>
+        <item name="colorControlNormal">@color/playback_dark_on_surface_variant</item>
+        <item name="colorControlHighlight">@color/playback_dark_ripple</item>
+        <item name="android:textColorPrimary">@color/playback_dark_on_surface</item>
+        <item name="android:textColorSecondary">@color/playback_dark_on_surface_variant</item>
+        <item name="android:textColorHint">@color/playback_dark_on_surface_variant</item>
+        <item name="elevationOverlayEnabled">false</item>
+    </style>
+</resources>

@@ -1,0 +1,311 @@
+/*
+ * Copyright (c) 2024 Auxio Project
+ * AlbumArtistDetailFragment.kt is part of Auxio.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+ 
+package org.oxycblt.auxio.detail
+
+import android.os.Bundle
+import android.view.LayoutInflater
+import androidx.core.view.isVisible
+import androidx.navigation.fragment.findNavController
+import androidx.navigation.fragment.navArgs
+import androidx.recyclerview.widget.GridLayoutManager
+import com.google.android.material.appbar.AppBarLayout
+import com.google.android.material.transition.MaterialSharedAxis
+import dagger.hilt.android.AndroidEntryPoint
+import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
+import javax.inject.Inject
+import org.oxycblt.auxio.R
+import org.oxycblt.auxio.databinding.FragmentAlbumArtistDetailBinding
+import org.oxycblt.auxio.home.discover.DiscoverAlbumCardAdapter
+import org.oxycblt.auxio.home.discover.DiscoverAlbumCardAdapter.SecondaryLine
+import org.oxycblt.auxio.music.MusicRepository
+import org.oxycblt.auxio.music.formatArtistDuration
+import org.oxycblt.auxio.music.resolve
+import org.oxycblt.auxio.review.ReviewStore
+import org.oxycblt.auxio.ui.ViewBindingFragment
+import org.oxycblt.auxio.util.getDimenPixels
+import org.oxycblt.auxio.util.getPlural
+import org.oxycblt.auxio.util.navigateSafe
+import org.oxycblt.auxio.webdav.doujin.CV_NAME_SPLIT
+import org.oxycblt.auxio.webdav.doujin.DoujinAggregator
+import org.oxycblt.auxio.webdav.doujin.DoujinMeta
+import org.oxycblt.auxio.webdav.doujin.cvNamesMatch
+import org.oxycblt.musikr.Album
+
+@AndroidEntryPoint
+class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailBinding>() {
+    private val args: AlbumArtistDetailFragmentArgs by navArgs()
+
+    @Inject lateinit var musicRepository: MusicRepository
+
+    @Inject lateinit var reviewStore: ReviewStore
+
+    private lateinit var albumAdapter: DiscoverAlbumCardAdapter
+    private var tabBar: DetailTabBar? = null
+    private var offsetListener: AppBarLayout.OnOffsetChangedListener? = null
+    private var albums: List<Album> = emptyList()
+    private var selectedCv: String? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enterTransition = MaterialSharedAxis(MaterialSharedAxis.Z, true)
+        returnTransition = MaterialSharedAxis(MaterialSharedAxis.Z, false)
+        exitTransition = MaterialSharedAxis(MaterialSharedAxis.Z, true)
+        reenterTransition = MaterialSharedAxis(MaterialSharedAxis.Z, false)
+    }
+
+    override fun onCreateBinding(inflater: LayoutInflater) =
+        FragmentAlbumArtistDetailBinding.inflate(inflater)
+
+    override fun onBindingCreated(
+        binding: FragmentAlbumArtistDetailBinding,
+        savedInstanceState: Bundle?,
+    ) {
+        super.onBindingCreated(binding, savedInstanceState)
+
+        binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
+
+        val artist = musicRepository.library?.findAlbumArtist(args.albumArtistUid)
+        if (artist == null) {
+            findNavController().navigateUp()
+            return
+        }
+
+        val context = requireContext()
+        val nameText = artist.name.resolve(context)
+        binding.toolbar.title = nameText
+        binding.toolbar.titleContainer.alpha = if (binding.appbar == null) 1f else 0f
+        binding.circleName.text = nameText
+        val spacingSmall = context.getDimenPixels(R.dimen.spacing_small).toFloat()
+        val listener =
+            AppBarLayout.OnOffsetChangedListener { appBarLayout, verticalOffset ->
+                val range = appBarLayout.totalScrollRange
+                if (range <= 0) return@OnOffsetChangedListener
+                val ratio = (abs(verticalOffset.toFloat()) / range.toFloat()).coerceIn(0f, 1f)
+                val outRatio = min(ratio * 2f, 1f)
+                binding.circleHeader?.let { header ->
+                    header.scaleX = 1f - 0.12f * outRatio
+                    header.scaleY = 1f - 0.12f * outRatio
+                    header.alpha = 1f - outRatio
+                }
+                val inRatio = max(ratio - 0.5f, 0f) * 2f
+                binding.toolbar.titleContainer.apply {
+                    alpha = inRatio
+                    translationY = spacingSmall * (1f - inRatio)
+                }
+            }
+        offsetListener = listener
+        binding.appbar?.addOnOffsetChangedListener(listener)
+        binding.circleCover.bind(artist, group = true)
+        albums = artist.explicitAlbums.toList()
+        binding.circleAlbumCount.text = context.getPlural(R.plurals.fmt_album_count, albums.size)
+
+        albumAdapter =
+            DiscoverAlbumCardAdapter(reviewStore, SecondaryLine.CV) { album ->
+                findNavController()
+                    .navigateSafe(AlbumArtistDetailFragmentDirections.showAlbum(album.uid))
+            }
+
+        val effectiveWidthDp =
+            if (binding.appbar == null) {
+                (resources.configuration.screenWidthDp * 0.64f).toInt()
+            } else {
+                resources.configuration.screenWidthDp
+            }
+        val spanCount =
+            when {
+                effectiveWidthDp >= 840 -> 5
+                effectiveWidthDp >= 560 -> 4
+                else -> 3
+            }
+        binding.circleAlbumsRecycler.apply {
+            layoutManager = GridLayoutManager(context, spanCount)
+            adapter = albumAdapter
+        }
+
+        val bar =
+            DetailTabBar(
+                binding.circleTabs,
+                binding.circleAlbumsRecycler,
+                binding.circleProfile,
+                TAB_TITLES,
+                ::applyCircleTab,
+            )
+        tabBar = bar
+        bar.install(savedInstanceState?.getInt(KEY_TAB, TAB_ALBUMS) ?: TAB_ALBUMS)
+
+        binding.circleCvFilterClear.setOnClickListener { applyCvFilter(null) }
+        // 筛选记在页面里，恢复时先按 CV 收窄再决定标签落在哪一页
+        applyCvFilter(savedInstanceState?.getString(KEY_CV))
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        tabBar?.let { outState.putInt(KEY_TAB, it.currentTab) }
+        outState.putString(KEY_CV, selectedCv)
+    }
+
+    override fun onDestroyBinding(binding: FragmentAlbumArtistDetailBinding) {
+        offsetListener?.let { binding.appbar?.removeOnOffsetChangedListener(it) }
+        offsetListener = null
+        tabBar?.uninstall()
+        super.onDestroyBinding(binding)
+        binding.circleAlbumsRecycler.adapter = null
+    }
+
+    /** 专辑网格与资料互斥：资料页不铺卡片，系列明细与 CV 名册接在标签下方。 */
+    private fun applyCircleTab(index: Int) {
+        val binding = binding ?: return
+        val showInfo = index == TAB_INFO
+        binding.circleProfile.isVisible = showInfo
+        binding.circleAlbumsRecycler.isVisible = !showInfo
+        if (showInfo) {
+            bindCircleProfile()
+        }
+    }
+
+    /**
+     * 资料页只列已经落盘的抓取结果：系列逐条摊开成明细，光给一个数字看不出这个系列里有哪几张； CV 名册点下去是在本页就地筛选，不跳到那位艺术家的页面。
+     *
+     * 版式和艺术家页的资料标签同一套：概览 → 年份分布 → 系列明细 → CV 标签云。
+     */
+    private fun bindCircleProfile() {
+        val container =
+            binding?.circleProfileContent?.let { DetailProfile(requireContext(), it) } ?: return
+        container.reset()
+        val context = requireContext()
+        val series = LinkedHashMap<String, MutableList<Album>>()
+        val roster = LinkedHashMap<String, Int>()
+        val years = LinkedHashMap<String, Int>()
+        var durationMs = 0L
+        for (album in albums.sortedByProfileRelease()) {
+            durationMs += album.durationMs
+            album
+                .profileReleaseDay()
+                ?.takeIf { it.length >= 4 }
+                ?.let { day ->
+                    val year = day.take(4)
+                    years[year] = (years[year] ?: 0) + 1
+                }
+            val meta = metaOf(album) ?: continue
+            val seriesName = meta.seriesName.trim()
+            if (seriesName.isNotBlank()) {
+                series.getOrPut(seriesName) { mutableListOf() }.add(album)
+            }
+            for (cv in cvNamesOf(album).distinct()) {
+                roster[cv] = (roster[cv] ?: 0) + 1
+            }
+        }
+        if (series.isEmpty() && roster.isEmpty()) {
+            container.showEmpty(R.string.lbl_artist_profile_empty)
+            return
+        }
+
+        container.addSummary(
+            context.getString(
+                R.string.fmt_three,
+                context.getPlural(R.plurals.fmt_album_count, albums.size),
+                context.getPlural(R.plurals.fmt_song_count, albums.sumOf { it.songs.size }),
+                formatArtistDuration(durationMs),
+            ),
+            listOfNotNull(
+                    years.yearSpan(context),
+                    context.getPlural(R.plurals.fmt_series_count, series.size).takeIf {
+                        series.isNotEmpty()
+                    },
+                )
+                .joinToString(" · "),
+        )
+
+        if (years.size >= 2) {
+            // 计数写的是有日期的那些张：柱状图本来就画不出没日期的作品
+            container.addHeading(
+                getString(R.string.lbl_profile_years),
+                years.values.sum().toString(),
+            )
+            container.addHistogram(years.toList())
+        }
+
+        if (series.isNotEmpty()) {
+            container.addHeading(getString(R.string.lbl_circle_series), series.size.toString())
+            for ((seriesName, works) in series) {
+                container.addGroupHeading(
+                    seriesName,
+                    context.getPlural(R.plurals.fmt_album_count, works.size),
+                )
+                for (album in works) {
+                    container.addEntry(
+                        album.name.resolve(context),
+                        album.profileDetailLine(),
+                        indent = true,
+                    ) {
+                        findNavController()
+                            .navigateSafe(AlbumArtistDetailFragmentDirections.showAlbum(album.uid))
+                    }
+                }
+            }
+        }
+
+        if (roster.isNotEmpty()) {
+            container.addHeading(getString(R.string.lbl_circle_cv_roster), roster.size.toString())
+            container.addTags(
+                roster.entries
+                    .sortedByDescending { it.value }
+                    .map { (cv, count) ->
+                        DetailProfile.Tag(cv, count.toString()) {
+                            applyCvFilter(cv)
+                            tabBar?.select(TAB_ALBUMS)
+                        }
+                    }
+            )
+        }
+    }
+
+    /** 换网格数据不改标签状态，所以筛选和清除都汇到这一条路径上。 */
+    private fun applyCvFilter(cv: String?) {
+        val binding = binding ?: return
+        selectedCv = cv
+        binding.circleCvFilter.isVisible = cv != null
+        binding.circleCvFilterText.text = cv?.let { getString(R.string.fmt_circle_cv_filter, it) }
+        albumAdapter.submitList(
+            if (cv == null) albums
+            else albums.filter { album -> cvNamesOf(album).any { cvNamesMatch(it, cv) } }
+        )
+    }
+
+    private fun metaOf(album: Album): DoujinMeta? = DoujinAggregator.metaOf(album)
+
+    /** 一张专辑的 CV 栏可能把多人写进同一个字符串，分隔符各家社团并不统一。 */
+    private fun cvNamesOf(album: Album) =
+        metaOf(album)
+            ?.cv
+            .orEmpty()
+            .flatMap { CV_NAME_SPLIT.split(it) }
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+
+    private companion object {
+        const val KEY_TAB = "circle.tab"
+        const val KEY_CV = "circle.cv"
+        const val TAB_ALBUMS = 0
+        const val TAB_INFO = 1
+        val TAB_TITLES = intArrayOf(R.string.lbl_albums, R.string.lbl_album_tab_info)
+    }
+}

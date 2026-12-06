@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  歌词行：字号与行高在两种状态完全一致——整页只有一个字重，换状态只动字色与 plate，
+  行高不重算，滚动位移不会因高亮切换而失效。
+  当前行焦点来自三层：象牙字色 + 亮底 plate 台阶（带细描边外框），
+  再叠加 LyricScrollController 的纵深渐淡。行距放宽到 1.5，读长句不挤。
+  @font/auxio_lyric_sc_bold 的 vertical metrics 被显式钉成 hhea 880/-120（upm 1000），
+  与它替换掉的字体一致；改这个字重或重跑子集时必须保留该度量，否则 1.5 倍行距下的
+  滚动锚点会整体偏移。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="16dp"
+    android:layout_marginEnd="16dp"
+    android:orientation="vertical"
+    android:gravity="start"
+    android:background="?attr/selectableItemBackgroundBorderless"
+    android:clickable="true"
+    android:focusable="true">
+
+    <LinearLayout
+        android:id="@+id/fullscreen_lyric_line_plate"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:gravity="start"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="12dp"
+        android:background="@drawable/bg_lyric_line_plate">
+
+        <TextView
+            android:id="@+id/fullscreen_lyric_line_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="start|center_vertical"
+            android:textAlignment="viewStart"
+            android:fontFamily="@font/auxio_lyric_sc_bold"
+            android:textSize="25sp"
+            android:textColor="@color/playback_on_surface_variant"
+            android:lineSpacingMultiplier="1.5"
+            android:includeFontPadding="false"
+            tools:text="Fullscreen Lyric Line Preview" />
+
+        <TextView
+            android:id="@+id/fullscreen_lyric_line_translation"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="start|center_vertical"
+            android:textAlignment="viewStart"
+            android:fontFamily="@font/auxio_lyric_sc_bold"
+            android:textSize="16sp"
+            android:textColor="@color/playback_on_surface_variant"
+            android:lineSpacingMultiplier="1.3"
+            android:includeFontPadding="false"
+            android:visibility="gone"
+            tools:text="Fullscreen Translation Line Preview"
+            tools:visibility="visible" />
+
+    </LinearLayout>
+
+</LinearLayout>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:duration="@integer/m3_sys_motion_duration_medium2"
+    android:interpolator="@interpolator/m3_sys_motion_easing_emphasized_decelerate"
+    tools:ignore="PrivateResource">
+    <alpha
+        android:fromAlpha="0.0"
+        android:toAlpha="1.0" />
+</set>

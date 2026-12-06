@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/spacing_medium"
+    android:paddingTop="@dimen/spacing_small"
+    android:paddingEnd="@dimen/spacing_medium"
+    android:paddingBottom="@dimen/spacing_tiny">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/stats_rank_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="3"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorOnSurface"
+            tools:text="とある音声の很长很长的专辑名字，会换到第二行显示" />
+
+        <TextView
+            android:id="@+id/stats_rank_seconds"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/spacing_small"
+            android:fontFamily="monospace"
+            android:textAppearance="?attr/textAppearanceBodyMediumEmphasized"
+            android:textColor="?attr/colorOnSurface"
+            tools:text="4 h 12 m" />
+
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/stats_rank_subtitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/spacing_tiny"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textAppearance="?attr/textAppearanceBodySmall"
+        android:textColor="?attr/colorOutline"
+        tools:text="×18 次 · 本区间 3 部" />
+
+    <LinearLayout
+        android:id="@+id/stats_rank_bar_track"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/size_stats_bar_height"
+        android:layout_marginTop="@dimen/spacing_tiny"
+        android:background="?attr/colorSurfaceContainerHighest"
+        android:orientation="horizontal">
+
+        <View
+            android:id="@+id/stats_rank_bar_fill"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="?attr/colorPrimary" />
+
+        <View
+            android:id="@+id/stats_rank_bar_rest"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="0" />
+
+    </LinearLayout>
+
+</LinearLayout>

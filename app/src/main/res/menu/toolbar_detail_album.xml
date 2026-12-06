@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <!-- 播放/随机/排序已在页头与曲目表头内，这里只保留特典入口和溢出的专辑菜单 -->
+    <item
+        android:id="@+id/action_extra_media"
+        android:icon="@drawable/ic_folder_special_24"
+        android:title="@string/lbl_extra_media"
+        android:visible="false"
+        app:showAsAction="ifRoom" />
+
+    <!-- 卡片上也有入口；菜单里这个保证在任何布局下都点得到 -->
+    <item
+        android:id="@+id/action_edit_paid"
+        android:title="@string/lbl_doujin_edit_paid"
+        android:visible="false"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/placeholder"
+        android:title=""
+        app:showAsAction="never" />
+</menu>

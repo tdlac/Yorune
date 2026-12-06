@@ -1,0 +1,1411 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- Info namespace | App labels -->
+    <eat-comment />
+
+    <string name="info_app_desc">A simple, rational music player for android.</string>
+
+    <!-- Label Namespace | Static Labels -->
+    <eat-comment />
+
+    <!-- Not an active task -->
+    <string name="lbl_indexer">Music loading</string>
+    <!-- Is an active task -->
+    <string name="lbl_indexing">Loading music</string>
+    <!-- Monitoring music library for changes -->
+    <string name="lbl_observing">Monitoring music library</string>
+    <!-- As in to retry loading music -->
+    <string name="lbl_retry">Retry</string>
+
+    <string name="lbl_back">Back</string>
+    <string name="lbl_discover">Discover</string>
+    <string name="lbl_album_artists">Circles</string>
+    <string name="lbl_daily_recommend">Daily Picks</string>
+    <string name="lbl_recently_added">Recently Added</string>
+    <string name="lbl_recently_played">Recently Listened</string>
+    <string name="lbl_album_artist_detail">Circle Details</string>
+    <string name="lng_empty_album_artists">Your circles will show up here.</string>
+    <string name="lng_empty_discover">Discoveries will show up here.</string>
+
+    <string name="lbl_songs">Songs</string>
+    <string name="lbl_song">Song</string>
+    <string name="lbl_all_songs">All songs</string>
+
+    <string name="lbl_audio">Audio</string>
+    <string name="desc_collapse">Collapse</string>
+
+    <string name="lbl_albums">Albums</string>
+    <string name="lbl_album">Album</string>
+    <!-- As in the the music release being played live -->
+    <string name="lbl_album_live">Live album</string>
+    <!-- As in a remix of the music release -->
+    <string name="lbl_album_remix">Remix album</string>
+
+    <!-- As in the type of music release -->
+    <string name="lbl_eps">EPs</string>
+    <!-- As in the type of music release -->
+    <string name="lbl_ep">EP</string>
+    <!-- As in the the music release being played live -->
+    <string name="lbl_ep_live">Live EP</string>
+    <!-- As in a remix of the music release -->
+    <string name="lbl_ep_remix">Remix EP</string>
+
+    <!-- As in the type of music release -->
+    <string name="lbl_singles">Singles</string>
+    <!-- As in the type of music release -->
+    <string name="lbl_single">Single</string>
+    <!-- As in the the music release being played live -->
+    <string name="lbl_single_live">Live single</string>
+    <!-- As in a remix of the music release -->
+    <string name="lbl_single_remix">Remix single</string>
+
+    <!-- As in a compilation of music -->
+    <string name="lbl_compilations">Compilations</string>
+    <!-- As in a compilation of music -->
+    <string name="lbl_compilation">Compilation</string>
+    <!-- As in a compilation of live music -->
+    <string name="lbl_compilation_live">Live compilation</string>
+    <string name="lbl_compilation_remix">Remix compilation</string>
+    <string name="lbl_soundtracks">Soundtracks</string>
+    <string name="lbl_soundtrack">Soundtrack</string>
+    <!-- As in the collection of music -->
+    <string name="lbl_mixtapes">Mixtapes</string>
+    <!-- As in the collection of music -->
+    <string name="lbl_mixtape">Mixtape</string>
+    <!-- As in the collection of music -->
+    <string name="lbl_demo">Demo</string>
+    <!-- AS in the collection of music -->
+    <string name="lbl_demos">Demos</string>
+    <!-- As in a compilation of several performances that blend into a single continuous flow of music (Also known as DJ Mixes) -->
+    <string name="lbl_mixes">DJ Mixes</string>
+    <!-- As in a compilation of several performances that blend into a single continuous flow of music (Also known as DJ Mixes) -->
+    <string name="lbl_mix">DJ Mix</string>
+
+    <!-- As in music that was performed live -->
+    <string name="lbl_live_group">Live</string>
+    <!-- As in remixed music -->
+    <string name="lbl_remix_group">Remixes</string>
+    <!-- As in albums that an artist only partially contributed to -->
+    <string name="lbl_appears_on">Appears on</string>
+
+    <string name="lbl_artist">Artist</string>
+    <string name="lbl_artists">Artists</string>
+    <string name="lbl_album_artist">Album artist</string>
+
+    <string name="lbl_genre">Genre</string>
+    <string name="lbl_genres">Genres</string>
+
+    <string name="lbl_playlist">Playlist</string>
+    <string name="lbl_playlists">Playlists</string>
+    <string name="lbl_new_playlist">New playlist</string>
+    <string name="lbl_empty_playlist">Empty playlist</string>
+    <string name="lbl_imported_playlist">Imported playlist</string>
+    <string name="lbl_import">Import</string>
+    <string name="lbl_import_playlist">Import playlist</string>
+    <string name="lbl_export">Export</string>
+    <string name="lbl_export_playlist">Export playlist</string>
+    <string name="lbl_rename">Rename</string>
+    <string name="lbl_rename_playlist">Rename playlist</string>
+    <string name="lbl_delete">Delete</string>
+    <string name="lbl_confirm_delete_playlist">Delete playlist?</string>
+    <string name="lbl_edit">Edit</string>
+
+    <!-- Search for music -->
+    <string name="lbl_search">Search</string>
+    <!-- As in filtering to particular types of music in the search view -->
+    <string name="lbl_filter">Filter</string>
+    <!-- As in to not filter -->
+    <string name="lbl_filter_all">All</string>
+
+    <string name="lbl_name">Name</string>
+    <string name="lbl_date">Date</string>
+    <string name="lbl_duration">Duration</string>
+    <string name="lbl_song_count">Song count</string>
+    <string name="lbl_album_count">Album count</string>
+    <string name="lbl_circle_spend">Spend</string>
+    <string name="lbl_work_count">Work count</string>
+    <string name="lbl_purchase_date">Purchase date</string>
+    <string name="lbl_circle">Circle</string>
+    <string name="lbl_release_date">Release date</string>
+    <string name="lbl_disc">Disc</string>
+    <string name="lbl_track">Track</string>
+    <string name="lbl_natural_track">Natural / Filename</string>
+    <string name="lbl_date_added">Date added</string>
+
+    <string name="lbl_sort">Sort</string>
+    <string name="lbl_sort_mode">Sort by</string>
+    <string name="lbl_sort_basis">Current sort</string>
+    <string name="lbl_sort_direction">Direction</string>
+    <string name="lbl_sort_asc">Ascending</string>
+    <string name="lbl_sort_dsc">Descending</string>
+
+    <string name="lbl_playback">Now playing</string>
+    <string name="lbl_equalizer">Equalizer</string>
+    <string name="lbl_play">Play</string>
+    <string name="lbl_shuffle">Shuffle</string>
+
+    <string name="lbl_queue">Queue</string>
+    <string name="lbl_play_next">Play next</string>
+    <string name="lbl_queue_add">Add to queue</string>
+    <string name="lbl_add_to_end">Add to end</string>
+
+    <string name="lbl_playlist_add">Add to playlist</string>
+
+    <string name="lbl_artist_details">Go to artist</string>
+    <string name="lbl_album_details">Go to album</string>
+    <string name="lbl_song_detail">View properties</string>
+    <string name="lbl_adjust_track">Adjust track number</string>
+    <string name="lbl_adjust_track_hint">Track number (0 = reset)</string>
+    <string name="lbl_adjust_disc_hint">Disc number (0 = reset)</string>
+    <string name="lbl_adjust_reset">Reset</string>
+    <string name="lbl_parent_detail">View</string>
+    <string name="lbl_share">Share</string>
+    <string name="lbl_download">Download</string>
+
+    <!-- Album page offline row. Counts and bytes only, never titles. -->
+    <string name="lbl_download_album">Download album</string>
+    <string name="fmt_download_album_size">Download album (~%1$s)</string>
+    <string name="fmt_download_album_progress">%1$d%% · %2$s / %3$s · %4$s/s</string>
+    <string name="fmt_download_album_partial">%1$d/%2$d tracks · %3$s downloaded · %4$s/s</string>
+    <string name="lbl_download_interrupted">Download interrupted</string>
+    <string name="lbl_download_waiting_wifi">Paused · waiting for Wi-Fi</string>
+    <string name="fmt_downloaded_album">Available offline (%1$s)</string>
+    <string name="lbl_delete_offline">Delete offline files</string>
+    <string name="msg_delete_offline_confirm">Delete this album\'s offline files? Play history and positions are kept.</string>
+    <string name="lng_download_cancelled">Download cancelled</string>
+    <string name="lng_download_removed">Offline files removed</string>
+    <string name="msg_delete_offline_failed">Could not delete the offline files</string>
+
+    <string name="lbl_props">Song properties</string>
+    <string name="lbl_album_props">Album properties</string>
+    <string name="lbl_cv">CV</string>
+    <string name="lbl_props_released">Released</string>
+    <string name="lbl_props_purchased">Purchased</string>
+    <string name="fmt_props_album_summary">%1$d tracks · %2$s · %3$s</string>
+    <string name="lbl_rj_code">Work ID</string>
+    <string name="lbl_spec">Audio spec</string>
+    <string name="lbl_comment">Comment</string>
+    <string name="lbl_description">Description</string>
+    <string name="lbl_summary">Summary</string>
+    <string name="lbl_copied_rj">Copied work ID: %s</string>
+    <string name="lbl_copy_content">Copy content</string>
+    <string name="lbl_path">Path</string>
+    <!-- As in audio format -->
+    <string name="lbl_format">Format</string>
+    <!-- As in file size -->
+    <string name="lbl_size">Size</string>
+    <string name="lbl_bitrate">Bit rate</string>
+    <string name="lbl_sample_rate">Sample rate</string>
+    <string name="lbl_replaygain_track">ReplayGain track adjustment</string>
+    <string name="lbl_replaygain_album">ReplayGain album adjustment</string>
+
+    <!-- Limit to 10 characters -->
+    <string name="lbl_shuffle_shortcut_short">Shuffle</string>
+    <!-- Limit to 25 characters -->
+    <string name="lbl_shuffle_shortcut_long">Shuffle all</string>
+    <string name="lbl_start_playback">Start playback</string>
+
+    <string name="lbl_ok">OK</string>
+    <string name="lbl_add">Add</string>
+    <string name="lbl_cancel">Cancel</string>
+    <!-- As in to save a setting -->
+    <string name="lbl_save">Save</string>
+    <!-- as in to reset to a default setting -->
+    <string name="lbl_reset">Reset</string>
+    <!-- As in to delete a cache -->
+    <string name="lbl_clear">Clear</string>
+    <!-- As in to add a new folder in the "Music folders" setting -->
+    <string name="lbl_more">More</string>
+
+    <string name="lbl_path_style">Path style</string>
+    <string name="lbl_path_style_absolute">Absolute</string>
+    <string name="lbl_path_style_relative">Relative</string>
+
+    <string name="lbl_windows_paths">Use Windows-compatible paths</string>
+
+    <string name="lbl_about">About</string>
+    <string name="lbl_version">Version</string>
+    <string name="lbl_code">Source code</string>
+    <string name="lbl_wiki">Wiki</string>
+    <string name="lbl_licenses">Licenses</string>
+    <string name="lbl_diagnostics">Export diagnostic logs</string>
+    <string name="lbl_library_counts">Library statistics</string>
+
+    <string name="lbl_selection">Selection</string>
+
+    <string name="lbl_error_info">Error information</string>
+    <!-- As in copied to the system clipboard -->
+    <string name="lbl_copied">Copied</string>
+    <!-- As in to report an error -->
+    <string name="lbl_report">Report</string>
+
+    <string name="lbl_attribution">Based on Auxio</string>
+    <string name="lbl_author">Author</string>
+    <string name="lbl_author_name">Alexander Capehart</string>
+    <string name="lbl_feedback">Feedback</string>
+    <string name="lbl_github">Make an issue on GitHub</string>
+    <string name="lbl_email">Send an email</string>
+    <string name="lbl_donate">Donate</string>
+    <string name="lbl_supporters">Supporters</string>
+
+    <!-- Long Namespace | Longer Descriptions -->
+    <eat-comment />
+
+    <string name="lng_widget">View and control music playback</string>
+    <string name="lng_indexing">Loading your music library…</string>
+    <string name="lng_observing">Monitoring your music library for changes…</string>
+    <string name="lng_queue_added">Added to queue</string>
+    <string name="lng_play_next">Song will play next</string>
+    <string name="lng_download_queued">Added to downloads</string>
+    <string name="lng_playlist_created">Playlist created</string>
+    <string name="lng_playlist_imported">Playlist imported</string>
+    <string name="lng_playlist_renamed">Playlist renamed</string>
+    <string name="lng_playlist_exported">Playlist exported</string>
+    <string name="lng_diagnostics_exported">Diagnostic logs exported</string>
+    <string name="lng_playlist_deleted">Playlist deleted</string>
+    <string name="lng_playlist_added">Added to playlist</string>
+    <string name="lng_supporters_promo">Donate to the project to get your name added here!</string>
+    <string name="lng_attribution">This app is an unofficial build based on Auxio by Alexander Capehart, redistributed under the GPLv3 license. The original author does not maintain or support it.</string>
+    <string name="lng_feedback_upstream">Reports go to the upstream Auxio repository. Issues specific to this build may need to be raised there directly.</string>
+    <!-- As in music library -->
+    <string name="lng_search_library">Search your library…</string>
+    <string name="lng_tasker_start">
+        Starts Yorune using the previously saved state. If no saved state is available, all songs will be shuffled. Playback will start immediately.
+        \n\nWARNING: Be careful controlling this service, if you close it and then try to use it again, you will probably crash the app.
+    </string>
+    <string name="lng_empty_songs">Your songs will show up here.</string>
+    <string name="lng_empty_albums">Your albums will show up here.</string>
+    <string name="lng_empty_artists">Your artists will show up here.</string>
+    <string name="lng_empty_genres">Your genres will show up here.</string>
+    <string name="lng_empty_playlists">Your playlists will show up here.</string>
+    <string name="lng_file_picker">Load music from the folders that you select. Slower, but more reliable. Requires the vanilla file manager app to be installed.</string>
+    <string name="lng_system_database">Load music that the Android OS automatically detects. Faster, but less reliable. No support for filesystem-dependent features like cover.jpg.</string>
+    <string name="lng_grant_storage_anyway">Granting external storage permissions can fix issues on some devices.</string>
+    <string name="lng_grant_storage_required">Grant external storage permissions to enable this option.</string>
+    <string name="lng_include_folders">Music outside of the selected folders will be ignored.</string>
+    <string name="lng_exclude_folders">Music inside the selected folders will be ignored.</string>
+
+    <!-- Settings namespace | Settings-related labels -->
+    <eat-comment />
+
+    <string name="set_root_title">Settings</string>
+
+    <string name="set_ui">Look and feel</string>
+    <string name="set_ui_desc">Change the theme and colors of the app</string>
+    <string name="set_theme">Theme</string>
+    <string name="set_theme_auto">Automatic</string>
+    <string name="set_theme_day">Light</string>
+    <string name="set_theme_night">Dark</string>
+    <string name="set_accent">Color scheme</string>
+    <string name="set_black_mode">Pure black theme</string>
+    <string name="set_black_mode_desc">Use a black background in dark mode; saves power on OLED</string>
+    <string name="set_round_mode">Rounded corners</string>
+    <string name="set_round_mode_desc">Round the corners of covers, the playback panel, and other UI elements</string>
+    <string name="set_font_scale">Text size</string>
+    <string name="set_font_scale_compact">Compact (90%)</string>
+    <string name="set_font_scale_default">Standard (100%)</string>
+    <string name="set_font_scale_medium">Large (108%)</string>
+    <string name="set_font_scale_large">Extra large (115%)</string>
+    <string name="set_corner_scale">Corner radius</string>
+    <string name="set_corner_scale_none">Sharp</string>
+    <string name="set_corner_scale_subtle">Subtle</string>
+    <string name="set_corner_scale_default">Standard</string>
+    <string name="set_corner_scale_rounded">Rounded</string>
+
+    <string name="set_personalize">Personalize</string>
+    <string name="set_personalize_desc">Customize UI controls and behavior</string>
+    <string name="set_display">Display</string>
+    <string name="set_lib_tabs">Library tabs</string>
+    <string name="set_lib_tabs_desc">Change visibility and order of library tabs</string>
+    <string name="set_home_modules">Home modules</string>
+    <string name="set_home_modules_desc">Choose and arrange what appears on the Discover page</string>
+    <string name="lbl_home_modules">Home modules</string>
+    <string name="lbl_module_error">This module could not be loaded</string>
+    <string name="lbl_module_empty">Nothing here yet</string>
+    <string name="lbl_module_loading">Loading…</string>
+    <string name="lbl_module_retry">Retry</string>
+    <string name="lbl_top_rated">Top rated</string>
+    <string name="lbl_unplayed">Not listened yet</string>
+    <string name="lbl_circle_module">Circle</string>
+    <string name="lbl_cv_module">CV</string>
+    <string name="lbl_series_module">Series</string>
+    <string name="lbl_module_value">Value</string>
+    <string name="lbl_module_presentation">Layout</string>
+    <string name="lbl_module_presentation_carousel">Carousel</string>
+    <string name="lbl_module_presentation_grid">Grid</string>
+    <string name="lbl_add_module">Add module</string>
+    <string name="lbl_module_preview">Preview</string>
+    <string name="lbl_module_edit">Edit</string>
+    <string name="lbl_module_title">Title</string>
+    <string name="lbl_module_max_items">Max items</string>
+    <string name="fmt_module_max">Max items: %1$d</string>
+    <string name="fmt_module_row">%1$s · %2$d items</string>
+    <string name="lbl_module_default_title">Use default title</string>
+    <string name="lbl_module_no_modules">Add at least one module</string>
+    <string name="lbl_module_no_values">No library values are available for this module</string>
+    <string name="desc_module_handle">Move this module</string>
+    <string name="desc_module_delete">Remove this module</string>
+    <!-- Skip to next (song) -->
+    <string name="set_bar_action">Playback bar tap action</string>
+    <string name="set_action_mode_next">Skip to next</string>
+    <string name="set_action_mode_repeat">Repeat mode</string>
+    <string name="set_behavior">Behavior</string>
+    <string name="set_play_in_list_with">When tapping a song in the library</string>
+    <string name="set_play_in_parent_with">When tapping a song in item details</string>
+    <string name="set_play_song_none">Play from shown item</string>
+    <string name="set_play_song_from_all">Play from all songs</string>
+    <string name="set_play_song_from_album">Play from album</string>
+    <string name="set_play_song_from_artist">Play from artist</string>
+    <string name="set_play_song_from_genre">Play from genre</string>
+    <string name="set_play_song_by_itself">Play song by itself</string>
+    <string name="set_keep_shuffle">Remember shuffle</string>
+    <string name="set_keep_shuffle_desc">Keep shuffle on when playing a new song</string>
+    <string name="set_task_exit">Stop playback when swiped away</string>
+    <string name="set_task_exit_desc">End playback when the app is removed from recents, even mid-song</string>
+
+    <string name="set_content">Content</string>
+    <string name="set_content_desc">Control how music and images are loaded</string>
+    <string name="set_music">Music</string>
+    <string name="set_observing">Automatic reloading</string>
+    <string name="set_observing_desc">Rescan the library whenever the files change (needs a persistent notification)</string>
+    <string name="set_saf_multithread">Multithreaded folder scan</string>
+    <string name="set_saf_multithread_desc">Faster, but fails on some devices</string>
+    <string name="set_exclude_non_music">Exclude non-music</string>
+    <string name="set_exclude_non_music_desc">Ignore audio that is not music, such as podcasts</string>
+    <string name="set_with_hidden">Include hidden files</string>
+    <string name="set_with_hidden_desc">Also read hidden audio files, such as those inside .cache folders</string>
+    <string name="set_separators">Multi-value separators</string>
+    <string name="set_separators_desc">Choose which characters mark multiple values inside one tag</string>
+    <string name="set_separators_comma">Comma (,)</string>
+    <string name="set_separators_semicolon">Semicolon (;)</string>
+    <string name="set_separators_slash">Slash (/)</string>
+    <string name="set_separators_plus">Plus (+)</string>
+    <string name="set_separators_and">Ampersand (&amp;)</string>
+    <string name="set_separators_warning">Warning: Using this setting may result in some tags being incorrectly interpreted as having multiple values. You can resolve this by prefixing unwanted separator characters with a backslash (\\).</string>
+    <string name="set_intelligent_sorting">Ignore articles when sorting</string>
+    <string name="set_intelligent_sorting_desc">Sort names that start with a number or a word like "the" correctly (works best on english-language libraries)</string>
+    <string name="set_hide_collaborators">Hide collaborators</string>
+    <string name="set_hide_collaborators_desc">List only the artists credited directly on an album (more accurate on well-tagged libraries)</string>
+    <string name="set_images">Images</string>
+    <string name="set_cover_mode">Cover quality</string>
+    <string name="set_cover_mode_off">Off</string>
+    <string name="set_cover_mode_save_space">Save space</string>
+    <string name="set_cover_mode_balanced">Balanced</string>
+    <string name="set_cover_mode_high_quality">High quality</string>
+    <string name="set_cover_mode_as_is">As is</string>
+    <string name="set_square_covers">Force square covers</string>
+    <string name="set_square_covers_desc">Crop all album covers to a 1:1 aspect ratio</string>
+
+    <string name="set_audio">Audio</string>
+    <string name="set_audio_desc">Output devices and loudness balancing</string>
+    <string name="set_playback">Playback</string>
+    <string name="set_headset_autoplay">Autoplay on headset</string>
+    <string name="set_headset_autoplay_desc">Start playing when wired, bluetooth, or usb output is connected (may not work on all devices)</string>
+    <string name="set_mute_on_speaker">Mute on the phone speaker</string>
+    <string name="set_mute_on_speaker_desc">Silence playback while audio can only reach the phone\'s own speaker. Volume returns when a wired, bluetooth, or usb output is available.</string>
+    <string name="msg_speaker_muted">Playing through the speaker, audio is muted</string>
+    <string name="desc_speaker_muted">Play out loud</string>
+    <string name="set_rewind_prev">Rewind before skipping back</string>
+    <string name="set_rewind_prev_desc">Rewind before skipping to the previous song</string>
+    <string name="set_prev_rewind_window">Rewind window</string>
+    <string name="set_prev_rewind_window_desc">How far into a track the previous button rewinds instead of skipping back</string>
+    <string name="set_prev_rewind_3s">3 seconds</string>
+    <string name="set_prev_rewind_10s">10 seconds</string>
+    <string name="set_prev_rewind_30s">30 seconds</string>
+    <string name="set_repeat_pause">Pause on repeat</string>
+    <string name="set_repeat_pause_desc">Pause each time a repeated song returns to its start</string>
+    <string name="set_record_listen_stats">Record listening statistics</string>
+    <string name="set_record_listen_stats_desc">Keep a per-day log of what you play and for how long, used by the listening statistics page. Stored on this device only.</string>
+    <string name="set_remember_pause">Remember play/pause</string>
+    <string name="set_remember_pause_desc">Keep the playing or paused state after skipping or editing the queue</string>
+    <string name="set_remember_position">Remember song position</string>
+    <string name="set_remember_position_desc">Resume a song where you left it after skipping back to it, until playback restarts</string>
+    <string name="set_replay_gain">Volume normalization</string>
+    <string name="set_replay_gain_mode">ReplayGain strategy</string>
+    <string name="set_replay_gain_mode_off">Off</string>
+    <string name="set_replay_gain_mode_track">Prefer track</string>
+    <string name="set_replay_gain_mode_album">Prefer album</string>
+    <string name="set_replay_gain_mode_dynamic">Prefer album if one is playing</string>
+    <string name="set_pre_amp">Pre-amp</string>
+    <string name="set_pre_amp_desc">Adds one more level of gain on top of the existing ReplayGain adjustment</string>
+    <string name="set_pre_amp_with">Adjustment with tags</string>
+    <string name="set_pre_amp_without">Adjustment without tags</string>
+    <string name="set_pre_amp_warning">Warning: Changing the pre-amp to a high positive value may result in peaking on some audio tracks.</string>
+
+    <string name="set_library">Library &amp; tags</string>
+    <string name="set_locations">Music sources</string>
+    <string name="set_locations_desc">Manage where music should be loaded from</string>
+    <string name="set_webdav">WebDAV storage</string>
+    <string name="set_webdav_desc">Configure remote WebDAV server and credentials</string>
+    <string name="set_webdav_wifi_only">Wi-Fi only</string>
+    <string name="set_webdav_wifi_only_desc">Download and play WebDAV music only on Wi-Fi; pause on mobile data</string>
+    <string name="lbl_webdav_url">Server URL</string>
+    <string name="lbl_webdav_username">Username</string>
+    <string name="lbl_webdav_password">Password</string>
+    <string name="lbl_webdav_test_connection">Test connection</string>
+    <string name="msg_webdav_testing">Testing connection…</string>
+    <string name="msg_webdav_success">Connected successfully!</string>
+    <string name="msg_webdav_auth_failed">Authentication failed: 401 Unauthorized</string>
+    <string name="msg_webdav_error_format">Connection failed: %s</string>
+    <string name="msg_webdav_url_empty">Please enter a valid HTTP/HTTPS URL</string>
+    <string name="msg_webdav_saved">WebDAV configuration saved</string>
+    <string name="lbl_webdav_sync">Update library</string>
+    <string name="lbl_webdav_full_rescan">Full rescan</string>
+    <string name="lbl_webdav_scanning">Scanning WebDAV directories…</string>
+    <string name="lbl_webdav_scanning_format">Scanning folders… (%1$d found, %2$d files)</string>
+    <string name="lbl_webdav_comparing">Checking for changes…</string>
+    <string name="lbl_webdav_comparing_format">Comparing… (%1$d/%2$d)</string>
+    <string name="lbl_webdav_parsing">Extracting tags (%1$d/%2$d)…</string>
+    <string name="lbl_webdav_parsing_format">Re-extracting tags… (%1$d updated so far)</string>
+    <string name="msg_webdav_sync_incremental">Library updated: %1$d songs total (%2$d updated, %3$d unchanged, scanned in %4$ds)</string>
+    <string name="msg_webdav_full_rescan_confirm">Full rescan will clear cover cache and re-download all audio metadata. Continue?</string>
+    <string name="msg_webdav_sync_failed">WebDAV sync failed: %s</string>
+    <string name="msg_download_failed">Could not start the download</string>
+    <string name="msg_webdav_no_audio">No audio files found on WebDAV server</string>
+    <string name="msg_webdav_max_dirs_reached">WebDAV scan limit (%1$d directories) reached. Sync aborted to protect library.</string>
+    <string name="msg_webdav_stream_failed">Failed to load network audio stream. Please check AList or WebDAV service status.</string>
+    <string name="set_webdav_reindex">Update library</string>
+    <string name="set_webdav_reindex_desc">Scan WebDAV directories and extract metadata for new/modified songs</string>
+    <string name="set_webdav_rescan">Full rescan</string>
+    <string name="set_webdav_rescan_desc">Clear cache and re-download all audio metadata and covers from WebDAV</string>
+    <string name="lbl_remote_backend_mode">Connection mode</string>
+    <string name="lbl_remote_backend_webdav">WebDAV (AList)</string>
+    <string name="lbl_remote_backend_cloud139">China Mobile Cloud (direct)</string>
+    <string name="lbl_cloud139_root_path">Cloud library root folder</string>
+    <string name="lbl_cloud139_login">Sign in to China Mobile Cloud</string>
+    <string name="lbl_cloud139_upgrade_full_login">Sign in for full drive access</string>
+    <string name="lbl_cloud139_check_auth">Check authorization status</string>
+    <string name="lbl_cloud139_reopen_auth">Reopen authorization page</string>
+    <string name="lbl_cloud139_logout">Sign out</string>
+    <string name="lbl_webdav_modal_title">Cloud storage &amp; library sync</string>
+    <string name="lbl_webdav_modal_subtitle">Configure remote streaming and local metadata cache</string>
+    <string name="lbl_webdav_mode_section">Protocol &amp; provider</string>
+    <string name="lbl_webdav_badge_webdav">WebDAV</string>
+    <string name="lbl_webdav_badge_cloud139">Cloud139</string>
+    <string name="lbl_cloud139_tab_short">China Mobile Cloud</string>
+    <string name="lbl_cloud139_auth_title_ok">Authorized · Full drive</string>
+    <string name="lbl_cloud139_auth_desc_ok">Supports lossless streaming, ID3 tags and cover sync</string>
+    <string name="lbl_cloud139_auth_title_upgrade">Upgrade authorization</string>
+    <string name="lbl_cloud139_auth_title_none">Not signed in</string>
+    <string name="lbl_cloud139_root_helper">Tap the folder icon on the right to pick a scan root</string>
+    <string name="lbl_webdav_sync_incremental">Update library</string>
+    <string name="lbl_webdav_progress_scanning">Scanning remote folders…</string>
+    <string name="lbl_webdav_progress_comparing">Comparing with local cache…</string>
+    <string name="lbl_webdav_progress_parsing">Re-extracting tags &amp; covers…</string>
+    <string name="lbl_webdav_progress_done">Sync completed</string>
+    <string name="lbl_webdav_progress_failed">Sync failed</string>
+    <string name="fmt_webdav_progress_dirs_files">%1$d dirs · %2$d tracks</string>
+    <string name="fmt_webdav_progress_count">Processed %1$d / %2$d</string>
+    <string name="fmt_webdav_progress_updated">Updated %1$d</string>
+    <string name="fmt_webdav_progress_elapsed">%1$ds</string>
+    <string name="lbl_menu_timer_off">Off</string>
+    <string name="fmt_menu_bookmark_count">%1$d bookmarks</string>
+    <string name="lbl_sort_current">Current</string>
+    <string name="lbl_done">Done</string>
+    <string name="set_black_mode_light_disabled">Only applies in dark or system dark theme</string>
+    <string name="set_separators_custom_hint">Custom separators (e.g. 、，／・)</string>
+    <string name="fmt_sleep_preset_minutes_short">%1$dm</string>
+    <string name="fmt_customize_playback_summary">%1$s · %2$d bottom actions</string>
+    <string name="set_cover_aspect_mode">Cover aspect ratio</string>
+    <string name="set_cover_aspect_original">Original</string>
+    <string name="set_cover_aspect_square">Force square (1:1)</string>
+    <string name="set_cover_aspect_4_3">Force landscape (4:3)</string>
+    <string name="msg_cloud139_status_authorized">Authorized (full drive) — choose a cloud folder and sync your library</string>
+    <string name="msg_cloud139_status_legacy_upgrade">Legacy AI-space authorization cannot read files in Sync Drive (code 16110013). Sign in again below to enable full drive access.</string>
+    <string name="msg_cloud139_status_not_authorized">Not signed in. Tap the button below to authorize China Mobile Cloud.</string>
+    <string name="msg_cloud139_status_pending">Waiting for browser authorization. Return here once finished, or reopen the page if it failed.</string>
+    <string name="msg_cloud139_login_required">Sign in to China Mobile Cloud first</string>
+    <string name="msg_cloud139_auth_success">China Mobile Cloud authorization complete</string>
+    <string name="msg_cloud139_auth_open_browser">Authorization page opened. Complete sign-in in your browser, then return here.</string>
+    <string name="lbl_cloud139_auth_pending_title">Authorization not completed</string>
+    <string name="msg_cloud139_auth_pending_dialog">China Mobile Cloud has not received your authorization yet. You can reopen a fresh authorization page to try again.</string>
+    <string name="msg_cloud139_root_path_hint">Tap to browse and choose a cloud folder</string>
+    <string name="lbl_cloud139_pick_folder">Choose cloud folder</string>
+    <string name="lbl_cloud139_select_current_folder">Select this folder</string>
+    <string name="lbl_cloud139_manual_input">Enter manually</string>
+    <string name="lbl_cloud139_parent_folder">.. (Parent folder)</string>
+    <string name="msg_cloud139_picker_no_subfolders">No subfolders here. Tap \"Select this folder\" to use this directory.</string>
+    <string name="msg_cloud139_picker_load_failed">Failed to load folders: %s</string>
+    <string name="lbl_cloud139_retry">Retry</string>
+    <string name="msg_cloud139_saved">Remote configuration saved</string>
+    <string name="msg_cloud139_signed_out">Signed out of China Mobile Cloud</string>
+    <string name="msg_cloud139_signed_out_local">Signed out locally; remote unbind failed</string>
+    <string name="msg_cloud139_logout_confirm">Sign out and unbind this device from China Mobile Cloud?</string>
+    <string name="msg_cloud139_error_format">China Mobile Cloud error: %s</string>
+    <string name="msg_video_playback_failed">Failed to play video. Please check media source or format.</string>
+    <string name="lbl_video_playlist">Playlist</string>
+    <string name="fmt_video_playlist_toggle">Episodes (%1$d/%2$d)</string>
+    <string name="fmt_video_playlist_subtitle">Episode %1$d / %2$d</string>
+    <string name="lbl_video_now_playing">Playing</string>
+    <string name="lbl_video_sort_asc">Asc</string>
+    <string name="lbl_video_sort_desc">Desc</string>
+    <string name="msg_image_load_failed">This image could not be loaded. It may have been removed or is temporarily unavailable.</string>
+
+
+    <string name="set_load_from">Load from</string>
+    <string name="set_file_picker">File picker</string>
+    <string name="set_system_database">System</string>
+    <string name="set_grant_storage_anyway">Storage access recommended</string>
+    <string name="set_grant_storage">Storage access required</string>
+    <string name="set_folders_to_load">Folders to load</string>
+    <string name="set_folders_to_ignore">Folders to ignore</string>
+    <string name="set_filtered_folders">Filtered folders</string>
+    <string name="set_filter_mode">Filter mode</string>
+    <string name="set_include">Include</string>
+    <string name="set_exclude">Exclude</string>
+    <string name="set_extra_settings">More settings</string>
+    <string name="set_fs_cache">Use file-system cache</string>
+    <string name="set_fs_cache_desc">Improves loading times, but can prevent new music from being added</string>
+    <string name="set_excluded_locations">Excluded folders</string>
+    <string name="set_excluded_locations_desc">Manage folders to exclude from music loading</string>
+    <string name="set_reindex">Update library</string>
+    <string name="set_reindex_desc">Reuse cached tags and only read songs that are new or changed</string>
+    <!-- Different from "Reload music" -->
+    <string name="set_rescan">Full rescan</string>
+    <string name="set_rescan_desc">Clear the tag cache and read every file again (slower, but more complete)</string>
+    <string name="set_clear_covers">Clear cover cache</string>
+    <string name="set_clear_covers_desc">%1$s of covers cached</string>
+    <string name="set_clear_covers_desc_empty">No covers cached</string>
+    <string name="msg_clear_covers_confirm">Delete all cached cover images (%1$s)? They will be downloaded again as you browse.</string>
+    <string name="msg_clear_covers_confirm_empty">There are no cached cover images to delete.</string>
+    <string name="msg_covers_cleared">Freed %1$s of cover cache</string>
+    <string name="lbl_download_manage">Offline downloads</string>
+    <string name="set_manage_downloads">Offline downloads</string>
+    <string name="set_manage_downloads_desc">View and remove albums kept on this device</string>
+    <string name="msg_download_manage_empty">Nothing downloaded yet. Albums you download appear here.</string>
+    <string name="fmt_download_manage_summary">%1$d albums · %2$s on device</string>
+    <string name="set_clear_residue">Clear listening residue</string>
+    <string name="set_clear_residue_desc">%1$s of streamed audio cached</string>
+    <string name="set_clear_residue_desc_empty">No listening residue</string>
+    <string name="msg_clear_residue_confirm">Delete %1$s of audio cached while streaming? Your downloads are kept.</string>
+    <string name="msg_clear_residue_confirm_albums">Delete %1$s of audio cached while streaming? %2$d albums were fully streamed and will need the network again. Your downloads are kept.</string>
+    <string name="msg_clear_residue_confirm_empty">There is no listening residue to delete.</string>
+    <string name="msg_residue_cleared">Freed %1$s of listening residue</string>
+    <string name="lbl_clear_residue">Clear residue</string>
+    <string name="lbl_rebuild">Rebuild</string>
+    <string name="set_low_space">Low storage space</string>
+    <string name="set_low_space_desc">Only %1$s free. Downloads may fail; clear residue or remove offline albums.</string>
+    <string name="set_rebuild_cache">Rebuild download cache</string>
+    <string name="set_rebuild_cache_desc">Repair a download cache that will not open. Removes all cached audio.</string>
+    <string name="msg_rebuild_cache_confirm">Rebuild the download cache? All cached audio, including downloads, is removed and must be fetched again.</string>
+    <string name="msg_rebuild_cache_done">Download cache rebuilt</string>
+    <string name="msg_rebuild_cache_failed">Could not rebuild the download cache</string>
+    <string name="msg_download_no_space">Not enough free space (need %1$s, %2$s free). Clear listening residue or remove offline albums first.</string>
+    <string name="set_backup">Export backup</string>
+    <string name="set_backup_desc">Save listening statistics, reviews, and settings into a zip file</string>
+    <string name="set_backup_include_covers">Include covers (%1$s)</string>
+    <string name="set_restore">Restore backup</string>
+    <string name="set_restore_desc">Merge a backup into the current statistics, reviews, and settings</string>
+    <string name="msg_restore_confirm">Restoring writes this backup into the current data. Matching entries are replaced, and anything the backup does not contain stays:\n\n%1$s\n\nReviews and listening statistics take effect immediately; settings changes need an app restart. Continue?</string>
+    <string name="lbl_restore">Restore</string>
+    <string name="msg_backup_exported">Backup exported</string>
+    <string name="msg_backup_restored">Restored %1$d settings, %2$d statistics shards, and %3$d covers. Reviews and statistics are live; restart for settings changes.</string>
+    <string name="err_backup_export_failed">Unable to export the backup</string>
+    <string name="err_backup_invalid">This file is not a Yorune backup</string>
+    <string name="err_backup_restore_failed">Unable to restore this backup</string>
+    <string name="msg_restore_needs_webdav_password">Backups never carry the WebDAV password, so this restore only brought back the server address and username. Without it every request is rejected (401): the library will not connect and nothing will play. Enter it now?</string>
+    <string name="lbl_fill_webdav_password">Enter password</string>
+
+    <string name="set_appearance">Appearance &amp; layout</string>
+    <string name="set_appearance_desc">Theme, colors, covers, and interface elements</string>
+    <string name="set_playback_desc">Seek rules, remembered state, exit behavior</string>
+    <string name="set_library_desc">Sources, rescanning, and tag parsing</string>
+    <string name="set_lyrics_notifications">Lyrics &amp; notifications</string>
+    <string name="set_lyrics_notifications_desc">Floating lyrics, the notification shade, and the status bar</string>
+    <string name="set_data">Data &amp; maintenance</string>
+    <string name="set_data_desc">Backups, cache, and listening history</string>
+    <string name="set_about">About</string>
+    <string name="set_about_desc">Version, licenses, diagnostics, and library counts</string>
+    <string name="set_library_status">Library status</string>
+    <string name="fmt_library_status">%1$d songs · %2$d albums · %3$d artists</string>
+    <string name="set_listen_stats_desc">Boards of what you listened to, and how often</string>
+    <string name="set_sleep_timer_desc">Stop playback after a number of minutes or songs</string>
+    <string name="set_group_theme">Theme &amp; colors</string>
+    <string name="set_group_theme_desc">Overall tone and light/dark</string>
+    <string name="set_group_covers">Album covers</string>
+    <string name="set_group_covers_desc">How covers look and how they load</string>
+    <string name="set_group_chrome">Interface elements</string>
+    <string name="set_group_chrome_desc">Home tabs and the playback bar</string>
+    <string name="set_group_start">Playback starting point</string>
+    <string name="set_group_start_desc">What plays when you tap a song</string>
+    <string name="set_group_seek">Seeking &amp; repeat</string>
+    <string name="set_group_seek_desc">Previous track, repeat, shuffle</string>
+    <string name="set_group_state">State &amp; exit</string>
+    <string name="set_group_state_desc">What survives skipping, relaunching, and leaving</string>
+    <string name="set_group_output">Output &amp; devices</string>
+    <string name="set_group_output_desc">Headphones and the built-in speaker</string>
+    <string name="set_group_loudness">Loudness balancing</string>
+    <string name="set_group_loudness_desc">ReplayGain compensation</string>
+    <string name="set_group_sources">Sources</string>
+    <string name="set_group_sources_desc">Where music is read from</string>
+    <string name="set_group_refresh">Refreshing</string>
+    <string name="set_group_refresh_desc">When the library gets rescanned</string>
+    <string name="set_group_tags">Tag parsing</string>
+    <string name="set_group_tags_desc">Multiple values inside one field</string>
+    <string name="set_group_floating">Desktop floating lyrics</string>
+    <string name="set_group_floating_desc">Drawn above other apps</string>
+    <string name="set_group_notification">Notification &amp; status bar</string>
+    <string name="set_group_notification_desc">Lock screen, mini player, third-party modules</string>
+    <string name="set_group_backup">Backup</string>
+    <string name="set_group_backup_desc">Everything is a local zip file</string>
+    <string name="set_group_storage">Storage</string>
+    <string name="set_group_storage_desc">Cache usage</string>
+    <string name="set_group_listen">Listening data</string>
+    <string name="set_group_listen_desc">Stored on this device only</string>
+
+    <!-- Error Namespace | Error Labels -->
+    <string name="err_index_failed">Music loading failed</string>
+    <string name="err_import_failed">Unable to import a playlist from this file</string>
+    <string name="err_export_failed">Unable to export the playlist to this file</string>
+    <string name="err_diagnostics_export_failed">Unable to export the diagnostic logs</string>
+    <string name="err_share_too_large">This is too large to share</string>
+    <string name="err_share_failed">Unable to share this</string>
+    <string name="err_no_app">No app found that can handle this task</string>
+    <!-- No folders in the "Music Folders" setting -->
+    <string name="err_bad_location">This folder is not supported</string>
+    <string name="lbl_no_folders">No folders</string>
+
+    <!-- Description Namespace | Accessibility Strings -->
+
+    <string name="desc_track_number">Track %d</string>
+
+    <string name="desc_play_pause">Play or pause</string>
+    <string name="desc_skip_next">Skip to next song</string>
+    <string name="desc_skip_prev">Skip to last song</string>
+    <string name="desc_change_repeat">Change repeat mode</string>
+    <string name="desc_shuffle">Turn shuffle on or off</string>
+    <string name="desc_exit">Stop playback</string>
+
+    <string name="desc_remove_song">Remove this song</string>
+    <string name="desc_song_handle">Move this song</string>
+    <string name="desc_queue_bar">Open the queue</string>
+    <string name="desc_tab_handle">Move this tab</string>
+    <string name="desc_clear_search">Clear search query</string>
+    <string name="desc_add_folder">Add folder</string>
+    <string name="desc_music_location_delete">Remove folder</string>
+
+    <string name="desc_auxio_icon">Yorune icon</string>
+    <string name="desc_no_cover">Album cover</string>
+    <string name="desc_album_cover">Album cover for %s</string>
+    <string name="desc_artist_image">Artist image for %s</string>
+    <string name="desc_genre_image">Genre image for %s</string>
+    <string name="desc_playlist_image">Playlist image for %s</string>
+    <string name="desc_selection_image">Selection image</string>
+
+
+    <!-- Default Namespace | Placeholder values -->
+    <eat-comment />
+
+    <string name="def_album">Unknown album</string>
+    <string name="def_artist">Unknown artist</string>
+    <string name="def_genre">Unknown genre</string>
+    <string name="def_date">No date</string>
+    <string name="def_disc">No disc</string>
+    <string name="def_track">No track</string>
+    <string name="def_song_count">No songs</string>
+    <string name="def_album_count">No albums</string>
+    <string name="def_playback">No music playing</string>
+
+    <!-- Codec Namespace | Format names -->
+    <eat-comment />
+
+    <!-- "Audio" can optionally be translated -->
+    <string name="cdc_mp3">MPEG-1 audio</string>
+    <!-- "Audio" can optionally be translated -->
+    <string name="cdc_mp4">MPEG-4 audio</string>
+    <!-- i.e MPEG-4 containing some codec -->
+    <string name="cnt_mp4">MPEG-4 containing %s</string>
+    <!-- "Advanced Audio Coding" can optionally be translated -->
+    <string name="cdc_aac">Advanced Audio Coding (AAC)</string>
+    <!-- "Apple Lossless Audio Codec" can optionally be translated -->
+    <string name="cdc_alac">Apple Lossless Audio Codec (ALAC)</string>
+    <!-- "Audio" can optionally be translated -->
+    <string name="cdc_ogg">Ogg audio</string>
+    <!-- "Audio" can optionally be translated -->
+    <!-- "Free Lossless Audio Codec" can optionally be translated -->
+    <string name="cdc_flac">Free Lossless Audio Codec (FLAC)</string>
+    <!-- As in unknown format -->
+    <string name="cdc_unknown">Unknown</string>
+
+    <!-- Color Label namespace | Accent names -->
+    <eat-comment />
+
+    <string name="clr_red">Red</string>
+    <string name="clr_pink">Pink</string>
+    <string name="clr_purple">Purple</string>
+    <string name="clr_deep_purple">Deep purple</string>
+    <string name="clr_indigo">Indigo</string>
+    <string name="clr_blue">Blue</string>
+    <string name="clr_deep_blue">Deep blue</string>
+    <string name="clr_cyan">Cyan</string>
+    <string name="clr_teal">Teal</string>
+    <string name="clr_green">Green</string>
+    <string name="clr_deep_green">Deep green</string>
+    <string name="clr_lime">Lime</string>
+    <string name="clr_yellow">Yellow</string>
+    <string name="clr_orange">Orange</string>
+    <string name="clr_brown">Brown</string>
+    <string name="clr_grey">Grey</string>
+    <!-- As in "Dynamic Colors"/Material You theming -->
+    <string name="clr_dynamic">Dynamic</string>
+    <string name="clr_custom">Custom</string>
+    <string name="clr_warm_paper">Warm paper</string>
+    <string name="clr_frost_slate">Frost slate</string>
+    <string name="clr_twilight_sakura">Twilight sakura</string>
+    <string name="clr_midnight_vinyl">Midnight vinyl</string>
+    <string name="set_custom_color">Custom 4-layer theme</string>
+    <string name="set_custom_color_desc">Each seed below generates the whole color scheme for that mode. Nothing changes until you apply.</string>
+    <string name="set_custom_color_light">Light theme seed</string>
+    <string name="set_custom_color_dark">Dark theme seed</string>
+    <string name="set_custom_color_hint">#RRGGBB</string>
+    <string name="set_custom_color_invalid">Enter a hex color like #4A90D9. An 8-digit #AARRGGBB is accepted, but its alpha is ignored.</string>
+    <string name="set_custom_color_preview">Preview</string>
+    <string name="set_custom_color_preview_desc">Derived colors shown here are approximations of what the system generates when you apply.</string>
+    <string name="set_custom_color_no_dynamic">This device does not support dynamic color overrides, so these seeds only affect the playback screen.</string>
+    <string name="set_custom_color_role_primary">Primary</string>
+    <string name="set_custom_color_role_primary_container">Primary container</string>
+    <string name="set_custom_color_role_surface">Surface</string>
+    <string name="set_custom_color_role_playback">Playback</string>
+    <string name="accent_preview_title">Yorune · Theme Preview</string>
+    <string name="accent_preview_subtitle">4-layer palette</string>
+    <string name="accent_preview_badge">FLAC · Accent</string>
+    <string name="accent_preview_dynamic_desc">Follows your system wallpaper colors</string>
+    <string name="accent_section_curated">Curated &amp; custom</string>
+    <string name="accent_section_classic">Classic palettes</string>
+    <string name="accent_layer_canvas">Canvas</string>
+    <string name="accent_layer_container">Container</string>
+    <string name="accent_layer_primary">Primary</string>
+    <string name="accent_layer_secondary">Secondary</string>
+    <string name="custom_mode_light">Light mode</string>
+    <string name="custom_mode_dark">Dark mode</string>
+    <string name="custom_style_title">Quick harmony style</string>
+    <string name="custom_generate_from_primary">Derive from primary</string>
+    <string name="custom_style_tonal">Tonal</string>
+    <string name="custom_style_vibrant">Vibrant</string>
+    <string name="custom_style_expressive">Expressive</string>
+    <string name="custom_template_label">Templates</string>
+    <string name="custom_layer_auto_reset">Auto</string>
+    <string name="custom_layer_desc_canvas">Canvas: Page background &amp; overall atmosphere for home, settings, and details.</string>
+    <string name="custom_layer_desc_container">Container: Card surfaces, dialogs, and playback background.</string>
+    <string name="custom_layer_desc_primary">Primary: Play button, progress track, active tabs, and primary actions.</string>
+    <string name="custom_layer_desc_secondary">Secondary: Format pills, status badges, and editorial highlights.</string>
+
+    <!-- Format Namespace | Value formatting/plurals -->
+    <eat-comment />
+
+    <!--
+    Comma (,) separator should be localized (For example, "、" in japanese).
+    Do not use "and" or equivalents.
+    -->
+    <string name="fmt_list">%1$s, %2$s</string>
+
+    <!-- As in an amount of items that are selected -->
+    <string name="fmt_selected">%d selected</string>
+    <!-- Files still being fetched. Never include titles: these downloads are not lock-screen material. -->
+    <string name="fmt_download_progress">%1$d/%2$d tracks done, %3$s downloaded</string>
+    <string name="fmt_download_waiting_network">Waiting for a network (%1$d files)</string>
+    <!-- Currently editing a playlist -->
+    <string name="fmt_editing">Editing %s</string>
+
+    <!-- As in "Disc 1", "Disc 2", etc. in a set -->
+    <string name="fmt_disc_no">Disc %d</string>
+    <!-- As in "Playlist 1", "Playlist 2", etc. -->
+    <string name="fmt_def_playlist">Playlist %d</string>
+
+    <!-- Use your native country's abbreviation for decibel units. -->
+    <string name="fmt_db_pos">+%.1f dB</string>
+    <!-- Use your native country's abbreviation for decibel units. -->
+    <string name="fmt_db_neg">-%.1f dB</string>
+    <!-- Use your native country's abbreviation for bit rate units. -->
+    <string name="fmt_bitrate">%d kbps</string>
+    <!-- Use your native country's abbreviation for hertz units. -->
+    <string name="fmt_sample_rate">%d Hz</string>
+
+    <string name="fmt_indexing">Loading your music library… (%1$d/%2$d)</string>
+    <string name="fmt_deletion_info">Delete %s? This cannot be undone.</string>
+
+    <string name="fmt_lib_song_count">Songs loaded: %d</string>
+    <string name="fmt_lib_album_count">Albums loaded: %d</string>
+    <string name="fmt_lib_artist_count">Artists loaded: %d</string>
+    <string name="fmt_lib_genre_count">Genres loaded: %d</string>
+    <!-- As in the total duration of all songs in the music library -->
+    <string name="fmt_lib_total_duration">Total duration: %s</string>
+    <string name="fmt_lib_total_size">Total size: %s</string>
+
+    <plurals name="fmt_song_count">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
+
+    <plurals name="fmt_album_count">
+        <item quantity="one">%d album</item>
+        <item quantity="other">%d albums</item>
+    </plurals>
+
+    <plurals name="fmt_artist_count">
+        <item quantity="one">%d artist</item>
+        <item quantity="other">%d artists</item>
+    </plurals>
+
+    <plurals name="fmt_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+
+    <string name="lbl_lyrics">Lyrics</string>
+    <string name="lbl_no_lyrics">No lyrics</string>
+    <string name="lbl_lyrics_resume">Back to current line</string>
+    <string name="lbl_cover_swipe_down">Swipe down or tap to close</string>
+    <string name="desc_toggle_lyrics">Toggle lyrics view</string>
+    <string name="desc_toggle_cover">Show album cover</string>
+    <string name="lbl_close">Close</string>
+    <string name="lbl_floating_lyrics">Floating lyrics</string>
+    <string name="set_floating_lyrics">Desktop floating lyrics</string>
+    <string name="set_floating_lyrics_desc">Show scrolling lyrics over apps and home screen</string>
+    <string name="set_floating_lyrics_font_size">Font size</string>
+    <string name="set_floating_lyrics_style">Floating lyrics style</string>
+    <string name="set_floating_lyrics_opacity">Text opacity</string>
+    <string name="set_floating_lyrics_shadow">Text outline</string>
+    <string name="set_floating_lyrics_background">Background</string>
+    <string name="set_floating_lyrics_background_opacity">Background opacity</string>
+    <string name="set_floating_lyrics_background_none">No background</string>
+    <string name="set_floating_lyrics_color">Text color</string>
+    <string name="set_floating_lyrics_picker">Color palette…</string>
+    <string name="set_floating_lyrics_picker_hide">Hide palette</string>
+    <string name="set_floating_lyrics_auto_color">Match background to text</string>
+    <string name="set_floating_lyrics_sample">Sample text</string>
+    <string name="set_floating_lyrics_sample_hint">Use | to split current and next line</string>
+    <string name="set_floating_lyrics_backdrop_dark">Preview backdrop: dark</string>
+    <string name="set_floating_lyrics_backdrop_light">Preview backdrop: light</string>
+    <string name="set_floating_lyrics_section_text">Text</string>
+    <string name="set_floating_lyrics_section_background">Background</string>
+    <string name="set_floating_lyrics_section_behavior">Behavior</string>
+    <string name="set_floating_lyrics_custom">Custom color</string>
+    <string name="set_floating_lyrics_hex_hint">HEX color, e.g. #9CCBFF</string>
+    <string name="set_floating_lyrics_hex_invalid">Invalid color, use #RRGGBB</string>
+    <string name="fmt_floating_lyrics_editing">Editing: %1$s</string>
+    <string name="set_floating_lyrics_locked_immediate">Applies immediately</string>
+    <string name="set_floating_lyrics_reset_style">Reset style</string>
+    <string name="floating_lyrics_sample_primary">The first line glows in the dark</string>
+    <string name="floating_lyrics_sample_secondary">the next one follows behind</string>
+    <string name="set_floating_lyrics_dual_line">Show next line</string>
+    <string name="set_floating_lyrics_locked">Lock (pass touches through)</string>
+    <string name="set_floating_lyrics_color_white">White</string>
+    <string name="set_floating_lyrics_color_ivory">Ivory</string>
+    <string name="set_floating_lyrics_color_sky">Sky blue</string>
+    <string name="set_floating_lyrics_color_amber">Amber</string>
+    <string name="set_floating_lyrics_color_black">Black</string>
+    <string name="set_floating_lyrics_bg_charcoal">Charcoal</string>
+    <string name="set_floating_lyrics_bg_silver">Silver</string>
+    <string name="set_floating_lyrics_bg_navy">Navy</string>
+    <string name="set_floating_lyrics_bg_wine">Wine</string>
+    <string name="set_floating_lyrics_reset_position">Reset position</string>
+    <string name="fmt_floating_lyrics_font_size">%1$.1f sp</string>
+    <string name="fmt_floating_lyrics_percent">%1$d%%</string>
+    <string name="fmt_floating_lyrics_style_summary">%1$s · Text %2$d%% · Background %3$d%%</string>
+    <string name="fmt_floating_lyrics_hex_color" translatable="false">#%06X</string>
+    <string name="lbl_floating_lyrics_lock">Lock</string>
+    <string name="lbl_floating_lyrics_unlock">Unlock</string>
+    <string name="msg_overlay_permission_required">Please grant display over other apps permission for floating lyrics</string>
+    <string name="msg_floating_lyrics_locked">Floating lyrics locked (touch-through enabled). Unlock in player menu or settings</string>
+    <string name="msg_floating_lyrics_unlocked">Floating lyrics unlocked</string>
+    <string name="set_notification_lyrics">Notification lyrics</string>
+    <string name="set_notification_lyrics_desc">Show real-time lyrics in the playback notification and Xiaomi Hyper Island</string>
+    <string name="set_notification_lyrics_override">Lyrics replace song info</string>
+    <string name="set_notification_lyrics_override_desc">Write lyrics into the title and artist fields so the expanded island can show them. Lock screen, car and Bluetooth controls will then display lyrics instead of the song name</string>
+    <string name="set_notification_statusbar_lyrics">Status bar lyric broadcast</string>
+    <string name="set_notification_statusbar_lyrics_desc">Broadcast the current lyric to the Xiaomi focus notification status bar and third-party lyric modules</string>
+    <string name="desc_favorite">Favorite</string>
+    <string name="desc_song_menu">Song menu</string>
+    <string name="lbl_favorite_playlist">Favorites</string>
+    <string name="msg_favorite_added">Added to Favorites</string>
+    <string name="msg_favorite_removed">Removed from Favorites</string>
+
+    <string name="lbl_grid_span">Grid columns</string>
+    <string name="opt_grid_span_list">1 column (List)</string>
+    <string name="fmt_grid_columns">%d columns</string>
+
+    <string name="lbl_customize_album_view">Customize album view</string>
+    <string name="lbl_restore_album_view_confirm">Restore the album list and grid column count to their defaults?</string>
+    <string name="lbl_customize_view">Customize view</string>
+    <string name="fmt_customize_view">Customize %1$s view</string>
+    <string name="lbl_restore_view_confirm">Restore view settings for this tab to their defaults?</string>
+    <string name="lbl_song_filter">Highlight filter</string>
+    <string name="desc_view_subtitles">Choose up to two fields in display order. Missing values are hidden.</string>
+    <string name="desc_view_badges">Choose up to two badges. They are hidden in 5- and 6-column grids.</string>
+    <string name="msg_view_fields_limit">You can choose up to two fields</string>
+    <string name="lbl_album_density">Card density</string>
+    <string name="lbl_album_density_comfortable">Comfortable</string>
+    <string name="lbl_album_density_compact">Compact</string>
+    <string name="lbl_album_listen_filter">Listening filter</string>
+    <string name="lbl_album_unplayed">Unplayed</string>
+    <string name="lbl_album_in_progress">In progress</string>
+    <string name="lbl_album_completed">Completed</string>
+    <string name="lbl_album_subtitle">Subtitle</string>
+    <string name="lbl_none">None</string>
+    <string name="lbl_album_progress">Progress</string>
+    <string name="lbl_album_badges">Card badges</string>
+    <string name="desc_album_badges">Choose up to two badges. Missing values are hidden.</string>
+    <string name="lbl_album_rating">Rating</string>
+    <string name="lbl_album_bookmarks">Bookmarks</string>
+    <string name="msg_album_badges_limit">You can choose up to two card badges</string>
+    <string name="fmt_album_filter_summary">Current filter: %1$s · %2$d works</string>
+    <string name="lng_empty_album_filter">No works match the current filter</string>
+    <string name="lbl_album_group_by">Group by</string>
+    <string name="lbl_group_none">None</string>
+    <string name="lbl_group_series">Series</string>
+    <string name="lbl_group_release_year">Release year</string>
+    <string name="lbl_group_uncategorized">Uncategorized</string>
+    <string name="lbl_group_no_series">No series</string>
+    <string name="lbl_group_unknown_circle">Unknown circle</string>
+    <string name="lbl_group_unknown_cv">Unknown CV</string>
+    <string name="lbl_group_unknown_year">Unknown year</string>
+    <string name="fmt_album_group_summary">Grouped by %1$s · %2$d groups</string>
+    <string name="lbl_collapse_all">Collapse all</string>
+    <string name="lbl_expand_all">Expand all</string>
+    <string name="lbl_group_exit">Ungroup</string>
+    <string name="desc_collapse_group">Collapse group %1$s</string>
+    <string name="desc_expand_group">Expand group %1$s</string>
+    <string name="fmt_song_filter_summary">Current filter: %1$s · %2$d songs</string>
+    <string name="lng_empty_song_filter">No songs match the current filter</string>
+
+    <string name="lbl_extra_media">Bonus</string>
+    <string name="lbl_extra_media_count">Bonus (%d)</string>
+    <string name="lbl_extra_media_title">Bonus</string>
+    <string name="lbl_set_as_cover">Set as cover</string>
+    <string name="msg_cover_set">Cover set</string>
+    <string name="lbl_extra_all">All</string>
+    <string name="lbl_extra_docs">Documents</string>
+    <string name="lbl_extra_pdf">PDF document</string>
+    <string name="lbl_extra_txt">Text script</string>
+    <string name="lbl_extra_images">Images</string>
+    <string name="lbl_extra_videos">Videos</string>
+    <string name="lbl_extra_media_root">Album folder</string>
+    <plurals name="fmt_extra_count">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
+    <string name="lbl_open_external">Open in External App</string>
+    <string name="msg_image_save_failed">Couldn\'t save this image</string>
+    <string name="msg_image_saved">Saved to gallery</string>
+    <string name="lbl_share_image">Share image</string>
+    <string name="lbl_save_image">Save image</string>
+    <string name="lbl_font_size">Font Size</string>
+    <string name="lbl_encoding">Encoding</string>
+    <string name="lbl_no_extra_media">No bonus material found</string>
+    <string name="msg_detecting_extra_media">Searching for bonus media…</string>
+    <string name="msg_no_extra_media">No scripts or bonus media found in album folder</string>
+    <string name="action_clear_genre_filter">Show all albums</string>
+
+    <string name="lbl_my_review">My review</string>
+    <string name="lbl_review_write">Write a review</string>
+    <string name="lbl_review_hint">Listening impressions</string>
+    <string name="lbl_review_unrated">No rating yet, tap a star</string>
+    <string name="lbl_review_empty">Rate overall, CV, script, SE and write your thoughts</string>
+    <string name="lbl_review_saved">Review saved</string>
+    <string name="lbl_review_removed">Review removed</string>
+    <string name="lbl_review_dim_overall">Overall</string>
+    <string name="lbl_review_dim_cv">CV</string>
+    <string name="lbl_review_dim_script">Script</string>
+    <string name="lbl_review_dim_se">SE</string>
+    <string name="lbl_review_rating_tip">Tap left half for 0.5 star, tap again to clear</string>
+    <string name="lbl_review_score_none">—</string>
+    <string name="fmt_review_dim_badge">%1$s ★%2$s</string>
+
+    <!-- DLsite metadata card -->
+    <string name="lbl_doujin_meta">DLsite</string>
+    <string name="lbl_doujin_on_sale">On sale</string>
+    <string name="lbl_doujin_sale_ended">Delisted</string>
+    <string name="lbl_doujin_read_full">Read full text</string>
+    <string name="lbl_doujin_lang_zh">Chinese</string>
+    <string name="lbl_doujin_lang_ja">Japanese</string>
+    <string name="lbl_doujin_free">Free</string>
+    <string name="fmt_doujin_release">Released %1$s</string>
+    <string name="fmt_doujin_purchased">Bought %1$s</string>
+    <string name="fmt_doujin_paid">Paid ¥%1$s</string>
+    <string name="fmt_doujin_paid_pending">Paid ¥%1$s (syncing)</string>
+    <string name="fmt_doujin_list_price">¥%1$s list price</string>
+    <string name="fmt_doujin_circle">%1$s · %2$d in this library · ¥%3$s</string>
+    <string name="fmt_doujin_circle_estimated">%1$s · %2$d in this library · ¥%3$s incl. list price</string>
+    <string name="fmt_doujin_cast">Cast · %1$s</string>
+    <string name="lbl_doujin_tap_to_expand">(tap to expand)</string>
+    <string name="lbl_doujin_kind_story">Story</string>
+    <string name="lbl_doujin_kind_cast">Cast</string>
+    <string name="lbl_doujin_kind_tracks">Tracks</string>
+    <string name="lbl_doujin_kind_credit">Credit</string>
+    <string name="lbl_doujin_kind_notice">Notice</string>
+    <string name="lbl_doujin_kind_other">Description</string>
+    <string name="lbl_doujin_fetch">Fetch by work code</string>
+    <string name="lbl_doujin_edit_paid">Record purchase info</string>
+    <string name="lbl_doujin_edit_paid_change">Edit purchase info</string>
+    <string name="lbl_doujin_paid_hint">Paid amount (JPY)</string>
+    <string name="lbl_doujin_date_hint">Purchase date (yyyy-mm-dd)</string>
+    <string name="lbl_doujin_date_pick">Pick a date</string>
+    <string name="msg_doujin_date_invalid">Use the yyyy-mm-dd form, e.g. 2026-01-31</string>
+    <string name="lbl_doujin_clear_paid">Clear</string>
+    <string name="msg_doujin_paid_failed">Could not save the purchase info, try again later</string>
+    <string name="msg_doujin_paid_queued">Cloud storage is not responding. The purchase info is saved on this phone and will sync automatically.</string>
+    <string name="msg_doujin_paid_unreachable">Cloud storage is not responding, so the purchase info was not saved. Make sure AList is running on this phone, then save again.</string>
+    <string name="lbl_doujin_refetch">Re-fetch</string>
+    <string name="lbl_doujin_fetch_title">Fetch DLsite metadata</string>
+    <string name="lbl_doujin_fetch_start">Fetch</string>
+    <string name="lbl_doujin_code">Work code (RJ…)</string>
+    <string name="msg_doujin_fetch_hint">Looked up on DLsite and saved with this album\'s record. Purchase details and hand-edited fields are kept as they are.</string>
+    <string name="lbl_album_characters">Characters</string>
+    <string name="lbl_album_character_intro">Character introduction</string>
+    <string name="lbl_album_description">Work introduction</string>
+    <string name="lbl_album_work_info">Work and purchase details</string>
+    <string name="lbl_album_tab_songs">Songs</string>
+    <string name="lbl_album_tab_info">Info</string>
+    <string name="fmt_album_tab_songs">Tracks (%1$d)</string>
+    <string name="fmt_album_tab_info_extras">Info &amp; Extras (%1$d)</string>
+    <string name="fmt_album_continue_track">Continue track %1$d</string>
+    <string name="fmt_album_offline_compact">Offline %1$s</string>
+    <string name="fmt_album_downloading_compact">Downloading %1$d%%</string>
+    <string name="lbl_album_downloading_compact">Downloading…</string>
+    <string name="lbl_props_tech_info">Technical &amp; release info</string>
+    <string name="lbl_props_genres_tags">Genres &amp; tags</string>
+    <string name="fmt_props_genres_tags_count">Genres &amp; tags (%1$d)</string>
+    <string name="lbl_props_add_tag">Add tag</string>
+    <string name="lbl_props_edit_tags">Edit</string>
+    <string name="lbl_props_edit_tags_title">Edit genres &amp; tags</string>
+    <string name="hint_props_edit_tags">Separate multiple tags with commas or new lines</string>
+    <string name="lbl_props_reset_tags">Reset default</string>
+    <string name="lbl_props_edit_single_tag">Edit tag</string>
+    <string name="lbl_props_copy_all">Copy properties</string>
+    <string name="lbl_copy">Copy</string>
+    <string name="lbl_props_storage_path">File storage path</string>
+    <string name="lbl_props_source_cloud">Cloud stream</string>
+    <string name="lbl_props_source_local">Local file</string>
+    <string name="lbl_props_cv">Voice actor (CV)</string>
+    <string name="lbl_props_circle">Circle / studio</string>
+    <string name="lbl_props_album_work">Album / work</string>
+    <string name="lbl_props_track_no">Track number</string>
+    <string name="lbl_props_disc_no">Disc number</string>
+    <string name="lbl_props_song_title">Track title</string>
+    <string name="lbl_props_audio_duration">Duration</string>
+    <string name="lbl_props_file_size">File size</string>
+    <string name="lbl_props_media_added">Added to library</string>
+    <string name="msg_props_tags_saved">Tags updated</string>
+    <string name="msg_props_tags_reset">Restored default tags</string>
+    <string name="lbl_tab_works">Works</string>
+    <string name="lbl_artist_profile_groups">Circles &amp; series</string>
+    <string name="lbl_artist_profile_characters">Characters</string>
+    <string name="lbl_artist_profile_empty">No captured details for this page yet</string>
+    <string name="lbl_profile_years">Release years</string>
+    <string name="lbl_profile_badge_circle">Circle</string>
+    <string name="lbl_profile_badge_series">Series</string>
+    <string name="lbl_profile_open_circle">Open circle page</string>
+
+    <plurals name="fmt_circle_count">
+        <item quantity="one">%d circle</item>
+        <item quantity="other">%d circles</item>
+    </plurals>
+
+    <plurals name="fmt_series_count">
+        <item quantity="one">%d series</item>
+        <item quantity="other">%d series</item>
+    </plurals>
+
+    <plurals name="fmt_character_count">
+        <item quantity="one">%d character</item>
+        <item quantity="other">%d characters</item>
+    </plurals>
+    <string name="lbl_circle_series">Series in this circle</string>
+    <string name="lbl_circle_cv_roster">CVs in this circle</string>
+    <string name="fmt_circle_cv_filter">Albums with CV %1$s</string>
+    <string name="lbl_circle_filter_clear">Show all</string>
+    <string name="fmt_album_cv">CV · %1$s</string>
+    <string name="fmt_album_series">Official series · %1$s</string>
+    <string name="lbl_album_price_estimate">(estimated; payment not recorded)</string>
+    <string name="lbl_album_series_unknown">Series membership not confirmed</string>
+    <string name="fmt_album_series_works">Related series works · %1$d in library</string>
+    <string name="lbl_album_series_evidence">Matched series names or explicit sequel / edition references in the work description.</string>
+    <string name="fmt_album_official_series_works">DLsite series · %1$d other works</string>
+    <string name="lbl_album_official_series_evidence">Works listed under the same series on DLsite. Titles not in the library open on the web.</string>
+    <string name="lbl_album_not_in_library">Not in library</string>
+    <string name="fmt_album_character_works">Other character works · %1$d in library</string>
+    <string name="lbl_album_character_evidence">Matching character name and circle; series membership not confirmed.</string>
+    <string name="lbl_album_current_work">Current work</string>
+    <string name="action_play_series">Play this series in order</string>
+    <string name="fmt_album_resume_progress">Heard %1$d/%2$d · Resume track %3$d</string>
+    <string name="desc_album_resume">Resume this work</string>
+
+    <!-- Scene Bookmarks -->
+    <string name="action_bookmark_add">Bookmark this scene</string>
+    <string name="action_bookmarks">Scene bookmarks</string>
+    <string name="lbl_scene_bookmarks">Scene bookmarks</string>
+    <string name="lbl_bookmark_note">Note (optional)</string>
+    <string name="lbl_no_bookmarks">No bookmarks in this work yet.</string>
+    <string name="desc_delete_bookmark">Delete bookmark</string>
+    <string name="msg_bookmark_added">Scene bookmark added</string>
+    <string name="msg_bookmark_not_playing">Only the playing track can be bookmarked</string>
+
+    <!-- Sleep Timer -->
+    <string name="set_sleep_timer">Sleep timer</string>    <string name="lbl_sleep_timer">Sleep timer</string>
+    <string name="desc_sleep_timer_stop">Sleep timer stop point</string>
+    <string name="action_sleep_timer_stop">Stop playback after this</string>
+    <string name="lbl_stop">Stop</string>
+    <string name="lbl_update">Update</string>
+    <string name="lbl_start">Start</string>
+    <string name="lbl_minutes">Minutes</string>
+    <string name="lbl_tracks">Tracks</string>
+    <string name="lbl_or">or</string>
+    <string name="msg_sleep_timer_active">Timer active</string>
+    <string name="msg_sleep_timer_inactive">Off</string>
+    <string name="msg_sleep_timer_stopped">Sleep timer stopped</string>
+    <string name="fmt_sleep_preset_minutes">%d min</string>
+
+    <plurals name="fmt_sleep_timer_stop_after_n_tracks">
+        <item quantity="one">Stop playback after this song</item>
+        <item quantity="other">Stop playback after %d songs</item>
+    </plurals>
+
+    <plurals name="fmt_minutes_remaining">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+
+    <plurals name="fmt_songs_remaining">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
+
+    <plurals name="fmt_sleep_timer_set_items">
+        <item quantity="one">Stopping after this song</item>
+        <item quantity="other">Stopping after %d songs</item>
+    </plurals>
+
+    <plurals name="fmt_sleep_timer_set_mins">
+        <item quantity="one">Stopping after %d minute</item>
+        <item quantity="other">Stopping after %d minutes</item>
+    </plurals>
+
+    <!-- LISTENING STATISTICS -->
+    <string name="lbl_listen_stats">Listening statistics</string>
+    <string name="fmt_stats_duration_hours_minutes">%1$d h %2$d m</string>
+    <string name="fmt_stats_duration_minutes">%1$d min</string>
+    <string name="fmt_stats_detail">%1$d plays · %2$d active days · %3$d-day streak</string>
+    <string name="fmt_stats_since">Recorded since %1$s</string>
+    <string name="stats_no_precise_duration">This range predates recording, so there is no precise duration</string>
+    <string name="stats_weekly_note">Weekly reports unlock after 7 days — %1$d more to go</string>
+    <string name="lbl_stats_daily">Listening time per day</string>
+    <string name="lbl_stats_weekly">Listening time per week</string>
+    <string name="lbl_stats_monthly">Listening time per month</string>
+    <string name="lbl_stats_top">Top listening</string>
+    <string name="lbl_stats_cvs">CV</string>
+    <string name="lbl_stats_source">Time by source</string>
+    <string name="lbl_stats_heat">Day and hour</string>
+    <string name="lbl_stats_source_local">Local</string>
+    <string name="lbl_stats_source_webdav">WebDAV</string>
+    <string name="fmt_stats_plays">×%1$d</string>
+    <string name="fmt_stats_track_heard">Heard %1$s / %2$s</string>
+    <string name="fmt_stats_album_coverage">%1$d/%2$d tracks heard</string>
+    <string name="fmt_stats_albums_heard">%1$d albums</string>
+    <string name="fmt_stats_library_share">Equal to %1$s of the library\'s total length</string>
+    <string name="fmt_stats_percent">%1$s%%</string>
+    <string name="stats_percent_under">Under 0.1</string>
+    <string name="lbl_stats_board_tracks">Tracks</string>
+    <string name="lbl_stats_cell_max_day">Busiest day</string>
+    <string name="lbl_stats_cell_tracks">Tracks touched</string>
+    <string name="lbl_stats_cell_albums">Albums touched</string>
+    <string name="lbl_stats_cell_share">Share of library</string>
+    <string name="fmt_stats_cell_tracks">%1$d tracks</string>
+    <string name="fmt_stats_cell_albums">%1$d albums</string>
+    <string name="lbl_stats_metric_seconds">By time</string>
+    <string name="lbl_stats_metric_plays">By plays</string>
+    <string name="fmt_stats_top_title">Top %1$d · %2$s</string>
+    <string name="stats_metric_seconds_note">Sorted by seconds, plays only break a tie</string>
+    <string name="stats_metric_plays_note">Sorted by plays: a looped extra can out-rank a full album</string>
+    <string name="stats_range_week">Week</string>
+    <string name="stats_range_month">Month</string>
+    <string name="stats_range_quarter">3M</string>
+    <string name="stats_range_half_year">6M</string>
+    <string name="stats_range_year">Year</string>
+    <string name="stats_range_all">All</string>
+    <string name="stats_board_empty">Nothing listened to in this range</string>
+    <string name="lbl_stats_view_all">View all</string>
+    <string name="lbl_stats_collapse">Collapse</string>
+
+    <string name="lbl_smart_filter">Smart filter</string>
+    <string name="lbl_smart_filter_edit">Rules</string>
+    <string name="lbl_smart_filter_new">New smart list</string>
+    <string name="lbl_smart_filter_save">Save as smart list</string>
+    <string name="lbl_smart_filter_delete">Delete this smart list</string>
+    <string name="lbl_smart_filter_name">List name</string>
+    <string name="lbl_smart_filter_rating">Rating</string>
+    <string name="lbl_smart_filter_listened">Listening history</string>
+    <string name="lbl_smart_filter_added">Added</string>
+    <string name="lbl_smart_filter_sort">Sort</string>
+    <string name="lbl_smart_filter_downloaded_only">Downloaded only</string>
+    <string name="lbl_smart_filter_on_sale_only">Still on sale</string>
+    <string name="lbl_smart_filter_all">All songs</string>
+    <string name="lbl_play_all">Play all</string>
+    <string name="lbl_shuffle_all">Shuffle</string>
+    <string name="lbl_apply">Apply</string>
+    <string name="msg_smart_filter_empty">No tracks match these rules</string>
+    <string name="msg_smart_filter_saved">Smart list saved</string>
+    <string name="msg_smart_filter_deleted">Smart list deleted</string>
+    <string name="msg_smart_filter_name_required">Give the list a name first</string>
+    <string name="fmt_smart_filter_summary">%1$d songs · %2$s</string>
+    <string name="hint_smart_filter_query">Song, album, circle, CV or series</string>
+    <string name="hint_smart_filter_circle">Circle</string>
+    <string name="hint_smart_filter_cv">CV</string>
+    <string name="hint_smart_filter_series">Series</string>
+    <string name="hint_smart_filter_sort">Sort order</string>
+    <string name="lbl_smart_filter_section_search">Search</string>
+    <string name="lbl_smart_filter_section_release">Release info</string>
+    <string name="lbl_smart_filter_section_limits">Limits</string>
+    <string name="msg_smart_filter_suggestions">Type part of a name to complete a value from the library</string>
+    <string name="hint_smart_filter_min_minutes">Min minutes</string>
+    <string name="hint_smart_filter_max_minutes">Max minutes</string>
+    <string name="opt_smart_rating_any">Any rating</string>
+    <string name="opt_smart_rating_three">3 stars and up</string>
+    <string name="opt_smart_rating_four">4 stars and up</string>
+    <string name="opt_smart_rating_five">4.5 stars and up</string>
+    <string name="opt_smart_listened_any">Any listening history</string>
+    <string name="opt_smart_listened_unplayed">Never played</string>
+    <string name="opt_smart_listened_played">Played at least once</string>
+    <string name="opt_smart_listened_recent">Played in the last 30 days</string>
+    <string name="opt_smart_added_any">Any time</string>
+    <string name="opt_smart_added_week">Last 7 days</string>
+    <string name="opt_smart_added_month">Last 30 days</string>
+    <string name="opt_smart_added_quarter">Last 90 days</string>
+    <string name="opt_smart_added_year">Last year</string>
+    <string name="opt_smart_sort_added">Recently added</string>
+    <string name="opt_smart_sort_name">Song name</string>
+    <string name="opt_smart_sort_rating">Rating</string>
+    <string name="opt_smart_sort_plays">Play count</string>
+    <string name="opt_smart_sort_duration">Duration</string>
+    <string name="opt_smart_sort_album">Album</string>
+    <string name="smart_cond_rating">Rating ≥ %1$s</string>
+    <string name="smart_cond_downloaded">Downloaded</string>
+    <string name="smart_cond_on_sale">On sale</string>
+    <string name="smart_cond_circle">Circle: %1$s</string>
+    <string name="smart_cond_cv">CV: %1$s</string>
+    <string name="smart_cond_series">Series: %1$s</string>
+    <string name="smart_cond_minutes">%1$d–%2$d min</string>
+    <string name="smart_cond_min_minutes">≥ %1$d min</string>
+    <string name="smart_cond_max_minutes">≤ %1$d min</string>
+    <string name="smart_cond_query">“%1$s”</string>
+
+    <string name="lbl_webdav_browser">Files</string>
+    <string name="lbl_webdav_browser_root">WebDAV</string>
+    <string name="lbl_webdav_browser_refresh">Refresh</string>
+    <string name="lbl_webdav_browser_folder">Folder</string>
+    <string name="lbl_webdav_browser_file">File</string>
+    <string name="msg_webdav_browser_empty">This folder is empty</string>
+    <string name="msg_webdav_browser_not_configured">WebDAV is not configured yet. Set the server address first.</string>
+    <string name="msg_webdav_browser_wifi_required">Wi-Fi only is on. Connect to Wi-Fi to browse the server.</string>
+    <string name="msg_webdav_browser_failed">Could not read this folder. Check the server and try again.</string>
+    <string name="msg_webdav_browser_only_browse">Only audio files can be opened here</string>
+    <string name="msg_webdav_browser_not_in_library">This audio file is not in the library yet</string>
+    <string name="msg_webdav_browser_opening_file">Preparing file…</string>
+    <string name="msg_webdav_browser_open_failed">Failed to open file. Please try again.</string>
+    <string name="msg_webdav_browser_no_app">No app found to open this file</string>
+
+    <string name="set_equalizer">Equalizer</string>
+    <string name="set_equalizer_desc">Device bands and presets</string>
+    <string name="set_equalizer_off">Off</string>
+    <string name="set_equalizer_custom">Custom</string>
+    <string name="lbl_equalizer_enable">Enable equalizer</string>
+    <string name="lbl_equalizer_enable_desc">Applies to headphones and speaker alike</string>
+    <string name="lbl_equalizer_presets">Preset</string>
+    <string name="lbl_equalizer_bands">Bands</string>
+    <string name="lbl_equalizer_reset">Reset</string>
+    <string name="msg_equalizer_unsupported">This audio output does not support the built-in equalizer.</string>
+    <string name="msg_equalizer_unavailable">The player is not running yet. Start playback to load the equalizer.</string>
+    <string name="fmt_equalizer_hz">%1$d Hz</string>
+    <string name="fmt_equalizer_khz">%1$s kHz</string>
+    <string name="fmt_equalizer_db">%1$s dB</string>
+
+    <string name="set_playback_bottom_actions">Playback bottom action buttons</string>
+    <string name="set_playback_bottom_actions_desc">Choose shortcuts for playback, fullscreen lyrics, and queue</string>
+    <string name="set_playback_bottom_actions_dialog_desc">Check actions to show, drag to reorder, and keep at least one selected</string>
+    <string name="desc_playback_action_handle">Move this action</string>
+
+    <string name="lbl_customize_playback">Customize playback page</string>
+    <string name="desc_playback_layout_cover">Large artwork with inline lyrics and playback controls</string>
+    <string name="desc_playback_layout_lyrics">Persistent lyrics with a compact song card and transport row</string>
+    <string name="desc_playback_layout_compact">Compact song details with configurable doujin metadata</string>
+    <string name="desc_playback_lyrics_first_actions">This layout shows at most two actions. Lyrics and equalizer are not placed in these slots.</string>
+    <string name="lbl_restore_playback_defaults_confirm">Restore the default playback layout, bottom actions, and compact metadata fields?</string>
+    <string name="fmt_playback_actions_summary">%1$d shortcuts · %2$s</string>
+    <string name="fmt_playback_lyrics_actions_summary">%1$d visible shortcuts · %2$s</string>
+    <string name="fmt_compact_meta_summary">%1$d fields · %2$s</string>
+
+    <string name="set_playback_cover_accent">Cover-based playback accent</string>
+    <string name="set_playback_cover_accent_desc">Use the current cover color for playback controls; falls back to the theme accent when unavailable</string>
+    <string name="set_playback_layout">Playback panel layout</string>
+    <string name="set_playback_layout_cover">Cover-first</string>
+    <string name="set_playback_layout_lyrics">Lyrics-first</string>
+    <string name="set_playback_layout_compact">Compact info</string>
+    <string name="set_compact_meta_fields">Compact metadata summary</string>
+    <string name="set_compact_meta_fields_desc">Choose and order doujin work fields shown in compact info layout</string>
+    <string name="set_compact_meta_fields_dialog_desc">Check metadata fields to show in compact info mode, drag to reorder, and keep at least one selected</string>
+    <string name="lbl_compact_meta_rj_code">Work ID</string>
+    <string name="lbl_compact_meta_circle">Circle</string>
+    <string name="lbl_compact_meta_cv_cast">CV / Cast</string>
+    <string name="lbl_compact_meta_series">Series</string>
+    <string name="lbl_compact_meta_genres">Tags</string>
+    <string name="lbl_compact_meta_progress">Progress</string>
+    <string name="lbl_compact_meta_bookmarks">Bookmarks</string>
+    <string name="lbl_compact_meta_audio_spec">Audio spec</string>
+    <string name="lbl_compact_meta_release_date">Release date</string>
+    <string name="fmt_compact_meta_progress">Heard %1$d/%2$d tracks</string>
+    <string name="fmt_compact_meta_progress_track">Heard %1$d/%2$d · Track %3$d</string>
+    <string name="lbl_compact_meta_bookmarks_empty">Tap to add bookmark</string>
+    <string name="fmt_compact_meta_bookmarks_count">%1$d bookmarks</string>
+    <string name="fmt_compact_meta_bookmarks_with_note">%1$d · %2$s</string>
+    <string name="lbl_compact_meta_empty_label">Metadata</string>
+    <string name="lbl_compact_meta_empty_value">No matching doujin metadata for this track</string>
+
+    <string name="fmt_album_card_progress">%1$d/%2$d tracks</string>
+    <string name="fmt_album_card_completed">Listened</string>
+    <string name="fmt_album_card_bookmarks">%1$d bookmarks</string>
+
+    <string name="set_cloud_storage">Cloud Storage</string>
+    <string name="set_cloud_storage_desc">Manage direct cloud drives and WebDAV / AList sources</string>
+    <string name="fmt_cloud_storage_pref_summary">Active: %1$s</string>
+    <string name="lbl_cloud_multi_source_badge">Multi-source</string>
+    <string name="fmt_cloud_enabled_count">%1$d cloud source(s) enabled</string>
+    <string name="lbl_cloud_none_enabled">No cloud sources enabled</string>
+    <string name="desc_cloud_multi_source">Manage multiple cloud drives and WebDAV servers side by side. Each source can be configured independently.</string>
+    <string name="lbl_cloud_configured_sources">Cloud Sources</string>
+    <string name="lbl_cloud_add_source">Add Cloud Storage</string>
+    <string name="desc_cloud_extensible_note">Direct cloud drive adapters are separated from WebDAV so additional drives (Aliyun, Quark, 115, SMB) can be added cleanly.</string>
+    <string name="lbl_cloud_provider_139">China Mobile Cloud</string>
+    <string name="lbl_cloud_provider_webdav">WebDAV / AList</string>
+    <string name="lbl_cloud_provider_aliyun">Aliyun Drive</string>
+    <string name="lbl_cloud_provider_quark">Quark Drive</string>
+    <string name="lbl_cloud_provider_115">115 Drive</string>
+    <string name="lbl_cloud_provider_smb">LAN SMB / NAS</string>
+    <string name="lbl_cloud_protocol_direct">Direct</string>
+    <string name="lbl_cloud_protocol_webdav">WebDAV</string>
+    <string name="lbl_cloud_protocol_smb">SMB</string>
+    <string name="lbl_cloud_configure">Configure</string>
+    <string name="lbl_cloud_connect">Connect</string>
+    <string name="lbl_cloud_set_active">Set Active</string>
+    <string name="lbl_cloud_status_unconfigured">Not configured</string>
+    <string name="lbl_cloud_status_active">Primary sync source</string>
+    <string name="lbl_cloud_status_parallel_enabled">Enabled in parallel</string>
+    <string name="lbl_cloud_status_paused">Paused</string>
+    <string name="fmt_cloud_139_summary">Authorized · Root %1$s</string>
+    <string name="desc_cloud_139_unconfigured">Sign in via official API without AList</string>
+    <string name="desc_cloud_webdav_unconfigured">Connect to AList or any standard WebDAV server</string>
+    <string name="lbl_cloud_coming_soon">Coming soon</string>
+    <string name="msg_cloud_switched_active">Switched primary source to %1$s</string>
+    <string name="msg_cloud_provider_coming_soon">%1$s adapter is reserved for upcoming updates</string>
+
+    <string name="lbl_cloud_sync_channel">Cloud library sync</string>
+    <string name="lbl_cloud_sync_running">Syncing cloud library</string>
+    <string name="lbl_webdav_browser_search">Search</string>
+    <string name="hint_webdav_browser_search">Search files and folders</string>
+    <string name="lbl_webdav_browser_scope_current">Current folder</string>
+    <string name="lbl_webdav_browser_scope_sub">Include subfolders</string>
+    <string name="lbl_webdav_browser_search_subfolders_btn">Search in subfolders</string>
+    <string name="msg_webdav_browser_no_matches">No matching files or folders</string>
+    <string name="fmt_webdav_browser_deep_searching">Searching subfolders… (%1$d folders checked, %2$d matches)</string>
+    <string name="fmt_webdav_browser_deep_done">Found %1$d matches across %2$d folders</string>
+    <string name="fmt_webdav_browser_deep_truncated">Found %1$d matches (stopped at %2$d-folder limit)</string>
+</resources>

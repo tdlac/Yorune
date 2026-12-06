@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<org.oxycblt.auxio.ui.RoundModeMaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    app:cardBackgroundColor="?attr/colorSurfaceContainer"
+    app:cardCornerRadius="@dimen/token_radius_modal"
+    app:cardElevation="0dp"
+    app:strokeColor="?attr/colorOutlineVariant"
+    app:strokeWidth="@dimen/token_divider_height">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/token_space_xl"
+        android:paddingTop="@dimen/token_space_xl"
+        android:paddingBottom="@dimen/token_space_lg">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingBottom="@dimen/token_space_md">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="@font/inter_semibold"
+                android:text="@string/set_accent"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="@dimen/token_text_title_md" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/accent_close_btn"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:contentDescription="@string/lbl_cancel"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:padding="0dp"
+                app:icon="@drawable/ic_close_24"
+                app:iconGravity="textStart"
+                app:iconPadding="0dp"
+                app:iconSize="20dp"
+                app:iconTint="?attr/colorOnSurfaceVariant" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/token_divider_height"
+            android:alpha="0.45"
+            android:background="?attr/colorOutlineVariant" />
+
+        <include
+            android:id="@+id/accent_preview"
+            layout="@layout/view_four_layer_preview"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/token_space_md" />
+
+        <org.oxycblt.auxio.list.recycler.DialogRecyclerView
+            android:id="@+id/accent_recycler"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/token_space_sm"
+            android:clipToPadding="false"
+            android:overScrollMode="never"
+            android:paddingBottom="@dimen/token_space_sm"
+            app:layoutManager="org.oxycblt.auxio.ui.accent.AccentGridLayoutManager"
+            tools:itemCount="22"
+            tools:listitem="@layout/item_accent" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/token_divider_height"
+            android:layout_marginTop="@dimen/token_space_sm"
+            android:alpha="0.45"
+            android:background="?attr/colorOutlineVariant" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="end|center_vertical"
+            android:orientation="horizontal"
+            android:paddingTop="@dimen/token_space_md">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/accent_cancel_btn"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/token_button_height"
+                android:layout_marginEnd="@dimen/token_space_sm"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingHorizontal="@dimen/token_space_lg"
+                android:text="@string/lbl_cancel"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="@dimen/token_text_body_sm"
+                app:cornerRadius="@dimen/token_radius_pill" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/accent_save_btn"
+                style="@style/Widget.Material3.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="@dimen/token_button_height"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingHorizontal="22dp"
+                android:text="@string/lbl_ok"
+                android:textSize="@dimen/token_text_body_sm"
+                app:cornerRadius="@dimen/token_radius_pill" />
+        </LinearLayout>
+
+    </LinearLayout>
+
+</org.oxycblt.auxio.ui.RoundModeMaterialCardView>

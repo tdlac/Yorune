@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto"
+    app:title="@string/set_audio">
+
+    <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
+        app:icon="@drawable/ic_volume_off_24"
+        app:summary="@string/set_group_output_desc"
+        app:title="@string/set_group_output">
+
+        <SwitchPreferenceCompat
+            app:key="@string/set_key_headset_autoplay"
+            app:summary="@string/set_headset_autoplay_desc"
+            app:title="@string/set_headset_autoplay" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="@string/set_key_mute_on_speaker"
+            app:summary="@string/set_mute_on_speaker_desc"
+            app:title="@string/set_mute_on_speaker" />
+
+    </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
+
+    <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
+        app:icon="@drawable/ic_equalizer_24"
+        app:summary="@string/set_group_loudness_desc"
+        app:title="@string/set_group_loudness">
+
+        <org.oxycblt.auxio.settings.ui.IntListPreference
+            app:defaultValue="@integer/replay_gain_dynamic"
+            app:entries="@array/entries_replay_gain"
+            app:entryValues="@array/values_replay_gain"
+            app:key="@string/set_key_replay_gain"
+            app:title="@string/set_replay_gain_mode"
+            app:useSimpleSummaryProvider="true" />
+
+        <org.oxycblt.auxio.settings.ui.WrappedDialogPreference
+            app:key="@string/set_key_pre_amp"
+            app:summary="@string/set_pre_amp_desc"
+            app:title="@string/set_pre_amp" />
+
+        <Preference
+            app:key="@string/set_key_equalizer"
+            app:summary="@string/set_equalizer_desc"
+            app:title="@string/set_equalizer" />
+
+    </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
+
+</PreferenceScreen>

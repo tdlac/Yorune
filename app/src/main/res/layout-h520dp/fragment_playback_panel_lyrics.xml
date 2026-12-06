@@ -1,0 +1,390 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  歌词优先布局（Lyrics-First）：与全屏沉浸歌词弹窗（dialog_fullscreen_lyrics.xml）明确区分。
+  - 保留「夜色留白」平色暗底，不做满幅模糊封面氛围底，适合长时间边听边核对台本。
+  - 顶栏集成 44dp 迷你封面 + 左对齐曲名/CV + 收藏 + 完整曲目菜单。
+  - 中部常驻圆角台本卡片；无歌词时居中展示静态封面与提示。
+  - 底部取消独立底栏，且不放独立的均衡器与音频规格入口，将可配置动作并入主控行，把纵向空间全留给台本。
+-->
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:theme="@style/ThemeOverlay.Auxio.Playback">
+
+    <!-- ① 紧凑作品顶卡 (≥64dp)：[收起] [44dp迷你封面] 曲名/CV [♡] [⋯] -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/playback_top_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="10dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginEnd="10dp"
+        android:minHeight="60dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/playback_collapse"
+            style="@style/Widget.Auxio.Button.Playback.More"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:contentDescription="@string/desc_collapse"
+            android:elevation="0dp"
+            android:insetBottom="0dp"
+            android:insetLeft="0dp"
+            android:insetRight="0dp"
+            android:insetTop="0dp"
+            android:padding="0dp"
+            app:backgroundTint="@android:color/transparent"
+            app:elevation="0dp"
+            app:icon="@drawable/ic_down_24"
+            app:iconSize="22dp"
+            app:iconTint="?attr/colorOnSurfaceVariant"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:rippleColor="?attr/colorControlHighlight"
+            app:strokeWidth="0dp" />
+
+        <org.oxycblt.auxio.image.CoverView
+            android:id="@+id/playback_mini_cover"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="4dp"
+            android:clickable="true"
+            android:focusable="true"
+            app:enablePlaybackIndicator="false"
+            app:enableSelectionBadge="false"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toEndOf="@id/playback_collapse"
+            app:layout_constraintTop_toTopOf="parent"
+            app:shapeAppearance="@style/ShapeAppearance.Material3.Corner.Medium"
+            tools:ignore="ContentDescription" />
+
+        <LinearLayout
+            android:id="@+id/playback_info_container"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="6dp"
+            android:orientation="vertical"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/playback_favorite"
+            app:layout_constraintStart_toEndOf="@id/playback_mini_cover"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <TextView
+                android:id="@+id/playback_song"
+                style="@style/Widget.Auxio.TextView.Primary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="marquee"
+                android:focusable="true"
+                android:focusableInTouchMode="true"
+                android:marqueeRepeatLimit="marquee_forever"
+                android:scrollHorizontally="true"
+                android:singleLine="true"
+                android:textAppearance="@style/TextAppearance.Auxio.DisplaySong"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="15sp"
+                tools:text="Song Title" />
+
+            <TextView
+                android:id="@+id/playback_artist"
+                style="@style/Widget.Auxio.TextView.Secondary.Marquee"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:alpha="0.78"
+                android:ellipsize="marquee"
+                android:focusable="true"
+                android:focusableInTouchMode="true"
+                android:marqueeRepeatLimit="marquee_forever"
+                android:scrollHorizontally="true"
+                android:singleLine="true"
+                android:textColor="?android:attr/textColorSecondary"
+                android:textSize="12sp"
+                tools:text="Character · CV" />
+
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/playback_favorite"
+            style="@style/Widget.Auxio.Button.Playback.More"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:contentDescription="@string/desc_favorite"
+            android:elevation="0dp"
+            android:insetBottom="0dp"
+            android:insetLeft="0dp"
+            android:insetRight="0dp"
+            android:insetTop="0dp"
+            android:padding="0dp"
+            app:backgroundTint="@android:color/transparent"
+            app:elevation="0dp"
+            app:icon="@drawable/sel_favorite_state_24"
+            app:iconSize="22dp"
+            app:iconTint="@color/sel_favorite_icon"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/playback_more"
+            app:layout_constraintTop_toTopOf="parent"
+            app:rippleColor="?attr/colorControlHighlight"
+            app:strokeWidth="0dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/playback_more"
+            style="@style/Widget.Auxio.Button.Playback.More"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:contentDescription="@string/desc_song_menu"
+            android:elevation="0dp"
+            android:insetBottom="0dp"
+            android:insetLeft="0dp"
+            android:insetRight="0dp"
+            android:insetTop="0dp"
+            android:padding="0dp"
+            app:backgroundTint="@android:color/transparent"
+            app:elevation="0dp"
+            app:icon="@drawable/ic_more_24"
+            app:iconSize="22dp"
+            app:iconTint="?attr/colorOnSurfaceVariant"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:rippleColor="?attr/colorControlHighlight"
+            app:strokeWidth="0dp" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- ② 呼吸感常驻台本画布：24dp 圆角 + 1dp 极细发丝描边，留出充足视觉留白 -->
+    <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+        android:id="@+id/playback_lyrics_card"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_marginStart="20dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="14dp"
+        app:cardBackgroundColor="?attr/colorSurfaceContainer"
+        app:cardCornerRadius="24dp"
+        app:cardElevation="0dp"
+        app:layout_constraintBottom_toTopOf="@id/playback_seek_bar"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/playback_top_bar"
+        app:strokeColor="?attr/colorOutlineVariant"
+        app:strokeWidth="1dp">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <org.oxycblt.auxio.playback.lyrics.ui.PlaybackLyricsView
+                android:id="@+id/playback_lyrics_view"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="14dp" />
+
+            <!-- 无歌词兜底：居中展示封面与提示，避免大块空白 -->
+            <LinearLayout
+                android:id="@+id/playback_lyrics_empty_container"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="24dp"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <org.oxycblt.auxio.image.CoverView
+                    android:id="@+id/playback_lyrics_empty_cover"
+                    android:layout_width="144dp"
+                    android:layout_height="144dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    app:enablePlaybackIndicator="false"
+                    app:enableSelectionBadge="false"
+                    app:shapeAppearance="@style/ShapeAppearance.Auxio.PlayerCard"
+                    tools:ignore="ContentDescription" />
+
+                <TextView
+                    android:id="@+id/playback_lyrics_empty_hint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:text="@string/lbl_no_lyrics"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="14sp" />
+
+            </LinearLayout>
+
+        </FrameLayout>
+
+    </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+    <!-- ③ 紧凑进度条 -->
+    <org.oxycblt.auxio.playback.ui.StyledSeekBar
+        android:id="@+id/playback_seek_bar"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="10dp"
+        app:layout_constraintBottom_toTopOf="@id/playback_controls_row"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <!-- ④ 合并主控行：[左槽] [⏮] [▶] [⏭] [右槽] -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/playback_controls_row"
+        android:layout_width="match_parent"
+        android:layout_height="72dp"
+        android:layout_marginStart="20dp"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="8dp"
+        app:layout_constraintBottom_toTopOf="@id/playback_bottom_actions"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_goneMarginBottom="16dp">
+
+        <FrameLayout
+            android:id="@+id/playback_lyrics_left_slot"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <org.oxycblt.auxio.playback.ui.button.ScaledPlaybackButton
+            android:id="@+id/playback_skip_prev"
+            style="@style/Widget.Auxio.Button.Playback.Skip"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginEnd="20dp"
+            android:contentDescription="@string/desc_skip_prev"
+            android:elevation="0dp"
+            android:insetBottom="0dp"
+            android:insetLeft="0dp"
+            android:insetRight="0dp"
+            android:insetTop="0dp"
+            android:padding="0dp"
+            app:backgroundTint="@android:color/transparent"
+            app:cornerRadius="24dp"
+            app:elevation="0dp"
+            app:icon="@drawable/ic_skip_previous_rounded_24"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            app:iconSize="28dp"
+            app:iconTint="?attr/colorOnSurface"
+            app:layout_constraintBottom_toBottomOf="@id/playback_play_pause"
+            app:layout_constraintEnd_toStartOf="@id/playback_play_pause"
+            app:layout_constraintTop_toTopOf="@id/playback_play_pause"
+            app:rippleColor="?attr/colorControlHighlight"
+            app:strokeWidth="0dp" />
+
+        <org.oxycblt.auxio.playback.ui.button.ScaledPlaybackButton
+            android:id="@+id/playback_play_pause"
+            style="@style/Widget.Auxio.Button.Playback.PlayPause"
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:contentDescription="@string/desc_play_pause"
+            android:insetBottom="0dp"
+            android:insetLeft="0dp"
+            android:insetRight="0dp"
+            android:insetTop="0dp"
+            android:padding="0dp"
+            app:cornerRadius="32dp"
+            app:icon="@drawable/sel_playing_state_24"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            app:iconSize="32dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            tools:icon="@drawable/ic_play_arrow_rounded_24" />
+
+        <org.oxycblt.auxio.playback.ui.button.ScaledPlaybackButton
+            android:id="@+id/playback_skip_next"
+            style="@style/Widget.Auxio.Button.Playback.Skip"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="20dp"
+            android:contentDescription="@string/desc_skip_next"
+            android:elevation="0dp"
+            android:insetBottom="0dp"
+            android:insetLeft="0dp"
+            android:insetRight="0dp"
+            android:insetTop="0dp"
+            android:padding="0dp"
+            app:backgroundTint="@android:color/transparent"
+            app:cornerRadius="24dp"
+            app:elevation="0dp"
+            app:icon="@drawable/ic_skip_next_rounded_24"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            app:iconSize="28dp"
+            app:iconTint="?attr/colorOnSurface"
+            app:layout_constraintBottom_toBottomOf="@id/playback_play_pause"
+            app:layout_constraintStart_toEndOf="@id/playback_play_pause"
+            app:layout_constraintTop_toTopOf="@id/playback_play_pause"
+            app:rippleColor="?attr/colorControlHighlight"
+            app:strokeWidth="0dp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/playback_speaker_muted"
+            style="@style/Widget.Auxio.Button.Playback.More"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="4dp"
+            android:contentDescription="@string/desc_speaker_muted"
+            android:elevation="0dp"
+            android:insetBottom="0dp"
+            android:insetLeft="0dp"
+            android:insetRight="0dp"
+            android:insetTop="0dp"
+            android:padding="0dp"
+            android:visibility="gone"
+            app:backgroundTint="@android:color/transparent"
+            app:elevation="0dp"
+            app:icon="@drawable/ic_volume_off_24"
+            app:iconPadding="0dp"
+            app:iconSize="20dp"
+            app:iconTint="?attr/colorPrimary"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/playback_lyrics_right_slot"
+            app:layout_constraintTop_toTopOf="parent"
+            app:rippleColor="?attr/colorControlHighlight"
+            app:strokeWidth="0dp"
+            tools:visibility="visible" />
+
+        <FrameLayout
+            android:id="@+id/playback_lyrics_right_slot"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- ⑤ 超过 2 个操作按钮时展开的底部快捷操作行（完整展示所有已选按钮） -->
+    <LinearLayout
+        android:id="@+id/playback_bottom_actions"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="10dp"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  深色模式下的播放态夜色子树（方向 B「夜色留白」）。
+  色值保持原有夜色方案：底 #262C2F、字 #F2EFE9、弱字 #9AA3A5、象牙强调 #E3D7C4、描边 #465154。
+-->
+<resources>
+    <color name="playback_surface">#FF262C2F</color>
+    <color name="playback_surface_lowest">#FF1B2124</color>
+    <color name="playback_surface_container">#FF2B3235</color>
+    <color name="playback_surface_high">#FF323A3D</color>
+    <color name="playback_surface_highest">#FF3A4347</color>
+    <color name="playback_on_surface">#FFF2EFE9</color>
+    <color name="playback_on_surface_variant">#FF9AA3A5</color>
+    <color name="playback_accent">#FFE3D7C4</color>
+    <color name="playback_on_accent">#FF262C2F</color>
+    <color name="playback_outline">#FF465154</color>
+    <color name="playback_ripple">#29F2EFE9</color>
+    <color name="playback_error">#FFF2B8B5</color>
+    <color name="playback_on_error">#FF4A1D1F</color>
+    <color name="playback_error_container">#FF5C2A2C</color>
+    <color name="playback_on_error_container">#FFF7CCC9</color>
+    <color name="lyrics_ambient_scrim">#B8181D20</color>
+    <color name="lyric_plate_fill">#1CF2EFE9</color>
+    <color name="lyric_plate_stroke">#00000000</color>
+</resources>

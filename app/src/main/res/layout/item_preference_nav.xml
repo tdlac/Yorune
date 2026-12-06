@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?android:attr/selectableItemBackground"
+    android:baselineAligned="false"
+    android:gravity="center_vertical"
+    android:minHeight="@dimen/size_touchable_large"
+    android:orientation="horizontal"
+    android:paddingStart="@dimen/settings_row_padding_horizontal"
+    android:paddingTop="@dimen/settings_row_padding_vertical"
+    android:paddingEnd="@dimen/settings_row_padding_horizontal"
+    android:paddingBottom="@dimen/settings_row_padding_vertical">
+
+    <FrameLayout
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:layout_marginEnd="@dimen/spacing_medium"
+        android:background="@drawable/bg_settings_nav_icon">
+
+        <ImageView
+            android:id="@android:id/icon"
+            android:layout_width="@dimen/settings_nav_icon_size"
+            android:layout_height="@dimen/settings_nav_icon_size"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            app:tint="?attr/colorPrimary"
+            tools:src="@drawable/ic_play_24" />
+
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@android:id/title"
+            style="@style/Widget.Auxio.TextView.SettingsRowTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            tools:text="Playback" />
+
+        <TextView
+            android:id="@android:id/summary"
+            style="@style/PreferenceSummaryTextStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/spacing_tiny"
+            android:maxLines="2"
+            android:textAlignment="viewStart"
+            android:textColor="?android:attr/textColorSecondary"
+            tools:text="Skipping rules, remembered state, exit behaviour" />
+
+    </LinearLayout>
+
+</LinearLayout>

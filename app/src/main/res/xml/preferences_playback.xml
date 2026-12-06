@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto"
+    app:title="@string/set_playback">
+
+    <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
+        app:icon="@drawable/ic_song_24"
+        app:summary="@string/set_group_start_desc"
+        app:title="@string/set_group_start">
+
+        <org.oxycblt.auxio.settings.ui.IntListPreference
+            app:defaultValue="@integer/play_song_from_all"
+            app:entries="@array/entries_play_in_list_with"
+            app:entryValues="@array/values_play_in_list_with"
+            app:key="@string/set_key_play_in_list_with"
+            app:title="@string/set_play_in_list_with"
+            app:useSimpleSummaryProvider="true" />
+
+        <org.oxycblt.auxio.settings.ui.IntListPreference
+            app:defaultValue="@integer/play_song_none"
+            app:entries="@array/entries_play_in_parent_with"
+            app:entryValues="@array/values_play_in_parent_with"
+            app:key="@string/set_key_play_in_parent_with"
+            app:title="@string/set_play_in_parent_with"
+            app:useSimpleSummaryProvider="true" />
+
+    </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
+
+    <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
+        app:icon="@drawable/ic_skip_prev_24"
+        app:summary="@string/set_group_seek_desc"
+        app:title="@string/set_group_seek">
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="@string/set_key_rewind_prev"
+            app:summary="@string/set_rewind_prev_desc"
+            app:title="@string/set_rewind_prev" />
+
+        <org.oxycblt.auxio.settings.ui.IntListPreference
+            app:defaultValue="@integer/prev_rewind_10s"
+            app:dependency="@string/set_key_rewind_prev"
+            app:entries="@array/entries_prev_rewind_window"
+            app:entryValues="@array/values_prev_rewind_window"
+            app:key="@string/set_key_prev_rewind_window"
+            app:title="@string/set_prev_rewind_window" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="@string/set_key_repeat_pause"
+            app:summary="@string/set_repeat_pause_desc"
+            app:title="@string/set_repeat_pause" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="@string/set_key_keep_shuffle"
+            app:summary="@string/set_keep_shuffle_desc"
+            app:title="@string/set_keep_shuffle" />
+
+    </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
+
+    <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
+        app:icon="@drawable/ic_details_24"
+        app:summary="@string/set_group_state_desc"
+        app:title="@string/set_group_state">
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="@string/set_key_remember_pause"
+            app:summary="@string/set_remember_pause_desc"
+            app:title="@string/set_remember_pause" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="@string/set_key_remember_position"
+            app:summary="@string/set_remember_position_desc"
+            app:title="@string/set_remember_position" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="@string/set_key_task_exit"
+            app:summary="@string/set_task_exit_desc"
+            app:title="@string/set_task_exit" />
+
+    </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
+
+</PreferenceScreen>

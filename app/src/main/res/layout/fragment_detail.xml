@@ -1,0 +1,289 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/wrapper_to_please_compiler"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <androidx.coordinatorlayout.widget.CoordinatorLayout
+        android:id="@+id/detail_coordinator"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="?attr/colorSurface"
+        android:transitionGroup="true">
+
+        <org.oxycblt.auxio.ui.CoordinatorAppBarLayout
+            android:id="@+id/detail_appbar"
+            style="@style/Widget.Auxio.AppBarLayout"
+            app:liftOnScroll="true"
+            app:layout_behavior="org.oxycblt.auxio.detail.ContinuousAppBarLayoutBehavior"
+            app:liftOnScrollTargetViewId="@id/detail_recycler">
+
+            <com.google.android.material.appbar.CollapsingToolbarLayout
+                android:id="@+id/detail_collapsing_toolbar"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                app:expandedTitleMargin="0dp"
+                app:forceApplySystemWindowInsetTop="false"
+                app:layout_scrollFlags="scroll|exitUntilCollapsed|snap"
+                app:titleEnabled="false"
+                app:toolbarId="@+id/detail_toolbar">
+
+                <androidx.constraintlayout.widget.ConstraintLayout
+                    android:id="@+id/detail_header"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom"
+                    android:paddingStart="20dp"
+                    android:paddingTop="?attr/actionBarSize"
+                    android:paddingEnd="20dp"
+                    android:paddingBottom="16dp"
+                    app:layout_collapseMode="parallax"
+                    app:layout_collapseParallaxMultiplier="0.85">
+
+                    <!-- 1. 严格 1:1 正方形封面卡片（固定 104dp） -->
+                    <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+                        android:id="@+id/detail_cover_card"
+                        android:layout_width="104dp"
+                        android:layout_height="104dp"
+                        android:layout_marginTop="16dp"
+                        app:cardBackgroundColor="@android:color/transparent"
+                        app:cardCornerRadius="16dp"
+                        app:cardElevation="0dp"
+                        app:strokeWidth="0dp"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent">
+
+                        <org.oxycblt.auxio.image.CoverView
+                            android:id="@+id/detail_cover"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            app:enablePlaybackIndicator="false"
+                            app:enableSelectionBadge="false"
+                            tools:ignore="ContentDescription" />
+
+                    </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+                    <!-- detail_type（供 Artist/Genre 等页面使用，专辑页隐藏） -->
+                    <TextView
+                        android:id="@+id/detail_type"
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        android:visibility="gone"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent"
+                        tools:text="Album" />
+
+                    <!-- 2. 右侧信息容器：wrap_content 自然撑开，彻底解除与封面卡片底部的强制绑定 -->
+                    <LinearLayout
+                        android:id="@+id/detail_header_content"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="0dp"
+                        app:layout_constraintStart_toEndOf="@id/detail_cover_card"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintTop_toTopOf="@id/detail_cover_card">
+
+                        <!-- 专辑标题：行高适中，3行截断 -->
+                        <TextView
+                            android:id="@+id/detail_name"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:lineSpacingExtra="2dp"
+                            android:maxLines="3"
+                            android:ellipsize="end"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="16sp"
+                            android:textAppearance="@style/TextAppearance.Auxio.DisplayHeader" />
+
+                        <!-- 社团 / 专辑艺术家 -->
+                        <TextView
+                            android:id="@+id/detail_subhead"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:maxLines="1"
+                            android:ellipsize="end"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="13sp" />
+
+                        <!-- 歌曲数与年份 -->
+                        <TextView
+                            android:id="@+id/detail_info"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:maxLines="1"
+                            android:ellipsize="end"
+                            android:textColor="?attr/colorOutline"
+                            android:textSize="12sp" />
+
+                        <!-- 我的评价（紧凑单行）：与封面同列，位于操作按钮上方 -->
+                        <include
+                            android:id="@+id/review_card"
+                            layout="@layout/view_review_card"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:visibility="gone" />
+
+                        <!-- DLsite 信息：与评价卡同层，仅在专辑目录有 dlsite.json 时点亮 -->
+                        <include
+                            android:id="@+id/doujin_card"
+                            layout="@layout/view_doujin_card"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:visibility="gone" />
+
+                        <!-- 3. 操作按钮行：支持横向自适应与滚动，彻底避免窄屏截断 -->
+                        <HorizontalScrollView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:overScrollMode="never"
+                            android:scrollbars="none">
+
+                            <LinearLayout
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <!-- 随机播放按钮 -->
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/detail_shuffle_button"
+                                    style="@style/Widget.Material3.Button.TonalButton"
+                                    android:layout_width="40dp"
+                                    android:layout_height="32dp"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    android:padding="0dp"
+                                    app:cornerRadius="16dp"
+                                    app:icon="@drawable/ic_shuffle_24"
+                                    app:iconGravity="textStart"
+                                    app:iconPadding="0dp"
+                                    app:iconSize="18dp" />
+
+                                <!-- 添加到末尾按钮 -->
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/detail_queue_button"
+                                    style="@style/Widget.Material3.Button.TonalButton"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="32dp"
+                                    android:layout_marginStart="8dp"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    android:paddingStart="10dp"
+                                    android:paddingEnd="12dp"
+                                    app:cornerRadius="16dp"
+                                    android:textSize="12sp"
+                                    android:text="@string/lbl_add_to_end"
+                                    app:icon="@drawable/ic_queue_add_24"
+                                    app:iconSize="16dp" />
+
+                            </LinearLayout>
+
+                        </HorizontalScrollView>
+
+                    </LinearLayout>
+
+                </androidx.constraintlayout.widget.ConstraintLayout>
+
+                <com.google.android.material.divider.MaterialDivider
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom"
+                    app:layout_collapseMode="pin" />
+
+            </com.google.android.material.appbar.CollapsingToolbarLayout>
+
+            <!-- 标签条不带 scrollFlags，页头收起后它依然钉在工具栏下方。标签文字由代码添加，
+                 不能用 <TabItem>：主题里的 android:layout（= fragment_preferences）会被
+                 TabItem 当作自定义视图，每个标签里塞进一个偏好页。 -->
+            <com.google.android.material.tabs.TabLayout
+                android:id="@+id/detail_tabs"
+                style="@style/Widget.Auxio.TabLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="?attr/colorSurface"
+                android:visibility="gone"
+                app:tabGravity="fill"
+                app:tabMode="fixed" />
+
+        </org.oxycblt.auxio.ui.CoordinatorAppBarLayout>
+
+        <org.oxycblt.auxio.list.recycler.FastScrollRecyclerView
+            android:id="@+id/detail_recycler"
+            style="@style/Widget.Auxio.RecyclerView.Grid"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:paddingBottom="88dp"
+            app:layout_behavior="com.google.android.material.appbar.AppBarLayout$ScrollingViewBehavior"
+            tools:listitem="@layout/item_song" />
+
+        <!-- 资料页：与曲目列表互斥，只在“资料”标签下亮起。分栏布局没有它，
+             那里全部区段同屏；FragmentDetailBinding 因此把它当可空字段。 -->
+        <org.oxycblt.auxio.detail.DetailProfileScrollView
+            android:id="@+id/detail_profile"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:visibility="gone"
+            app:layout_behavior="com.google.android.material.appbar.AppBarLayout$ScrollingViewBehavior">
+
+            <LinearLayout
+                android:id="@+id/detail_profile_content"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="@dimen/spacing_medium"
+                android:paddingTop="@dimen/spacing_small"
+                android:paddingBottom="88dp" />
+        </org.oxycblt.auxio.detail.DetailProfileScrollView>
+
+        <org.oxycblt.auxio.ui.MultiToolbar
+            android:id="@+id/detail_toolbar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:layout_anchor="@+id/detail_appbar"
+            app:layout_anchorGravity="top|center"
+            app:layout_collapseMode="pin">
+
+            <org.oxycblt.auxio.ui.AuxioToolbar
+                android:id="@+id/detail_normal_toolbar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clickable="true"
+                android:focusable="true"
+                app:menu="@menu/toolbar_detail"
+                app:navigationIcon="@drawable/ic_back_24" />
+
+            <org.oxycblt.auxio.ui.AuxioToolbar
+                android:id="@+id/detail_selection_toolbar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clickable="true"
+                android:focusable="true"
+                app:menu="@menu/toolbar_selection"
+                app:navigationIcon="@drawable/ic_close_24" />
+
+            <org.oxycblt.auxio.ui.AuxioToolbar
+                android:id="@+id/detail_edit_toolbar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clickable="true"
+                android:focusable="true"
+                app:menu="@menu/toolbar_edit"
+                app:navigationIcon="@drawable/ic_close_24" />
+
+        </org.oxycblt.auxio.ui.MultiToolbar>
+
+    </androidx.coordinatorlayout.widget.CoordinatorLayout>
+
+</FrameLayout>

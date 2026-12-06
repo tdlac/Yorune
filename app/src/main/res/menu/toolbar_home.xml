@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/action_search"
+        android:icon="@drawable/ic_search_24"
+        android:title="@string/lbl_search"
+        app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/action_grid_span"
+        android:icon="@drawable/ic_grid_view_24"
+        android:title="@string/lbl_customize_view"
+        android:visible="false"
+        app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/action_sort"
+        android:icon="@drawable/ic_sort_24"
+        android:title="@string/lbl_sort"
+        app:showAsAction="ifRoom" />
+
+    <item
+        android:id="@+id/action_smart_filter"
+        android:title="@string/lbl_smart_filter"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_browse_files"
+        android:title="@string/lbl_webdav_browser"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_settings"
+        android:title="@string/set_root_title"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_stats"
+        android:title="@string/lbl_listen_stats"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_about"
+        android:title="@string/lbl_about"
+        app:showAsAction="never" />
+</menu>

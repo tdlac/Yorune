@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  取色走 ?attr 而不是写死的 namida_* 常量：同一个组件要同时出现在播放面板（自带
+  ThemeOverlay.Auxio.Playback 的夜色子树）和全屏歌词弹窗里，写死会让浅色主题下解析出米色轨道。
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <com.google.android.material.slider.WavySlider
+        android:id="@+id/seek_bar_slider"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="14dp"
+        app:trackHeight="3dp"
+        app:trackCornerSize="3dp"
+        app:trackInsideCornerSize="3dp"
+        app:thumbHeight="16dp"
+        app:thumbWidth="16dp"
+        app:waveAmplitude="1dp"
+        app:thumbColor="?attr/colorPrimary"
+        app:trackColorActive="?attr/colorPrimary"
+        app:trackColorInactive="?attr/colorSurfaceVariant"
+        app:haloColor="?attr/colorSurfaceVariant"
+        app:waveAmplitudeRampProgressMin="0.0"
+        app:waveAmplitudeRampProgressMax="0.03"
+        app:wavelength="@dimen/progress_wavelength"
+        app:waveSpeed="@dimen/progress_wave_speed"
+        android:valueFrom="0"
+        android:valueTo="1" />
+
+    <TextView
+        android:id="@+id/seek_bar_position"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="14dp"
+        android:layout_marginBottom="0dp"
+        android:fontFamily="@font/inter_semibold"
+        android:fontFeatureSettings="tnum"
+        android:textSize="12sp"
+        android:textAppearance="?attr/textAppearanceLabelSmall"
+        android:textColor="@color/sel_activatable_text_secondary"
+        tools:text="11:38" />
+
+    <TextView
+        android:id="@+id/seek_bar_duration"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="0dp"
+        android:fontFamily="@font/inter_semibold"
+        android:fontFeatureSettings="tnum"
+        android:textSize="12sp"
+        android:textAppearance="?attr/textAppearanceLabelSmall"
+        android:textColor="?android:attr/textColorSecondary"
+        tools:text="16:16" />
+
+</FrameLayout>
+

@@ -1,0 +1,1976 @@
+/*
+ * Copyright (c) 2021 Auxio Project
+ * AlbumDetailFragment.kt is part of Auxio.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+ 
+package org.oxycblt.auxio.detail
+
+import android.app.DatePickerDialog
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.TextPaint
+import android.text.format.Formatter
+import android.text.method.LinkMovementMethod
+import android.text.style.ClickableSpan
+import android.view.LayoutInflater
+import android.view.MenuItem
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.R as AppCompatR
+import androidx.appcompat.app.AlertDialog
+import androidx.core.view.doOnPreDraw
+import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
+import androidx.core.widget.NestedScrollView
+import androidx.lifecycle.lifecycleScope
+import androidx.navigation.fragment.findNavController
+import androidx.navigation.fragment.navArgs
+import androidx.recyclerview.widget.ConcatAdapter
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.LinearSmoothScroller
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.tabs.TabLayout
+import com.google.android.material.textfield.TextInputEditText
+import dagger.hilt.android.AndroidEntryPoint
+import java.time.LocalDate
+import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.Credentials
+import org.oxycblt.auxio.R
+import org.oxycblt.auxio.databinding.DialogDoujinPaidBinding
+import org.oxycblt.auxio.databinding.FragmentDetailBinding
+import org.oxycblt.auxio.databinding.ItemDetailAlbumCardBinding
+import org.oxycblt.auxio.databinding.ItemExtraGroupBinding
+import org.oxycblt.auxio.databinding.ViewAlbumDetailContentBinding
+import org.oxycblt.auxio.detail.extra.AlbumExtraMediaResolver
+import org.oxycblt.auxio.detail.extra.ExtraMediaBottomSheet
+import org.oxycblt.auxio.detail.extra.ExtraMediaItem
+import org.oxycblt.auxio.detail.extra.ImageViewerDialogFragment
+import org.oxycblt.auxio.detail.extra.bindExtraTypeIcon
+import org.oxycblt.auxio.detail.extra.extraDominantType
+import org.oxycblt.auxio.detail.extra.extraMediaCategories
+import org.oxycblt.auxio.detail.extra.labelRes
+import org.oxycblt.auxio.detail.list.AlbumDetailListAdapter
+import org.oxycblt.auxio.list.Item
+import org.oxycblt.auxio.list.ListFragment
+import org.oxycblt.auxio.list.menu.Menu
+import org.oxycblt.auxio.list.sort.SortBasis
+import org.oxycblt.auxio.music.MusicRepository
+import org.oxycblt.auxio.music.PlaylistDecision
+import org.oxycblt.auxio.music.PlaylistMessage
+import org.oxycblt.auxio.music.resolve
+import org.oxycblt.auxio.music.resolveNames
+import org.oxycblt.auxio.playback.PlaybackDecision
+import org.oxycblt.auxio.playback.WorkProgressStore
+import org.oxycblt.auxio.playback.formatDurationMs
+import org.oxycblt.auxio.review.ReviewCard
+import org.oxycblt.auxio.review.ReviewKeys
+import org.oxycblt.auxio.review.ReviewStore
+import org.oxycblt.auxio.settings.WebDavSettings
+import org.oxycblt.auxio.util.collect
+import org.oxycblt.auxio.util.collectImmediately
+import org.oxycblt.auxio.util.getAttrColorCompat
+import org.oxycblt.auxio.util.getPlural
+import org.oxycblt.auxio.util.navigateSafe
+import org.oxycblt.auxio.util.showToast
+import org.oxycblt.auxio.util.systemBarInsetsCompat
+import org.oxycblt.auxio.webdav.AlbumDownloadState
+import org.oxycblt.auxio.webdav.RjCodeExtractor
+import org.oxycblt.auxio.webdav.WebDavAlbum
+import org.oxycblt.auxio.webdav.WebDavCover
+import org.oxycblt.auxio.webdav.WebDavCoverSetter
+import org.oxycblt.auxio.webdav.WebDavDownload
+import org.oxycblt.auxio.webdav.doujin.CV_NAME_SPLIT
+import org.oxycblt.auxio.webdav.doujin.CircleSummary
+import org.oxycblt.auxio.webdav.doujin.DoujinAggregator
+import org.oxycblt.auxio.webdav.doujin.DoujinCard
+import org.oxycblt.auxio.webdav.doujin.DoujinCharacter
+import org.oxycblt.auxio.webdav.doujin.DoujinFetchDialog
+import org.oxycblt.auxio.webdav.doujin.DoujinMeta
+import org.oxycblt.auxio.webdav.doujin.DoujinMetaLoader
+import org.oxycblt.auxio.webdav.doujin.DoujinSectionKind
+import org.oxycblt.auxio.webdav.doujin.DoujinSeriesWork
+import org.oxycblt.auxio.webdav.doujin.DoujinTextDialogFragment
+import org.oxycblt.auxio.webdav.doujin.normalizeCircleKey
+import org.oxycblt.musikr.Album
+import org.oxycblt.musikr.Artist
+import org.oxycblt.musikr.Music
+import org.oxycblt.musikr.MusicParent
+import org.oxycblt.musikr.Song
+import timber.log.Timber as L
+
+/**
+ * A [ListFragment] that shows information about an [Album].
+ *
+ * @author Alexander Capehart (OxygenCobalt)
+ */
+@AndroidEntryPoint
+class AlbumDetailFragment : DetailFragment<Album, Song>() {
+    @Inject lateinit var webDavSettings: WebDavSettings
+    @Inject lateinit var reviewStore: ReviewStore
+    @Inject lateinit var musicRepository: MusicRepository
+    @Inject lateinit var doujinMetaLoader: DoujinMetaLoader
+    @Inject lateinit var webDavDownload: WebDavDownload
+    @Inject lateinit var workProgress: WorkProgressStore
+    @Inject lateinit var coverSetter: WebDavCoverSetter
+
+    // Information about what album to display is initially within the navigation arguments
+    // as a UID, as that is the only safe way to parcel an album.
+    private val args: AlbumDetailFragmentArgs by navArgs()
+    private val albumListAdapter = AlbumDetailListAdapter(this)
+
+    private var currentExtraMedia: List<ExtraMediaItem>? = null
+    private var isDetectingExtras: Boolean = false
+    /** 已经对本专辑做过一次深度特典探测，避免每次重绑都打一轮 PROPFIND */
+    private var probedExtraAlbumUid: Music.UID? = null
+    private var albumContent: ViewAlbumDetailContentBinding? = null
+    // 常驻标签条只在竖屏布局里，共享的 FragmentDetailBinding 不带这些 id
+    private var stickyTabs: LinearLayout? = null
+    private var stickyTabStrip: TabLayout? = null
+    private var concatAdapter: ConcatAdapter? = null
+    private var albumTab = TAB_SONGS
+    // 简介区的中/日切换态；换专辑时重置，旋转时随 KEY_INTRO_LANG 存活
+    private var introInJapanese = false
+    private var introLangAlbumUid: Music.UID? = null
+    private var suppressTabCallback = false
+    private var toolbarTitleVisible = false
+    private var currentDownloadState: AlbumDownloadState? = null
+    // 换页期间临时摘掉的动画器，见 applyAlbumTab
+    private var swapItemAnimator: RecyclerView.ItemAnimator? = null
+    private var tabSwipeListener: DetailTabSwipeListener? = null
+
+    /** 页头标签条与顶部常驻标签条共用：任一侧选中都同步另一侧再应用一次 */
+    private val tabSelectedListener =
+        object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                // 必须回到 selectAlbumTab，让两条标签条选中态保持一致；
+                // 直接 applyAlbumTab 会让常驻条停在旧标签上
+                if (!suppressTabCallback) selectAlbumTab(tab.position, scrollToTabs = true)
+            }
+
+            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+
+            override fun onTabReselected(tab: TabLayout.Tab) {
+                scrollTabsToTop()
+            }
+        }
+
+    private val stickyTabsScrollListener =
+        object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                updateStickyTabs()
+                updateToolbarTitleVisibility(animate = true)
+            }
+        }
+
+    override fun onCreateBinding(inflater: LayoutInflater): FragmentDetailBinding {
+        val root = inflater.inflate(R.layout.fragment_album_detail, null, false)
+        albumContent =
+            ViewAlbumDetailContentBinding.bind(root.findViewById(R.id.album_detail_content))
+        stickyTabs = root.findViewById(R.id.album_tabs_sticky)
+        stickyTabStrip = root.findViewById(R.id.album_tabs_sticky_strip)
+        return FragmentDetailBinding.bind(root)
+    }
+
+    override fun getDetailListAdapter() = albumListAdapter
+
+    override fun getToolbarParent() = detailModel.currentAlbum.value
+
+    override fun onBindingCreated(binding: FragmentDetailBinding, savedInstanceState: Bundle?) {
+        super.onBindingCreated(binding, savedInstanceState)
+
+        binding.detailToolbar.setOnApplyWindowInsetsListener { view, insets ->
+            view.updatePadding(top = insets.systemBarInsetsCompat.top)
+            insets
+        }
+        binding.detailNormalToolbar.titleContainer.alpha = 0f
+        toolbarTitleVisible = false
+        val content = requireNotNull(albumContent)
+        // 分栏分支也要把标签读回来，否则旋转一次就会把资料页重置成曲目
+        albumTab = savedInstanceState?.getInt(KEY_TAB, TAB_SONGS) ?: TAB_SONGS
+        introInJapanese = savedInstanceState?.getBoolean(KEY_INTRO_LANG) ?: false
+        if (binding.detailPane == null) {
+            val contentView = content.root
+            (contentView.parent as ViewGroup).removeView(contentView)
+            val adapter = ConcatAdapter(AlbumContentAdapter(contentView), albumListAdapter)
+            concatAdapter = adapter
+            binding.detailRecycler.adapter = adapter
+            setupAlbumTabs(albumTab)
+        } else {
+            // 左右分栏里资料与曲目同屏，标签没有意义
+            content.albumTabs.isVisible = false
+            content.albumProfile.isVisible = true
+            binding.detailPane?.setOnScrollChangeListener(
+                NestedScrollView.OnScrollChangeListener { _, _, _, _, _ ->
+                    updateToolbarTitleVisibility(animate = true)
+                }
+            )
+        }
+
+        // -- VIEWMODEL SETUP ---
+        // DetailViewModel handles most initialization from the navigation argument.
+        detailModel.setAlbum(args.albumUid)
+        collectImmediately(detailModel.currentAlbum, ::updateAlbum)
+        collectImmediately(detailModel.albumDownloadState, ::updateAlbumDownloadState)
+        collectImmediately(detailModel.albumSongList, ::updateList)
+        collect(detailModel.toShow.flow, ::handleShow)
+        collect(listModel.menu.flow, ::handleMenu)
+        collectImmediately(listModel.selected, ::updateSelection)
+        collect(musicModel.playlistDecision.flow, ::handlePlaylistDecision)
+        collect(musicModel.playlistMessage.flow, ::handlePlaylistMessage)
+        collectImmediately(
+            playbackModel.song,
+            playbackModel.parent,
+            playbackModel.isPlaying,
+            ::updatePlayback,
+        )
+        collect(playbackModel.playbackDecision.flow, ::handlePlaybackDecision)
+
+        // 手动设封面只改内存里的 cover 对象，曲库 equals 按 uid 比不会重发，这里直接补一次绑定
+        viewLifecycleOwner.lifecycleScope.launch {
+            coverSetter.coverChanged.collect { uid ->
+                val current = detailModel.currentAlbum.value ?: return@collect
+                if (current.uid == uid) {
+                    binding?.detailCover?.bind(current)
+                }
+            }
+        }
+
+        // 从属性弹窗编辑或恢复备份后，详情页内嵌的评价卡同步刷新
+        collect(reviewStore.reviews) { reviews ->
+            val b = this@AlbumDetailFragment.binding ?: return@collect
+            val current = detailModel.currentAlbum.value ?: return@collect
+            if (b.reviewCard.root.isVisible) {
+                ReviewCard.render(b.reviewCard, reviews[ReviewKeys.album(current)])
+            }
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val binding = binding ?: return
+        outState.putInt(KEY_TAB, albumTab)
+        outState.putBoolean(KEY_INTRO_LANG, introInJapanese)
+        val recycler = binding.detailRecycler
+        val manager = recycler.layoutManager as LinearLayoutManager
+        val position = manager.findFirstVisibleItemPosition()
+        if (position == RecyclerView.NO_POSITION) return
+        val first = manager.findViewByPosition(position) ?: return
+        outState.putInt(
+            KEY_HEADER_COUNT,
+            if (binding.detailPane == null && albumTab == TAB_SONGS) 1 else 0,
+        )
+        outState.putInt(KEY_SCROLL_POSITION, position)
+        outState.putInt(KEY_SCROLL_OFFSET, manager.getDecoratedTop(first) - recycler.paddingTop)
+    }
+
+    override fun onViewStateRestored(savedInstanceState: Bundle?) {
+        super.onViewStateRestored(savedInstanceState)
+        // 恢复到列表中部时页头已滚出，常驻标签条与顶栏标题要立刻补上
+        binding?.detailRecycler?.post {
+            updateStickyTabs()
+            updateToolbarTitleVisibility(animate = false)
+        }
+        if (savedInstanceState == null || !savedInstanceState.containsKey(KEY_HEADER_COUNT)) return
+        val binding = requireBinding()
+        val currentHeader = if (binding.detailPane == null && albumTab == TAB_SONGS) 1 else 0
+        val previousHeader = savedInstanceState.getInt(KEY_HEADER_COUNT)
+        if (currentHeader == previousHeader) return
+        val position = savedInstanceState.getInt(KEY_SCROLL_POSITION)
+        val offset =
+            if (position < previousHeader) 0 else savedInstanceState.getInt(KEY_SCROLL_OFFSET)
+        // RecyclerView saves absolute positions, including the portrait-only content item.
+        binding.detailRecycler.doOnPreDraw {
+            (binding.detailRecycler.layoutManager as LinearLayoutManager)
+                .scrollToPositionWithOffset(
+                    albumScrollPosition(position, previousHeader, currentHeader),
+                    offset,
+                )
+        }
+    }
+
+    /** 曲目/资料两个标签共用页头：曲目把歌曲列表接在页头之后，资料则换成介绍与购买信息。 分栏布局没有标签，两个区域常驻。 */
+    private fun setupAlbumTabs(initialTab: Int) {
+        val binding = requireBinding()
+        val tabs = albumContent?.albumTabs ?: return
+        val strip = stickyTabStrip ?: return
+        // 标签必须在这里建，不能用 <TabItem>：主题里的 android:layout（= fragment_preferences）
+        // 会被 TabItem 当作自定义视图，每个标签里塞进一个只有“设置”标题栏的偏好页
+        for (tabLayout in arrayOf(tabs, strip)) {
+            tabLayout.removeAllTabs()
+            tabLayout.addTab(tabLayout.newTab().setText(R.string.lbl_album_tab_songs))
+            tabLayout.addTab(tabLayout.newTab().setText(R.string.lbl_album_tab_info))
+        }
+        tabs.addOnTabSelectedListener(tabSelectedListener)
+        strip.addOnTabSelectedListener(tabSelectedListener)
+        binding.detailRecycler.addOnScrollListener(stickyTabsScrollListener)
+        val swipe =
+            DetailTabSwipeListener(requireContext(), ::swipeAlbumTabEnabled, ::swipeAlbumTab)
+        tabSwipeListener = swipe
+        binding.detailRecycler.addOnItemTouchListener(swipe)
+        selectAlbumTab(initialTab, scrollToTabs = false)
+    }
+
+    /** 同步更新页头与吸顶标签的曲目数 / 特典数 */
+    private fun updateAlbumTabTitles(songCount: Int, extraCount: Int) {
+        val songsLabel =
+            if (songCount > 0) {
+                getString(R.string.fmt_album_tab_songs, songCount)
+            } else {
+                getString(R.string.lbl_album_tab_songs)
+            }
+        val infoLabel =
+            if (extraCount > 0) {
+                getString(R.string.fmt_album_tab_info_extras, extraCount)
+            } else {
+                getString(R.string.lbl_album_tab_info)
+            }
+        for (tabLayout in arrayOf(albumContent?.albumTabs, stickyTabStrip)) {
+            tabLayout?.getTabAt(TAB_SONGS)?.text = songsLabel
+            tabLayout?.getTabAt(TAB_INFO)?.text = infoLabel
+        }
+    }
+
+    /** 分栏布局两栏同屏，多选态下换页会连选中一起丢掉，这两种情况不接受滑动 */
+    private fun swipeAlbumTabEnabled(): Boolean =
+        concatAdapter != null && binding?.detailPane == null && listModel.selected.value.isEmpty()
+
+    /** 横向滑动的方向换算成标签序号偏移：-1 向页首，+1 向页尾，两端之外不跳 */
+    private fun swipeAlbumTab(delta: Int) {
+        val target = (albumTab + delta).coerceIn(TAB_SONGS, TAB_INFO)
+        if (target == albumTab) return
+        selectAlbumTab(target, scrollToTabs = true)
+    }
+
+    private fun selectAlbumTab(index: Int, scrollToTabs: Boolean) {
+        val strip = stickyTabStrip
+        val tabs = albumContent?.albumTabs
+        if (tabs?.selectedTabPosition != index || strip?.selectedTabPosition != index) {
+            suppressTabCallback = true
+            tabs?.getTabAt(index)?.select()
+            strip?.getTabAt(index)?.select()
+            suppressTabCallback = false
+        }
+        applyAlbumTab(index, scrollToTabs)
+    }
+
+    /** 页头标签条滚出屏幕后显示顶部常驻条，重新露头时再藏起来，交接点没有两条同时可见 */
+    private fun updateStickyTabs() {
+        val binding = binding ?: return
+        val holder = stickyTabs ?: return
+        val content = albumContent ?: return
+        val recycler = binding.detailRecycler
+        val manager = recycler.layoutManager as? LinearLayoutManager
+        val header = manager?.findViewByPosition(0)
+        val show =
+            binding.detailPane == null &&
+                manager != null &&
+                (recycler.adapter?.itemCount ?: 0) > 0 &&
+                (header == null || header.top + content.albumTabs.top < recycler.paddingTop)
+        if (holder.isVisible != show) {
+            org.oxycblt.auxio.ui.Effect.FAST.alphaVisibility(
+                holder,
+                if (show) 1f else 0f,
+                View.GONE,
+            )
+        }
+    }
+
+    /** 卡片主标题滚出可视区顶部后才淡入 Toolbar 标题，消除初始态双标题重复 */
+    private fun updateToolbarTitleVisibility(animate: Boolean) {
+        val binding = binding ?: return
+        val content = albumContent ?: return
+        val titleView =
+            if (content.albumCharacterName.isVisible) content.albumCharacterName
+            else content.detailName
+        val titleBottom = relativeBottom(titleView, content.root)
+        val shouldShow =
+            if (binding.detailPane == null) {
+                val recycler = binding.detailRecycler
+                val manager = recycler.layoutManager as? LinearLayoutManager
+                val header = manager?.findViewByPosition(0)
+                manager != null &&
+                    (recycler.adapter?.itemCount ?: 0) > 0 &&
+                    titleBottom > 0 &&
+                    (header == null || header.top + titleBottom <= recycler.paddingTop)
+            } else {
+                val scroll = binding.detailPane
+                scroll != null && titleBottom > 0 && scroll.scrollY >= titleBottom
+            }
+
+        if (shouldShow == toolbarTitleVisible) return
+        toolbarTitleVisible = shouldShow
+        val container = binding.detailNormalToolbar.titleContainer
+        val target = if (shouldShow) 1f else 0f
+        if (animate) {
+            org.oxycblt.auxio.ui.Effect.FAST.alpha(container, target)
+        } else {
+            org.oxycblt.auxio.ui.Effect.cancel(container)
+            container.alpha = target
+        }
+    }
+
+    private fun relativeBottom(child: View, ancestor: View): Int {
+        var bottom = child.bottom
+        var parent = child.parent
+        while (parent is View && parent !== ancestor) {
+            bottom += parent.top
+            parent = parent.parent
+        }
+        return bottom
+    }
+
+    private fun applyAlbumTab(index: Int, scrollToTabs: Boolean) {
+        val binding = requireBinding()
+        if (binding.detailPane != null) return
+        val content = albumContent ?: return
+        val adapter = concatAdapter ?: return
+        albumTab = index
+        val showInfo = index == TAB_INFO
+        if (showInfo && listModel.selected.value.isNotEmpty()) {
+            listModel.dropSelection()
+        }
+        val recycler = binding.detailRecycler
+        // 整段曲目增删如果走默认 item 动画，会被拆成“上半截先白一下再逐行滑下来”，
+        // 这一帧先摘掉动画，布局结束再装回去。连续两次换页时动画器要从字段里取，
+        // 不能再从已被置空的 recycler 上读，否则装回去的就永远是 null
+        val animator = recycler.itemAnimator ?: swapItemAnimator
+        swapItemAnimator = animator
+        recycler.itemAnimator = null
+        content.albumProfile.isVisible = showInfo
+        if (showInfo) {
+            if (adapter.adapters.contains(albumListAdapter)) {
+                adapter.removeAdapter(albumListAdapter)
+            }
+        } else if (!adapter.adapters.contains(albumListAdapter)) {
+            adapter.addAdapter(albumListAdapter)
+        }
+        if (scrollToTabs) {
+            // 钉顶和增删排在同一次布局里；延后一帧会让曲目先按旧偏移露出下半截
+            scrollTabsToTop()
+        }
+        recycler.doOnPreDraw {
+            recycler.itemAnimator = animator
+            updateStickyTabs()
+        }
+    }
+
+    /** 切标签后把标签条顶到可视区上沿，曲目列表紧接其下，不再被整页页头推到屏幕外 */
+    private fun scrollTabsToTop() {
+        val binding = requireBinding()
+        val tabs = albumContent?.albumTabs ?: return
+        val tabsTop = tabs.top
+        if (tabsTop <= 0) return
+        val manager = binding.detailRecycler.layoutManager as? LinearLayoutManager ?: return
+        binding.detailRecycler.stopScroll()
+        manager.scrollToPositionWithOffset(0, -tabsTop)
+        binding.detailRecycler.post {
+            updateStickyTabs()
+            updateToolbarTitleVisibility(animate = true)
+        }
+    }
+
+    override fun onDestroyBinding(binding: FragmentDetailBinding) {
+        binding.detailRecycler.removeOnScrollListener(stickyTabsScrollListener)
+        tabSwipeListener?.let(binding.detailRecycler::removeOnItemTouchListener)
+        tabSwipeListener = null
+        swapItemAnimator = null
+        super.onDestroyBinding(binding)
+        albumContent = null
+        stickyTabs = null
+        stickyTabStrip = null
+        concatAdapter = null
+        // Avoid possible race conditions that could cause a bad replace instruction to be consumed
+        // during list initialization and crash the app. Could happen if the user is fast enough.
+        detailModel.albumSongInstructions.consume()
+    }
+
+    override fun onPlayParent(parent: Album) {
+        playbackModel.play(parent)
+    }
+
+    override fun onShuffleParent(parent: Album) {
+        playbackModel.shuffle(parent)
+    }
+
+    override fun onRealClick(item: Song) {
+        playbackModel.play(item, detailModel.playInAlbumWith)
+    }
+
+    override fun onOpenParentMenu() {
+        val currentAlbum = detailModel.currentAlbum.value ?: return
+        listModel.openMenu(R.menu.detail_album, currentAlbum)
+    }
+
+    override fun onOpenMenu(item: Song) {
+        listModel.openMenu(R.menu.album_song, item, detailModel.playInAlbumWith)
+    }
+
+    override fun onOpenSortMenu(sortTarget: SectionKind?) {
+        findNavController().navigateSafe(AlbumDetailFragmentDirections.sort())
+    }
+
+    override fun onMenuItemClick(item: MenuItem): Boolean {
+        if (item.itemId == R.id.action_extra_media) {
+            onExtraMediaClicked()
+            return true
+        }
+        if (item.itemId == R.id.action_edit_paid) {
+            detailModel.currentAlbum.value?.let { showPaidDialog(it) }
+            return true
+        }
+        return super.onMenuItemClick(item)
+    }
+
+    private fun onExtraMediaClicked() {
+        runCatching {
+                val album = detailModel.currentAlbum.value ?: return
+                val extras = currentExtraMedia
+                if (!extras.isNullOrEmpty()) {
+                    showExtraMedia(album, extras, null)
+                } else if (isDetectingExtras) {
+                    requireContext().showToast(R.string.msg_detecting_extra_media)
+                } else {
+                    requireContext().showToast(R.string.msg_no_extra_media)
+                }
+            }
+            .onFailure { e -> L.e("Failed to show ExtraMediaBottomSheet", e) }
+    }
+
+    private fun showExtraMedia(
+        album: Album,
+        extras: List<ExtraMediaItem>,
+        category: ExtraMediaItem.Category?,
+    ) {
+        runCatching {
+                if (!isAdded || isStateSaved) return
+                val name = album.name.resolve(requireContext())
+                ExtraMediaBottomSheet.currentItems = extras
+                ExtraMediaBottomSheet.newInstance(name, extras, category, album.uid.toString())
+                    .show(parentFragmentManager, ExtraMediaBottomSheet.TAG)
+            }
+            .onFailure { e -> L.e("Failed to show ExtraMediaBottomSheet", e) }
+    }
+
+    /** 特典区块：有特典才出现，按台本/画册/视频分行，点一行直接筛到那一类 */
+    private fun bindExtraSection(album: Album, extras: List<ExtraMediaItem>) {
+        val content = albumContent ?: return
+        content.albumExtraSection.isVisible = extras.isNotEmpty()
+        content.albumExtraGroups.removeAllViews()
+        if (extras.isEmpty()) return
+        content.albumExtraHeading.text = getString(R.string.lbl_extra_media_count, extras.size)
+        val inflater = LayoutInflater.from(content.albumExtraGroups.context)
+        for (category in extraMediaCategories(extras)) {
+            val group = extras.filter { it.category == category }
+            val row = ItemExtraGroupBinding.inflate(inflater, content.albumExtraGroups, false)
+            row.extraGroupLabel.setText(category.labelRes)
+            row.extraGroupCount.text =
+                requireContext().getPlural(R.plurals.fmt_extra_count, group.size)
+            bindExtraTypeIcon(row.extraGroupIconCard, row.extraGroupIcon, extraDominantType(group))
+            row.root.setOnClickListener { showExtraMedia(album, extras, category) }
+            content.albumExtraGroups.addView(row.root)
+        }
+    }
+
+    /** 与 CoverView.bind(album) 相同的选封面规则，全屏查看时保持 fitCenter 完整显示 */
+    private fun openCoverFullscreen(album: Album) {
+        val cover =
+            album.covers.covers
+                .groupBy { it.id }
+                .maxByOrNull { it.value.size }
+                ?.value
+                ?.firstOrNull()
+        if (cover == null) {
+            requireContext().showToast(R.string.msg_no_extra_media)
+            return
+        }
+        val item =
+            ExtraMediaItem(
+                    name = album.name.resolve(requireContext()),
+                    uri = if (cover is WebDavCover) Uri.parse(cover.url) else Uri.EMPTY,
+                    type = ExtraMediaItem.MediaType.IMAGE,
+                    authHeader = (cover as? WebDavCover)?.authHeader,
+                )
+                .apply { coilData = cover }
+        ImageViewerDialogFragment.newInstance(arrayListOf(item), albumUid = album.uid.toString())
+            .show(parentFragmentManager, ImageViewerDialogFragment.TAG)
+    }
+
+    /** 长按封面：直接进插画图册挑一张设为封面；没有插画时给提示 */
+    private fun openCoverPicker(album: Album) {
+        runCatching {
+                val images = currentExtraMedia?.filter { it.type == ExtraMediaItem.MediaType.IMAGE }
+                if (!images.isNullOrEmpty()) {
+                    ImageViewerDialogFragment.newInstance(
+                            ArrayList(images),
+                            albumUid = album.uid.toString(),
+                        )
+                        .show(parentFragmentManager, ImageViewerDialogFragment.TAG)
+                } else if (isDetectingExtras) {
+                    requireContext().showToast(R.string.msg_detecting_extra_media)
+                } else {
+                    requireContext().showToast(R.string.msg_no_extra_media)
+                }
+            }
+            .onFailure { e -> L.e("Failed to open cover picker", e) }
+    }
+
+    private fun updateAlbum(album: Album?) {
+        if (album == null) {
+            L.d("No album to show, navigating away")
+            findNavController().navigateUp()
+            return
+        }
+
+        val binding = requireBinding()
+        val context = requireContext()
+        val name = album.name.resolve(context)
+
+        binding.detailNormalToolbar.title = name
+        binding.detailCover.bind(album)
+        // The type text depends on the release type (Album, EP, Single, etc.)
+        binding.detailType.text = album.releaseType.resolve(context)
+        binding.detailName.text = name
+        // 副标题固定按 CV 展示（专辑页口径），无 CV 时才退回社团/艺术家。
+        applyAlbumSubhead(album, binding.detailSubhead)
+
+        // 元数据第 2 行：曲目数 · 发行日期 · 离线/体积
+        updateDetailInfoLine(album)
+        bindAlbumProgress(album)
+
+        binding.detailCover.setOnClickListener { openCoverFullscreen(album) }
+        binding.detailCover.setOnLongClickListener {
+            openCoverPicker(album)
+            true
+        }
+        binding.detailShuffleButton?.setOnClickListener { playbackModel.shuffle(album) }
+        binding.detailQueueButton?.setOnClickListener {
+            playbackModel.addToQueue(album)
+            requireContext().showToast(R.string.lng_queue_added)
+        }
+
+        val syncExtras = AlbumExtraMediaResolver.resolveSync(album, context)
+        if (syncExtras.isNotEmpty()) {
+            currentExtraMedia = syncExtras
+            binding.detailNormalToolbar.setMenuItemVisible(R.id.action_extra_media, true)
+            bindExtraSection(album, syncExtras)
+        } else {
+            currentExtraMedia = emptyList()
+            binding.detailNormalToolbar.setMenuItemVisible(R.id.action_extra_media, false)
+            bindExtraSection(album, emptyList())
+        }
+        updateAlbumTabTitles(album.songs.size, syncExtras.size)
+
+        // 缓存可能只含「音频同目录」的特典，所以每张专辑进页面都做一次深度探测，结果与缓存取并集
+        if (probedExtraAlbumUid != album.uid) {
+            probedExtraAlbumUid = album.uid
+            isDetectingExtras = true
+            viewLifecycleOwner.lifecycleScope.launch {
+                val authHeader =
+                    webDavSettings.configFlow.value.run {
+                        if (username.isNotEmpty() || password.isNotEmpty()) {
+                            Credentials.basic(username, password)
+                        } else null
+                    }
+                val detected =
+                    AlbumExtraMediaResolver.resolveAsync(
+                        album = album,
+                        context = context,
+                        authHeader = authHeader,
+                        cloud139RootPath = webDavSettings.cloud139RootPath,
+                        serverRootUrl = webDavSettings.serverUrl,
+                    )
+                isDetectingExtras = false
+                if (detailModel.currentAlbum.value?.uid != album.uid) return@launch
+                currentExtraMedia = detected
+                if (
+                    album is WebDavAlbum &&
+                        detected.map { it.uri.toString() }.toSet() !=
+                            syncExtras.map { it.uri.toString() }.toSet()
+                ) {
+                    musicRepository.persistWebDavLibrary()
+                }
+                binding.detailNormalToolbar.setMenuItemVisible(
+                    R.id.action_extra_media,
+                    detected.isNotEmpty(),
+                )
+                bindExtraSection(album, detected)
+                updateAlbumTabTitles(album.songs.size, detected.size)
+            }
+        }
+
+        binding.reviewCard.root.visibility = View.VISIBLE
+        ReviewCard.bind(binding.reviewCard, reviewStore, ReviewKeys.album(album), name, this)
+
+        bindDoujinCard(album)
+
+        setToolbarPlaybackButtonsEnabled(true)
+        updatePlayback(
+            playbackModel.song.value,
+            playbackModel.parent.value,
+            playbackModel.isPlaying.value,
+        )
+    }
+
+    /** 元数据第 2 行统一组装：曲目数 · 发行日期 · 离线状态/体积 */
+    private fun updateDetailInfoLine(album: Album) {
+        val content = albumContent ?: return
+        val context = requireContext()
+        val parts = ArrayList<String>(3)
+        parts.add(context.getPlural(R.plurals.fmt_song_count, album.songs.size))
+        val date = SortBasis.displayDate(SortBasis.releaseDateOf(context, album))
+        if (!date.isNullOrBlank()) {
+            parts.add(date)
+        }
+        val albumBytes = album.songs.sumOf { it.size }
+        val sizePart =
+            when (val state = currentDownloadState) {
+                is AlbumDownloadState.Downloaded -> {
+                    val bytes = if (state.bytes > 0L) state.bytes else albumBytes
+                    if (bytes > 0L) {
+                        context.getString(
+                            R.string.fmt_album_offline_compact,
+                            Formatter.formatFileSize(context, bytes),
+                        )
+                    } else null
+                }
+                is AlbumDownloadState.Downloading -> {
+                    val percent =
+                        if (state.totalKnown && state.totalBytes > 0) {
+                            ((state.bytesDownloaded * 100) / state.totalBytes)
+                                .toInt()
+                                .coerceIn(0, 100)
+                        } else -1
+                    when {
+                        state.failed -> context.getString(R.string.lbl_download_interrupted)
+                        state.paused -> context.getString(R.string.lbl_download_waiting_wifi)
+                        percent >= 0 ->
+                            context.getString(R.string.fmt_album_downloading_compact, percent)
+                        else -> context.getString(R.string.lbl_album_downloading_compact)
+                    }
+                }
+                AlbumDownloadState.Unknown,
+                AlbumDownloadState.NotDownloaded,
+                null -> if (albumBytes > 0L) Formatter.formatFileSize(context, albumBytes) else null
+            }
+        if (!sizePart.isNullOrBlank()) {
+            parts.add(sizePart)
+        }
+        content.detailInfo.text = parts.joinToString(" · ")
+    }
+
+    /** 维护元数据第 1 行（CV · 社团）的中间分隔符与整行显隐 */
+    private fun updateCastRowVisibility() {
+        val content = albumContent ?: return
+        val hasCv = content.albumCv.isVisible && !content.albumCv.text.isNullOrBlank()
+        val hasCircle = !content.detailSubhead.text.isNullOrBlank()
+        content.detailSubhead.isVisible = hasCircle
+        content.albumMetaCastSep.isVisible = hasCv && hasCircle
+        content.albumMetaRowCast.isVisible = hasCv || hasCircle
+    }
+
+    /**
+     * Draw the offline affordance. Null means the album is entirely local — its files are already
+     * on the device, so the download button stays hidden while size still appears in row 2.
+     */
+    private fun updateAlbumDownloadState(state: AlbumDownloadState?) {
+        currentDownloadState = state
+        val content = albumContent ?: return
+        val context = requireContext()
+        val button = content.detailDownloadButton
+        val progress = content.albumDownloadProgress
+
+        button.isVisible = state != null
+        button.setOnClickListener(null)
+        button.isEnabled = true
+        button.setIconResource(R.drawable.ic_download_24)
+        progress.isVisible = false
+
+        val albumBytes = detailModel.currentAlbum.value?.songs?.sumOf { it.size } ?: 0L
+        val offlineOffer =
+            if (albumBytes > 0) {
+                context.getString(
+                    R.string.fmt_download_album_size,
+                    Formatter.formatFileSize(context, albumBytes),
+                )
+            } else {
+                context.getString(R.string.lbl_download_album)
+            }
+        button.contentDescription = offlineOffer
+
+        when (state) {
+            null -> Unit
+
+            AlbumDownloadState.Unknown -> {
+                progress.isVisible = true
+                progress.isIndeterminate = true
+                button.isEnabled = false
+            }
+
+            AlbumDownloadState.NotDownloaded -> {
+                button.setOnClickListener { withCurrentAlbum(::startAlbumDownload) }
+            }
+
+            is AlbumDownloadState.Downloading -> {
+                progress.isVisible = true
+                button.setIconResource(R.drawable.ic_close_24)
+                button.contentDescription = context.getString(R.string.lbl_cancel)
+                button.setOnClickListener {
+                    withCurrentAlbum { cancelAlbumDownload(it, deleted = false) }
+                }
+                val percent =
+                    if (state.totalKnown && state.totalBytes > 0) {
+                        ((state.bytesDownloaded * 100) / state.totalBytes).toInt().coerceIn(0, 100)
+                    } else {
+                        -1
+                    }
+                progress.isIndeterminate = percent < 0 && !state.paused
+                progress.progress = percent.coerceAtLeast(0)
+            }
+
+            is AlbumDownloadState.Downloaded -> {
+                val downloaded =
+                    context.getString(
+                        R.string.fmt_downloaded_album,
+                        Formatter.formatFileSize(context, state.bytes),
+                    )
+                button.setIconResource(R.drawable.ic_check_24)
+                button.contentDescription = downloaded
+                button.setOnClickListener { withCurrentAlbum(::confirmDeleteOffline) }
+            }
+        }
+        detailModel.currentAlbum.value?.let(::updateDetailInfoLine)
+    }
+
+    /** Act on whatever album the page is showing now, not the one that was showing when drawn. */
+    private fun withCurrentAlbum(block: (Album) -> Unit) {
+        detailModel.currentAlbum.value?.let(block)
+    }
+
+    private fun startAlbumDownload(album: Album) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val missing = withContext(Dispatchers.IO) { webDavDownload.missingBytes(album) }
+            val free = withContext(Dispatchers.IO) { webDavDownload.freeBytes() }
+            if (!webDavDownload.hasSpaceFor(missing)) {
+                showNoSpaceDialog(album, missing, free)
+                return@launch
+            }
+            val queued = runCatching { webDavDownload.start(album) }.getOrDefault(false)
+            requireContext()
+                .showToast(
+                    if (queued) R.string.lng_download_queued else R.string.msg_download_failed
+                )
+        }
+    }
+
+    /**
+     * 购买信息录入：写的是 dlsite.json 的 `paid_jpy` / `purchase_date`（都是受保护字段），
+     * 后续任何一次重抓都会原样保留，所以补资料不会把手填的钱冲掉。清空即回到 「按原价估算」，统计里会重新标成估算值。购入日期可以手输 yyyy-MM-dd， 也可以点行尾的日历图标弹选择器。
+     */
+    private fun showPaidDialog(album: Album) {
+        val meta = DoujinAggregator.metaOf(album) ?: return
+        val binding = DialogDoujinPaidBinding.inflate(layoutInflater)
+        binding.doujinPaidInput.setText(meta.paidJpy?.toString().orEmpty())
+        binding.doujinPaidInput.setSelection(binding.doujinPaidInput.text?.length ?: 0)
+        binding.doujinDateInput.setText(meta.purchaseDate.orEmpty())
+        binding.doujinDateInput.setOnClickListener {
+            showPurchaseDatePicker(binding.doujinDateInput)
+        }
+        val dialog =
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(
+                    if (meta.paidJpy != null) {
+                        R.string.lbl_doujin_edit_paid_change
+                    } else {
+                        R.string.lbl_doujin_edit_paid
+                    }
+                )
+                .setView(binding.root)
+                .setPositiveButton(R.string.lbl_save, null)
+                .setNeutralButton(R.string.lbl_doujin_clear_paid) { _, _ ->
+                    commitPaid(album, null, null, null)
+                }
+                .setNegativeButton(R.string.lbl_cancel, null)
+                .show()
+        // 自己接管保存键：金额或日期非法时不关闭弹窗，用户能改完再存
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val raw =
+                binding.doujinPaidInput.text
+                    ?.toString()
+                    .orEmpty()
+                    .replace(",", "")
+                    .replace("¥", "")
+                    .trim()
+            val date = binding.doujinDateInput.text?.toString()?.trim().orEmpty()
+            if (date.isNotEmpty() && !PAID_DATE_SHAPE.matches(date)) {
+                binding.doujinDateInput.error = getString(R.string.msg_doujin_date_invalid)
+                return@setOnClickListener
+            }
+            binding.doujinDateInput.error = null
+            commitPaid(album, raw.toIntOrNull(), date.ifEmpty { null }, dialog)
+        }
+    }
+
+    /** 购入日期选择器：起点取输入框里已有的日期，选完按 yyyy-MM-dd 回填，仍可继续手改。 */
+    private fun showPurchaseDatePicker(field: TextInputEditText) {
+        val existing = field.text?.toString()?.trim().orEmpty()
+        val initial = runCatching { LocalDate.parse(existing) }.getOrNull() ?: LocalDate.now()
+        DatePickerDialog(
+                requireContext(),
+                { _, year, month, day ->
+                    field.setText("%04d-%02d-%02d".format(year, month + 1, day))
+                },
+                initial.year,
+                initial.monthValue - 1,
+                initial.dayOfMonth,
+            )
+            .show()
+    }
+
+    /** 云盘恢复后自动补写金额并立刻换掉「待同步」标记：去拉起 AList 再回来就是这一刻。 */
+    override fun onResume() {
+        super.onResume()
+        val album = detailModel.currentAlbum.value ?: return
+        if (!DoujinAggregator.isPaidPending(album)) {
+            return
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            val saved = doujinMetaLoader.flushPendingPaid(musicRepository.library?.albums.orEmpty())
+            if (saved > 0) {
+                updateAlbum(album)
+                bindDoujinCard(album)
+            }
+        }
+    }
+
+    private fun commitPaid(
+        album: Album,
+        paidJpy: Int?,
+        purchaseDate: String?,
+        dialog: AlertDialog?,
+    ) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            when (val result = doujinMetaLoader.updatePaid(album, paidJpy, purchaseDate)) {
+                is DoujinMetaLoader.PaidUpdate.Saved -> {
+                    // 金额只影响本页的价格行与社团累计，重绑这一页即可，不必重建曲库
+                    dialog?.dismiss()
+                    updateAlbum(album)
+                    bindDoujinCard(album)
+                }
+                // 云盘没开时是真写不进去，弹窗留着，用户把服务拉起来就能原地再点一次保存
+                DoujinMetaLoader.PaidUpdate.Unreachable ->
+                    requireContext().showToast(R.string.msg_doujin_paid_unreachable)
+                // 云盘没开时金额先存在手机上，等它恢复自动补写；弹窗可以关了
+                DoujinMetaLoader.PaidUpdate.Queued -> {
+                    dialog?.dismiss()
+                    updateAlbum(album)
+                    bindDoujinCard(album)
+                    requireContext().showToast(R.string.msg_doujin_paid_queued)
+                }
+                DoujinMetaLoader.PaidUpdate.Rejected ->
+                    requireContext().showToast(R.string.msg_doujin_paid_failed)
+            }
+        }
+    }
+
+    /** The error itself carries the remedy: clear residue, then re-check and continue. */
+    private fun showNoSpaceDialog(album: Album, needed: Long, free: Long) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setMessage(
+                getString(
+                    R.string.msg_download_no_space,
+                    Formatter.formatFileSize(requireContext(), needed),
+                    Formatter.formatFileSize(requireContext(), free),
+                )
+            )
+            .setPositiveButton(R.string.lbl_clear_residue) { _, _ ->
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val freed = withContext(Dispatchers.IO) { webDavDownload.clearResidue() }
+                    requireContext()
+                        .showToast(
+                            getString(
+                                R.string.msg_residue_cleared,
+                                Formatter.formatFileSize(requireContext(), freed),
+                            )
+                        )
+                    startAlbumDownload(album)
+                }
+            }
+            .setNegativeButton(R.string.lbl_cancel, null)
+            .show()
+    }
+
+    /** Stop and delete, or only delete: both end with the queue entry and its bytes gone. */
+    private fun cancelAlbumDownload(album: Album, deleted: Boolean) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val done = runCatching { webDavDownload.cancel(album) }.getOrDefault(false)
+            requireContext()
+                .showToast(
+                    when {
+                        !done -> R.string.msg_delete_offline_failed
+                        deleted -> R.string.lng_download_removed
+                        else -> R.string.lng_download_cancelled
+                    }
+                )
+        }
+    }
+
+    private fun confirmDeleteOffline(album: Album) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setMessage(R.string.msg_delete_offline_confirm)
+            .setPositiveButton(R.string.lbl_delete_offline) { _, _ ->
+                cancelAlbumDownload(album, deleted = true)
+            }
+            .setNegativeButton(R.string.lbl_cancel, null)
+            .show()
+    }
+
+    /**
+     * Show the DLsite block of this album. Albums the background fill has not reached yet are
+     * fetched on the spot, so opening a detail page never has to wait for the whole library. A
+     * cloud album with no record at all still shows the card: that is where the 按作品号抓取 entry lives,
+     * and without it a folder the PC never processed could not be filled from the phone.
+     */
+    private fun bindDoujinCard(album: Album) {
+        val content = requireNotNull(albumContent)
+        val card = requireBinding().doujinCard
+        val meta = DoujinAggregator.metaOf(album)
+        val names = meta?.albumCharacterNames.orEmpty()
+        val hasCharacters = names.isNotEmpty()
+        content.albumCharacterLabel.isVisible = hasCharacters
+        content.albumCharacterName.isVisible = hasCharacters
+        content.albumCharacterName.text = names.joinToString("・")
+
+        val productId = meta?.productId?.trim().orEmpty()
+        val showProductId = productId.isNotEmpty()
+        content.albumProductId.isVisible = showProductId
+        if (showProductId) {
+            content.albumProductId.text = productId
+            val lp = content.albumProductId.layoutParams as? ViewGroup.MarginLayoutParams
+            if (lp != null) {
+                lp.marginStart =
+                    if (hasCharacters) (6 * resources.displayMetrics.density).toInt() else 0
+                content.albumProductId.layoutParams = lp
+            }
+            val linkableChip = DLISTE_PRODUCT_ID.matches(productId)
+            content.albumProductId.isClickable = linkableChip
+            content.albumProductId.isFocusable = linkableChip
+            content.albumProductId.setOnClickListener(
+                if (linkableChip) View.OnClickListener { openDlsiteWork(productId) } else null
+            )
+        } else {
+            content.albumProductId.setOnClickListener(null)
+        }
+        content.albumBadgeRow.isVisible = hasCharacters || showProductId
+
+        // 有角色大标题时，下方作品全称退为柔和副标题层级；无角色名时作品名本身是主标题
+        content.detailName.setTextColor(
+            requireContext()
+                .getAttrColorCompat(
+                    if (hasCharacters) {
+                        com.google.android.material.R.attr.colorOnSurfaceVariant
+                    } else {
+                        com.google.android.material.R.attr.colorOnSurface
+                    }
+                )
+        )
+        content.detailName.textSize = if (hasCharacters) 14f else 17f
+        bindCvLine(meta)
+        bindRelatedWorks(album, meta)
+        // 旋转重建后 uid 键是空的，不能把恢复回来的语言态冲掉；只有真换了专辑才重置
+        if (introLangAlbumUid != null && introLangAlbumUid != album.uid) {
+            introInJapanese = false
+        }
+        introLangAlbumUid = album.uid
+        bindAlbumIntro(meta)
+        content.albumWorkInfoHeading.isVisible = meta != null
+        val webDavTarget = album as? WebDavAlbum
+        val firstSong = album.songs.firstOrNull()
+        val folderName = firstSong?.path?.directory?.name.orEmpty()
+        // 本地专辑要走同一套补资料流程：记录落 App 私有索引（LocalDoujinStore），展示仍经
+        // DoujinAggregator 读取，口径与云端一致。已整理好标签的本地专辑不打扰，只在能看出是
+        // 同人作品（目录带作品号 / 还没被标签描述 / 已有记录想重抓）时才亮出入口。
+        val localNeedsFetch =
+            webDavTarget == null &&
+                (meta != null ||
+                    RjCodeExtractor.extract(folderName) != null ||
+                    album.artists.isEmpty())
+        val canFetch = webDavTarget != null || localNeedsFetch
+        card.root.setOnClickListener(null)
+        card.root.isVisible = meta != null || canFetch
+        // 抓取入口：没资料时是唯一入口；已有资料时留着用来重抓，封面这类新字段才补得进来。
+        card.doujinFetch.isVisible = canFetch
+        if (canFetch) {
+            card.doujinFetch.setText(R.string.lbl_doujin_fetch)
+            val openFetch =
+                View.OnClickListener {
+                    L.d("Doujin fetch entry clicked for %s", album.uid)
+                    val initial =
+                        RjCodeExtractor.extract(firstSong?.uri?.toString())
+                            ?: RjCodeExtractor.extract(folderName)
+                            ?: ""
+                    DoujinFetchDialog.show(
+                        this,
+                        doujinMetaLoader,
+                        album,
+                        initial,
+                        onFetched = {
+                            if (webDavTarget != null) {
+                                // writeBack 已把正式资料挂到专辑实例上。从缓存重建曲库（不重扫网络）：
+                                // 这样专辑名才会从 RJ 号变成 dlsite 正式作品名，作品也会进入社团/CV 实体。
+                                // 重建后 uid 不变（album.key 仍按目录派生），播放历史/评分/歌单不受影响。
+                                viewLifecycleOwner.lifecycleScope.launch {
+                                    musicRepository.reloadWebDavLibrary()
+                                    bindDoujinCard(webDavTarget)
+                                }
+                            } else {
+                                // 本地专辑的记录已写进私有索引；把名称/封面覆盖重新贴到实体上，
+                                // 并重建一次社团/CV 实体，列表、排序、通知与两个实体页都立刻生效。
+                                viewLifecycleOwner.lifecycleScope.launch {
+                                    musicRepository.reapplyLocalDoujinMeta(album)
+                                    updateAlbum(album)
+                                    bindDoujinCard(album)
+                                }
+                            }
+                        },
+                        onCoverReady = { coverUrl ->
+                            if (webDavTarget != null) {
+                                viewLifecycleOwner.lifecycleScope.launch {
+                                    coverSetter.applyFetchedCover(webDavTarget, coverUrl)
+                                }
+                            }
+                        },
+                    )
+                }
+            card.doujinFetch.setOnClickListener(openFetch)
+            // 没有资料时整张卡片就是入口：只让一小行字可点，手指偏一点就什么都没发生。
+            if (meta == null) {
+                card.root.setOnClickListener(openFetch)
+            }
+        }
+        if (meta == null) {
+            card.doujinProduct.isVisible = false
+            card.doujinSale.isVisible = false
+            card.doujinPrices.isVisible = false
+            card.doujinRelated.isVisible = false
+            card.doujinEditPaid.isVisible = false
+            card.doujinCast.isVisible = false
+            card.doujinBody.isVisible = false
+            card.doujinToggle.isVisible = false
+            card.doujinActionsRow.isVisible = card.doujinFetch.isVisible
+            requireBinding().detailNormalToolbar.setMenuItemVisible(R.id.action_edit_paid, false)
+            if (webDavTarget == null) {
+                return
+            }
+            viewLifecycleOwner.lifecycleScope.launch {
+                if (
+                    doujinMetaLoader.loadInto(webDavTarget) &&
+                        detailModel.currentAlbum.value === webDavTarget
+                ) {
+                    bindDoujinCard(webDavTarget)
+                }
+            }
+            return
+        }
+        card.doujinProduct.isVisible = true
+        card.doujinPrices.isVisible = true
+        requireBinding().detailNormalToolbar.setMenuItemVisible(R.id.action_edit_paid, true)
+        if (meta.title.isNotBlank()) {
+            content.detailName.text = meta.title
+        }
+        // 人物名比作品全名短得多，放在工具栏里不再被省略号截断，也更贴合人物页
+        val toolbarTitle = names.joinToString("・").ifBlank { meta.title }
+        if (toolbarTitle.isNotBlank()) {
+            requireBinding().detailNormalToolbar.title = toolbarTitle
+        }
+        // 副标题仍按 CV 展示（与 updateAlbum 同口径），不再被这里改回纯社团。
+        applyAlbumSubhead(album, content.detailSubhead)
+        DoujinCard.bind(
+            card,
+            requireContext(),
+            meta,
+            circleSummary(meta),
+            onEditPaid = { showPaidDialog(album) },
+            paidPending = DoujinAggregator.isPaidPending(album),
+        )
+        // DLsite 任一分区的 URL 都 301 到本尊（实测 girls→maniax、girls→girls-drama），
+        // 所以 openDlsiteWork 写死的 girls 前缀对本库全部 561 部都成立。
+        val linkable = DLISTE_PRODUCT_ID.matches(meta.productId)
+        card.doujinProduct.setOnClickListener(
+            if (linkable) View.OnClickListener { openDlsiteWork(meta.productId) } else null
+        )
+        card.doujinProduct.isFocusable = linkable
+        card.doujinProduct.setTextColor(
+            requireContext()
+                .getAttrColorCompat(
+                    if (linkable) {
+                        AppCompatR.attr.colorPrimary
+                    } else {
+                        com.google.android.material.R.attr.colorOnSurfaceVariant
+                    }
+                )
+        )
+        if (meta.paidJpy == null && !meta.isFree && meta.officialPriceJpy != null) {
+            card.doujinPrices.append(" ${getString(R.string.lbl_album_price_estimate)}")
+        }
+        card.doujinCast.isVisible = false
+        card.doujinBody.isVisible = false
+        card.doujinToggle.isVisible = false
+        card.doujinPrices.maxLines = Int.MAX_VALUE
+        card.doujinRelated.maxLines = Int.MAX_VALUE
+        card.doujinActionsRow.isVisible = card.doujinEditPaid.isVisible || card.doujinFetch.isVisible
+    }
+
+    /**
+     * The model's introductions as one block of prose. One character needs no name line because the
+     * 人物 row above already names her; several would otherwise run together with no way to tell
+     * whose 介绍 is whose.
+     */
+    private fun characterIntroText(characters: List<DoujinCharacter>): String =
+        if (characters.size == 1) {
+            characters.single().description
+        } else {
+            characters.joinToString("\n\n") { "${it.name}\n${it.description}" }
+        }
+
+    /** 简介区在两套资料间切换：中文=模型写的人物介绍，日文=页面原文。 只有两套都在才立切换入口；只有一套时照旧显示那一套，不留点了没反应的按钮。 */
+    private fun bindAlbumIntro(meta: DoujinMeta?) {
+        val content = requireNotNull(albumContent)
+        val intros = meta?.characters.orEmpty().filter { it.description.isNotBlank() }
+        val switchable = meta != null && meta.hasChineseIntro && meta.hasJapaneseBody
+        if (!switchable) {
+            introInJapanese = false
+        }
+        val japanese = switchable && introInJapanese
+        val intro = meta?.albumIntroduction
+        val introText =
+            when {
+                japanese ->
+                    meta?.preview?.text.orEmpty().ifBlank {
+                        meta?.sections?.firstOrNull { it.text.isNotBlank() }?.text.orEmpty()
+                    }
+                intros.isNotEmpty() -> characterIntroText(intros)
+                else -> intro?.text.orEmpty()
+            }
+        content.albumIntroSection.isVisible = introText.isNotBlank()
+        content.albumIntro.text = introText
+        // 模型写的介绍是完整的成段文字，页面上不能再用 6 行截断；原文预览仍按原来的行数收起。
+        val fullProse = !japanese && intros.isNotEmpty()
+        content.albumIntro.maxLines = if (fullProse) Int.MAX_VALUE else 6
+        content.albumIntro.ellipsize =
+            if (fullProse) null else android.text.TextUtils.TruncateAt.END
+        content.albumIntroHeading.setText(
+            when {
+                japanese -> R.string.lbl_album_description
+                intros.isNotEmpty() || intro?.kind == DoujinSectionKind.CAST ->
+                    R.string.lbl_album_character_intro
+                else -> R.string.lbl_album_description
+            }
+        )
+        content.albumIntroLang.isVisible = switchable
+        content.albumIntroLang.setText(
+            if (japanese) R.string.lbl_doujin_lang_zh else R.string.lbl_doujin_lang_ja
+        )
+        content.albumIntroLang.setOnClickListener {
+            introInJapanese = !introInJapanese
+            bindAlbumIntro(meta)
+        }
+        content.albumReadFull.setOnClickListener(
+            if (meta != null)
+                View.OnClickListener {
+                    DoujinTextDialogFragment.show(childFragmentManager, meta, japanese)
+                }
+            else null
+        )
+    }
+
+    /**
+     * 专辑页副标题就是社团那一行——本页版式已固定为「人物 → 专辑名 → CV → 社团」： CV 由上方独立的 [album_cv] 行（见 [bindCvLine]）承担，副标题再写一遍
+     * CV 就成了两行 CV。
+     *
+     * 社团名优先取 dlsite 记录的官方社团（[DoujinAggregator.circleOf]），再退标签派生的
+     * albumArtist：手机端用作品号抓取的专辑往往还没写出社团实体，只有记录里有名字， 不从这里取就会回落成 RJ 号；实在没有社团的普通专辑才退到 album.artists。
+     *
+     * updateAlbum 与 bindDoujinCard 都会写副标题，后者覆盖前者——两处共用本函数，避免口径不一。
+     */
+    private fun applyAlbumSubhead(album: Album, subhead: android.widget.TextView) {
+        val ctx = subhead.context
+        val circleArtist = (album as? WebDavAlbum)?.albumArtist
+        val circleName =
+            (DoujinAggregator.circleOf(album) ?: circleArtist?.name?.resolve(ctx))?.trim()?.takeIf {
+                it.isNotEmpty()
+            }
+        val circleOwner = circleArtist ?: circleName?.let { findByName(it) }
+
+        // 每次重绑都可能换分支，先把上一轮留下的点击方式清干净
+        subhead.setOnClickListener(null)
+        subhead.movementMethod = null
+
+        when {
+            !circleName.isNullOrBlank() -> {
+                subhead.text = circleName
+                if (circleOwner != null) {
+                    subhead.setOnClickListener { openCircleAlbums(circleOwner) }
+                }
+            }
+            album.artists.isNotEmpty() -> {
+                subhead.text = album.artists.resolveNames(ctx)
+                subhead.setOnClickListener { detailModel.showArtist(album) }
+            }
+            else -> subhead.text = ""
+        }
+        updateCastRowVisibility()
+    }
+
+    /**
+     * 社团名点开社团页。社团只登记在 library.albumArtists 里，交给 [DetailViewModel.showArtist] 会被艺术家详情页的 findArtist
+     * 查空并立刻退回，未消费的跳转命令又让本页反复重发， 于是滑动和返回全部失灵。
+     */
+    private fun openCircleAlbums(circle: Artist?) {
+        if (circle == null) return
+        findNavController().navigateSafe(AlbumDetailFragmentDirections.showAlbumArtist(circle.uid))
+    }
+
+    /** 标签里没记社团、或社团写法与记录不同时，按姓名在社团列表里再认一次 */
+    private fun findByName(name: String): Artist? {
+        val key = normalizeCircleKey(name)
+        if (key.isBlank()) return null
+        val context = requireContext()
+        return musicRepository.library?.albumArtists?.firstOrNull {
+            normalizeCircleKey(it.name.resolve(context)) == key
+        }
+    }
+
+    /** CV 行按姓名逐个建链接：认得出的点开该 CV 的全部专辑，认不出的保持普通文本， 免得留下点了没反应的入口。 */
+    private fun bindCvLine(meta: DoujinMeta?) {
+        val cv = requireNotNull(albumContent).albumCv
+        val names =
+            meta
+                ?.cv
+                .orEmpty()
+                .flatMap { CV_NAME_SPLIT.split(it) }
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .distinct()
+        cv.isVisible = names.isNotEmpty()
+        if (names.isEmpty()) {
+            cv.text = null
+            cv.movementMethod = null
+            updateCastRowVisibility()
+            return
+        }
+        // 用占位符取出本地化前缀，格式串里的名字部分改成自己拼的 spannable
+        val label = getString(R.string.fmt_album_cv, NAME_MARK).substringBefore(NAME_MARK)
+        val context = requireContext()
+        val artists = musicRepository.library?.artists.orEmpty()
+        val builder = SpannableStringBuilder(label)
+        for ((index, name) in names.withIndex()) {
+            if (index > 0) {
+                builder.append(" / ")
+            }
+            val key = normalizeCircleKey(name)
+            val artist = artists.firstOrNull { normalizeCircleKey(it.name.resolve(context)) == key }
+            val start = builder.length
+            builder.append(name)
+            if (artist == null) continue
+            builder.setSpan(
+                object : ClickableSpan() {
+                    override fun onClick(widget: View) {
+                        detailModel.showArtist(artist)
+                    }
+
+                    override fun updateDrawState(ds: TextPaint) {
+                        // 整行本来就是主色，再画下划线只会让 CV 行看着像一排链接
+                        ds.isUnderlineText = false
+                    }
+                },
+                start,
+                builder.length,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+        }
+        cv.text = builder
+        cv.movementMethod = LinkMovementMethod.getInstance()
+        updateCastRowVisibility()
+    }
+
+    private fun bindRelatedWorks(album: Album, meta: DoujinMeta?) {
+        val content = requireNotNull(albumContent)
+        content.albumRelatedWorks.removeAllViews()
+        content.albumRelatedWorks.isVisible = false
+        content.albumSeries.isVisible = false
+        if (meta == null) return
+        val albums =
+            (listOf(album) + musicRepository.library?.albums.orEmpty())
+                .mapNotNull { candidate ->
+                    DoujinAggregator.metaOf(candidate)?.let { candidate to it }
+                }
+                .distinctBy { it.second.productId }
+                .sortedBy { it.second.releaseDate.ifBlank { "9999" } }
+        val relations = albumWorkRelations(meta, albums.map { it.second })
+        val localByProductId = albums.associateBy { it.second.productId }
+        val officialWorks =
+            meta.seriesWorks
+                .filter { it.productId != meta.productId }
+                .sortedBy { seriesOrderKey(it.title, it.releaseDate) }
+        if (meta.seriesName.isNotBlank()) {
+            content.albumSeries.text = getString(R.string.fmt_album_series, meta.seriesName)
+            content.albumSeries.isVisible = true
+        }
+        val officialIds = meta.seriesWorks.map { it.productId }.toSet()
+
+        /** A drama series is one long listen; letting it play through beats tapping each work. */
+        fun addSeriesPlayAction(shelf: LinearLayout, seriesAlbums: List<Album>) {
+            if (seriesAlbums.size < 2) return
+            val context = requireContext()
+            val spacing = (12 * resources.displayMetrics.density).toInt()
+            shelf.addView(
+                TextView(context).apply {
+                    setTextAppearance(R.style.TextAppearance_Auxio_LabelLarge_Emphasized)
+                    setTextColor(context.getAttrColorCompat(AppCompatR.attr.colorPrimary))
+                    text = getString(R.string.action_play_series)
+                    setPadding(0, 0, 0, spacing)
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { playSeriesInOrder(seriesAlbums) }
+                }
+            )
+        }
+
+        fun addOfficialShelf(works: List<DoujinSeriesWork>) {
+            if (works.isEmpty()) return
+            val context = requireContext()
+            val spacing = (12 * resources.displayMetrics.density).toInt()
+            val shelf = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            shelf.addView(
+                TextView(context).apply {
+                    setTextAppearance(R.style.TextAppearance_Auxio_TitleSmall_Emphasized)
+                    setTextColor(
+                        context.getAttrColorCompat(
+                            com.google.android.material.R.attr.colorSecondary
+                        )
+                    )
+                    text = getString(R.string.fmt_album_official_series_works, works.size)
+                    setPadding(0, spacing * 2, 0, spacing / 2)
+                }
+            )
+            shelf.addView(
+                TextView(context).apply {
+                    setTextAppearance(R.style.TextAppearance_Auxio_BodySmall)
+                    setTextColor(
+                        context.getAttrColorCompat(
+                            com.google.android.material.R.attr.colorOnSurfaceVariant
+                        )
+                    )
+                    setText(R.string.lbl_album_official_series_evidence)
+                    setPadding(0, 0, 0, spacing)
+                }
+            )
+            addSeriesPlayAction(
+                shelf,
+                works.mapNotNull { work -> localByProductId[work.productId]?.first },
+            )
+            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            for (work in works) {
+                val local = localByProductId[work.productId]
+                val card = ItemDetailAlbumCardBinding.inflate(layoutInflater, row, false)
+                card.root.layoutParams =
+                    LinearLayout.LayoutParams(
+                            (152 * resources.displayMetrics.density).toInt(),
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                        )
+                        .apply { marginEnd = spacing / 2 }
+                val title = local?.second?.title?.ifBlank { work.title } ?: work.title
+                if (local != null) {
+                    card.albumCover.bind(local.first)
+                } else {
+                    card.albumCover.bindPlaceholder(
+                        getString(R.string.desc_album_cover, title.ifBlank { work.productId })
+                    )
+                }
+                card.albumTitle.text = title.ifBlank { work.productId }
+                card.albumArtist.text =
+                    SortBasis.displayStoreDate(local?.second?.releaseDate ?: work.releaseDate)
+                card.albumSubArtist.isVisible = true
+                card.albumSubArtist.text =
+                    if (local != null) {
+                        work.productId
+                    } else {
+                        "${work.productId} · ${getString(R.string.lbl_album_not_in_library)}"
+                    }
+                card.root.isFocusable = true
+                card.root.setOnClickListener {
+                    if (local != null) {
+                        detailModel.showAlbum(local.first)
+                    } else {
+                        openDlsiteWork(work.productId)
+                    }
+                }
+                row.addView(card.root)
+            }
+            shelf.addView(
+                HorizontalScrollView(context).apply {
+                    isHorizontalScrollBarEnabled = false
+                    addView(row)
+                }
+            )
+            content.albumRelatedWorks.addView(shelf)
+            content.albumRelatedWorks.isVisible = true
+        }
+
+        fun addShelf(
+            ids: Set<String>,
+            title: Int,
+            explanation: Int,
+            skipIds: Set<String> = emptySet(),
+            playSeries: Boolean = false,
+        ) {
+            val visible = ids - skipIds
+            if (visible.isEmpty()) return
+            val shown =
+                albums
+                    .filter { it.second.productId in visible }
+                    .let { works ->
+                        if (playSeries) {
+                            works.sortedBy {
+                                seriesOrderKey(it.second.title, it.second.releaseDate)
+                            }
+                        } else works
+                    }
+            val context = requireContext()
+            val spacing = (12 * resources.displayMetrics.density).toInt()
+            val shelf = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            shelf.addView(
+                TextView(context).apply {
+                    setTextAppearance(R.style.TextAppearance_Auxio_TitleSmall_Emphasized)
+                    setTextColor(
+                        context.getAttrColorCompat(
+                            com.google.android.material.R.attr.colorSecondary
+                        )
+                    )
+                    text = getString(title, visible.size)
+                    setPadding(0, spacing * 2, 0, spacing / 2)
+                }
+            )
+            shelf.addView(
+                TextView(context).apply {
+                    setTextAppearance(R.style.TextAppearance_Auxio_BodySmall)
+                    setTextColor(
+                        context.getAttrColorCompat(
+                            com.google.android.material.R.attr.colorOnSurfaceVariant
+                        )
+                    )
+                    setText(explanation)
+                    setPadding(0, 0, 0, spacing)
+                }
+            )
+            if (playSeries) {
+                addSeriesPlayAction(shelf, shown.map { it.first })
+            }
+            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+            for ((related, relatedMeta) in shown) {
+                val card = ItemDetailAlbumCardBinding.inflate(layoutInflater, row, false)
+                card.root.layoutParams =
+                    LinearLayout.LayoutParams(
+                            (152 * resources.displayMetrics.density).toInt(),
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                        )
+                        .apply { marginEnd = spacing / 2 }
+                card.albumCover.bind(related)
+                card.albumTitle.text = relatedMeta.title.ifBlank { related.name.resolve(context) }
+                card.albumArtist.text = SortBasis.displayStoreDate(relatedMeta.releaseDate)
+                card.albumSubArtist.isVisible = true
+                card.albumSubArtist.text =
+                    if (relatedMeta.productId == meta.productId) {
+                        "${getString(R.string.lbl_album_current_work)} · ${relatedMeta.productId}"
+                    } else relatedMeta.productId
+                card.root.isFocusable = true
+                card.root.setOnClickListener { detailModel.showAlbum(related) }
+                row.addView(card.root)
+            }
+            shelf.addView(
+                HorizontalScrollView(context).apply {
+                    isHorizontalScrollBarEnabled = false
+                    addView(row)
+                }
+            )
+            content.albumRelatedWorks.addView(shelf)
+            content.albumRelatedWorks.isVisible = true
+        }
+        addOfficialShelf(officialWorks)
+        addShelf(
+            relations.seriesIds,
+            R.string.fmt_album_series_works,
+            R.string.lbl_album_series_evidence,
+            skipIds = officialIds,
+            playSeries = true,
+        )
+        addShelf(
+            relations.otherCharacterIds,
+            R.string.fmt_album_character_works,
+            R.string.lbl_album_character_evidence,
+            skipIds = officialIds,
+        )
+    }
+
+    /**
+     * Play the works of a series back to back, each in its own track order. The shelf is already in
+     * the series' own numbering, so the queue reads as the story does.
+     */
+    private fun playSeriesInOrder(albums: List<Album>) {
+        val songs = albums.flatMap { detailModel.albumSongSort.songs(it.songs) }
+        if (songs.isEmpty()) return
+        playbackModel.play(songs)
+    }
+
+    /** Open a work the library does not hold. The ID is validated before it reaches an intent. */
+    private fun openDlsiteWork(productId: String) {
+        if (!DLISTE_PRODUCT_ID.matches(productId)) return
+        val url = "https://www.dlsite.com/girls/work/=/product_id/$productId.html"
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            .onFailure { L.w(it, "No activity for $url") }
+    }
+
+    /** What the same circle contributes across the library, for the card's related-works line. */
+    private fun circleSummary(meta: DoujinMeta): CircleSummary? {
+        val groupKey = meta.groupKey
+        if (groupKey.isBlank()) {
+            return null
+        }
+        val albums = musicRepository.library?.albums ?: return null
+        val stats = DoujinAggregator.circleStats(albums, groupKey)
+        return CircleSummary(
+            name = meta.origCircle.ifBlank { meta.sellerCircle },
+            albumCount = DoujinAggregator.circleAlbumCount(albums, groupKey),
+            spendJpy = stats.spendJpy,
+            estimated = stats.hasEstimate,
+        )
+    }
+
+    private fun formatAlbumDuration(durationMs: Long): String {
+        val totalSecs = durationMs / 1000
+        val hours = totalSecs / 3600
+        val minutes = (totalSecs % 3600) / 60
+        return if (hours > 0) {
+            "${hours}h ${minutes}min"
+        } else {
+            "${minutes.coerceAtLeast(1)}min"
+        }
+    }
+
+    private fun updateList(list: List<Item>) {
+        albumListAdapter.update(list, detailModel.albumSongInstructions.consume())
+    }
+
+    private fun handleShow(show: Show?) {
+        val binding = requireBinding()
+        when (show) {
+            is Show.SongDetails -> {
+                L.d("Navigating to ${show.song}")
+                findNavController()
+                    .navigateSafe(AlbumDetailFragmentDirections.showSong(show.song.uid))
+            }
+
+            // Songs should be scrolled to if the album matches, or a new detail
+            // fragment should be launched otherwise.
+            is Show.SongAlbumDetails -> {
+                val currentAlbum = detailModel.currentAlbum.value ?: return
+                if (currentAlbum == show.song.album) {
+                    L.d("Navigating to a ${show.song} in this album")
+                    scrollToAlbumSong(show.song)
+                    detailModel.toShow.consume()
+                } else {
+                    L.d("Navigating to the album of ${show.song}")
+                    findNavController()
+                        .navigateSafe(AlbumDetailFragmentDirections.showAlbum(show.song.album.uid))
+                }
+            }
+
+            // If the album matches, no need to do anything. Otherwise launch a new
+            // detail fragment.
+            is Show.AlbumDetails -> {
+                val currentAlbum = detailModel.currentAlbum.value ?: return
+                if (currentAlbum == show.album) {
+                    L.d("Navigating to the top of this album")
+                    (binding.detailRecycler.layoutManager as LinearLayoutManager)
+                        .scrollToPositionWithOffset(0, 0)
+                    binding.detailPane?.smoothScrollTo(0, 0)
+                    detailModel.toShow.consume()
+                } else {
+                    L.d("Navigating to ${show.album}")
+                    findNavController()
+                        .navigateSafe(AlbumDetailFragmentDirections.showAlbum(show.album.uid))
+                }
+            }
+            is Show.ArtistDetails -> {
+                L.d("Navigating to ${show.artist}")
+                findNavController()
+                    .navigateSafe(AlbumDetailFragmentDirections.showArtist(show.artist.uid))
+            }
+            is Show.SongArtistDecision -> {
+                L.d("Navigating to artist choices for ${show.song}")
+                findNavController()
+                    .navigateSafe(AlbumDetailFragmentDirections.showArtistChoices(show.song.uid))
+            }
+            is Show.AlbumArtistDecision -> {
+                L.d("Navigating to artist choices for ${show.album}")
+                findNavController()
+                    .navigateSafe(AlbumDetailFragmentDirections.showArtistChoices(show.album.uid))
+            }
+            is Show.GenreDetails,
+            is Show.PlaylistDetails -> {
+                error("Unexpected show command $show")
+            }
+            null -> {}
+        }
+    }
+
+    private fun handleMenu(menu: Menu?) {
+        if (menu == null) return
+        val directions =
+            when (menu) {
+                is Menu.ForSong -> AlbumDetailFragmentDirections.openSongMenu(menu.parcel)
+                is Menu.ForAlbum -> AlbumDetailFragmentDirections.openAlbumMenu(menu.parcel)
+                is Menu.ForSelection -> AlbumDetailFragmentDirections.openSelectionMenu(menu.parcel)
+                is Menu.ForArtist,
+                is Menu.ForGenre,
+                is Menu.ForPlaylist -> error("Unexpected menu $menu")
+            }
+        findNavController().navigateSafe(directions)
+    }
+
+    private fun updateSelection(selected: List<Music>) {
+        albumListAdapter.setSelected(selected.toSet())
+
+        val binding = requireBinding()
+        if (selected.isNotEmpty()) {
+            binding.detailSelectionToolbar.title = getString(R.string.fmt_selected, selected.size)
+            binding.detailToolbar.setVisible(R.id.detail_selection_toolbar)
+        } else {
+            binding.detailToolbar.setVisible(R.id.detail_normal_toolbar)
+        }
+    }
+
+    private fun handlePlaylistDecision(decision: PlaylistDecision?) {
+        if (decision == null) return
+        val directions =
+            when (decision) {
+                is PlaylistDecision.Add -> {
+                    L.d("Adding ${decision.songs.size} songs to a playlist")
+                    AlbumDetailFragmentDirections.addToPlaylist(
+                        decision.songs.map { it.uid }.toTypedArray()
+                    )
+                }
+                is PlaylistDecision.New,
+                is PlaylistDecision.Import,
+                is PlaylistDecision.Rename,
+                is PlaylistDecision.Delete,
+                is PlaylistDecision.Export -> error("Unexpected playlist decision $decision")
+            }
+        findNavController().navigateSafe(directions)
+    }
+
+    private fun handlePlaylistMessage(message: PlaylistMessage?) {
+        if (message == null) return
+        requireContext().showToast(message.stringRes)
+        musicModel.playlistMessage.consume()
+    }
+
+    private fun updatePlayback(song: Song?, parent: MusicParent?, isPlaying: Boolean) {
+        albumListAdapter.setPlaying(
+            song.takeIf { parent == detailModel.currentAlbum.value },
+            isPlaying,
+        )
+        detailModel.currentAlbum.value?.let { bindAlbumProgress(it) }
+    }
+
+    /**
+     * 动态驱动主播放按钮：有上次收听进度时变为「继续第 N 轨」并从断点续播，
+     * 否则显示默认「播放」并从头播放，省去独立进度文字行。
+     */
+    private fun bindAlbumProgress(album: Album) {
+        val content = albumContent ?: return
+        val playButton = content.detailPlayButton
+        val progress = workProgress.progressOf(album)
+        val songs = detailModel.albumSongSort.songs(album.songs)
+        val resumeIndex =
+            progress?.songUid?.let { uid -> songs.indexOfFirst { it.uid.toString() == uid } } ?: -1
+        if (progress == null || resumeIndex == -1) {
+            playButton.setText(R.string.lbl_play)
+            playButton.contentDescription = getString(R.string.lbl_play)
+            playButton.setOnClickListener { playbackModel.play(album) }
+            return
+        }
+        playButton.text = getString(R.string.fmt_album_continue_track, resumeIndex + 1)
+        playButton.contentDescription = getString(R.string.desc_album_resume)
+        playButton.setOnClickListener {
+            playbackModel.resume(album, songs[resumeIndex], progress.positionMs)
+        }
+    }
+
+    private fun handlePlaybackDecision(decision: PlaybackDecision?) {
+        if (decision == null) return
+        val directions =
+            when (decision) {
+                is PlaybackDecision.PlayFromArtist -> {
+                    L.d("Launching play from artist dialog for $decision")
+                    AlbumDetailFragmentDirections.playFromArtist(decision.song.uid)
+                }
+                is PlaybackDecision.PlayFromGenre -> {
+                    L.d("Launching play from artist dialog for $decision")
+                    AlbumDetailFragmentDirections.playFromGenre(decision.song.uid)
+                }
+            }
+        findNavController().navigateSafe(directions)
+    }
+
+    private fun scrollToAlbumSong(song: Song) {
+        // Calculate where the item for the currently played song is
+        val pos = detailModel.albumSongList.value.indexOf(song)
+
+        if (pos != -1) {
+            // Only scroll if the song is within this album.
+            val binding = requireBinding()
+            // RecyclerView will scroll assuming it has the total height of the screen (i.e a
+            // collapsed appbar), so we need to collapse the appbar if that's the case.
+            binding.detailAppbar?.setExpanded(false)
+            if (binding.detailPane == null && albumTab != TAB_SONGS) {
+                selectAlbumTab(TAB_SONGS, scrollToTabs = false)
+            }
+            binding.detailRecycler.post {
+                // Don't scroll if the RecyclerView goes off screen. If we go anyway, overscroll
+                // kicks in and creates a weird bounce effect.
+                if (!binding.detailRecycler.canScroll()) {
+                    return@post
+                }
+                // Use a custom smooth scroller that will settle the item in the middle of
+                // the screen rather than the end.
+                val centerSmoothScroller =
+                    object : LinearSmoothScroller(context) {
+                        init {
+                            targetPosition = pos + if (binding.detailPane == null) 1 else 0
+                        }
+
+                        override fun calculateDtToFit(
+                            viewStart: Int,
+                            viewEnd: Int,
+                            boxStart: Int,
+                            boxEnd: Int,
+                            snapPreference: Int,
+                        ) =
+                            (boxStart + (boxEnd - boxStart) / 2) -
+                                (viewStart + (viewEnd - viewStart) / 2)
+                    }
+
+                binding.detailRecycler.layoutManager?.startSmoothScroll(centerSmoothScroller)
+            }
+        }
+    }
+
+    private fun RecyclerView.canScroll() = computeVerticalScrollRange() > height
+
+    private companion object {
+        const val KEY_HEADER_COUNT = "album_detail.header_count"
+        const val KEY_SCROLL_POSITION = "album_detail.scroll_position"
+        const val KEY_SCROLL_OFFSET = "album_detail.scroll_offset"
+        const val KEY_TAB = "album_detail.tab"
+        const val KEY_INTRO_LANG = "album_detail.intro_lang"
+        const val TAB_SONGS = 0
+        const val TAB_INFO = 1
+        val DLISTE_PRODUCT_ID = Regex("(?:RJ|BJ)\\d{6,}")
+        // 购入日期只认 yyyy-MM-dd；别的写法直接报错，避免把半截日期写进 dlsite.json
+        val PAID_DATE_SHAPE = Regex("\\d{4}-\\d{2}-\\d{2}")
+        const val NAME_MARK = "\u0000"
+    }
+}
+
+internal fun albumScrollPosition(
+    position: Int,
+    previousHeaderCount: Int,
+    currentHeaderCount: Int,
+): Int = (position - previousHeaderCount + currentHeaderCount).coerceAtLeast(0)
+
+/**
+ * Series order cannot come from the store date: a translated edition ships when its translation
+ * ships, so Case.2 (2024-10-18) would sort before Case.0 (2024-10-22) although the page numbers
+ * them the other way. The number in the title is the order the story is told in; works that carry
+ * none sort after the numbered ones and keep their release date.
+ */
+internal fun seriesOrdinal(title: String): Int {
+    val digits =
+        SERIES_ORDINAL.find(title)?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }
+            ?: return Int.MAX_VALUE
+    return digits
+        .map { if (it in '０'..'９') '0' + (it - '０') else it }
+        .joinToString("")
+        .toIntOrNull() ?: Int.MAX_VALUE
+}
+
+/** Ⅱ marks a second part whose numbering restarts, so the part wins over the number inside it. */
+internal fun seriesPart(title: String): Int =
+    ROMAN_PARTS.indexOfFirst { it in title }.let { if (it < 0) 0 else it % PART_STRIDE + 1 }
+
+/** Sort key for a shelf that is one series: the page's own part and number, then the store date. */
+internal fun seriesOrderKey(title: String, releaseDate: String): SeriesOrder =
+    SeriesOrder(seriesPart(title), seriesOrdinal(title), releaseDate.ifBlank { "9999" })
+
+internal data class SeriesOrder(val part: Int, val ordinal: Int, val releaseDate: String) :
+    Comparable<SeriesOrder> {
+    override fun compareTo(other: SeriesOrder) =
+        compareValuesBy(this, other, { it.part }, { it.ordinal }, { it.releaseDate })
+}
+
+private val SERIES_ORDINAL =
+    Regex(
+        "(?i)(?:\\bcase\\s*[.#]?\\s*([0-9０-９]+))" +
+            "|(?:\\bno[.'’]?\\s*([0-9０-９]+))" +
+            "|(?:\\bvol(?:ume)?\\.?\\s*([0-9０-９]+))" +
+            "|(?:第\\s*([0-9０-９]+)\\s*[話话回作部章弾])"
+    )
+private const val ROMAN_PARTS = "ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩⅰⅱⅲⅳⅴⅵⅶⅷⅸⅹ"
+private const val PART_STRIDE = 10
+
+private class AlbumContentAdapter(private val content: View) :
+    RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+    override fun getItemCount() = 1
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder =
+        object :
+            RecyclerView.ViewHolder(
+                FrameLayout(parent.context).apply {
+                    layoutParams =
+                        RecyclerView.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                        )
+                }
+            ) {}
+
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        (content.parent as? ViewGroup)?.removeView(content)
+        (holder.itemView as FrameLayout).addView(content)
+    }
+}

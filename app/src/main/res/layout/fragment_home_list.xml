@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:animateLayoutChanges="true"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+        android:id="@+id/home_filter_banner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/spacing_medium"
+        android:layout_marginTop="@dimen/spacing_small"
+        android:layout_marginBottom="@dimen/spacing_small"
+        android:visibility="gone"
+        app:cardBackgroundColor="?attr/colorSurfaceContainer"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="0dp"
+        tools:visibility="visible">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/spacing_medium"
+            android:paddingTop="@dimen/spacing_small"
+            android:paddingEnd="@dimen/spacing_small"
+            android:paddingBottom="@dimen/spacing_small">
+
+            <TextView
+                android:id="@+id/home_filter_summary"
+                style="@style/Widget.Auxio.TextView.Secondary.Base"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                tools:text="Current filter: Unplayed · 24 albums" />
+
+            <org.oxycblt.auxio.ui.RippleFixMaterialButton
+                android:id="@+id/home_filter_clear"
+                style="@style/Widget.Auxio.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/lbl_clear" />
+
+        </LinearLayout>
+
+    </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+    <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+        android:id="@+id/home_group_banner"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/spacing_medium"
+        android:layout_marginTop="@dimen/spacing_tiny"
+        android:layout_marginBottom="@dimen/spacing_small"
+        android:visibility="gone"
+        app:cardBackgroundColor="?attr/colorSurfaceContainer"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="0dp"
+        tools:visibility="visible">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:minHeight="44dp"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/spacing_medium"
+            android:paddingTop="@dimen/spacing_tiny"
+            android:paddingEnd="@dimen/spacing_small"
+            android:paddingBottom="@dimen/spacing_tiny">
+
+            <TextView
+                android:id="@+id/home_group_summary"
+                style="@style/Widget.Auxio.TextView.Secondary.Base"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                tools:text="按系列 · 12 组" />
+
+            <org.oxycblt.auxio.ui.RippleFixMaterialButton
+                android:id="@+id/home_group_toggle_all"
+                style="@style/Widget.Auxio.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="40dp"
+                android:text="@string/lbl_collapse_all" />
+
+            <org.oxycblt.auxio.ui.RippleFixMaterialButton
+                android:id="@+id/home_group_clear"
+                style="@style/Widget.Auxio.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="40dp"
+                android:text="@string/lbl_group_exit" />
+
+        </LinearLayout>
+
+    </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <org.oxycblt.auxio.list.recycler.FastScrollRecyclerView
+            android:id="@+id/home_recycler"
+            style="@style/Widget.Auxio.RecyclerView.Grid.WithAdaptiveFab"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            tools:listitem="@layout/item_song" />
+
+        <org.oxycblt.auxio.ui.EdgeFrameLayout
+            android:id="@+id/home_empty_container"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <LinearLayout
+                android:id="@+id/home_no_music"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:gravity="center_horizontal"
+                android:visibility="invisible"
+                android:orientation="vertical"
+                android:padding="@dimen/spacing_medium">
+
+                <org.oxycblt.auxio.home.list.CookieImageView
+                    android:id="@+id/home_no_music_placeholder"
+                    android:layout_width="@dimen/size_fast_scroll_popup"
+                    android:layout_height="@dimen/size_fast_scroll_popup"
+                    android:layout_marginBottom="@dimen/spacing_small"
+                    android:src="@drawable/ic_song_48"
+                    tools:ignore="ContentDescription"
+                    android:backgroundTint="?attr/colorSurfaceVariant"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+                <TextView
+                    android:id="@+id/home_no_music_msg"
+                    android:layout_width="256dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/spacing_small"
+                    tools:text="@string/lng_empty_songs"
+                    android:textAlignment="center"
+                    android:textSize="16sp"
+                    android:textAppearance="@style/TextAppearance.Auxio.DisplayHeader" />
+
+                <org.oxycblt.auxio.ui.RippleFixMaterialButton
+                    android:id="@+id/home_no_music_action"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/set_locations" />
+
+            </LinearLayout>
+
+        </org.oxycblt.auxio.ui.EdgeFrameLayout>
+
+    </FrameLayout>
+
+</LinearLayout>

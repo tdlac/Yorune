@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="start"
+    android:paddingStart="24dp"
+    android:paddingEnd="24dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="10dp"
+    android:background="?attr/selectableItemBackgroundBorderless"
+    android:clickable="true"
+    android:focusable="true">
+
+    <TextView
+        android:id="@+id/fullscreen_lyric_line_text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="start|center_vertical"
+        android:textAlignment="viewStart"
+        android:textSize="17sp"
+        android:textColor="#80FFFFFF"
+        android:lineSpacingExtra="6dp"
+        tools:text="Fullscreen Lyric Line Preview" />
+
+    <TextView
+        android:id="@+id/fullscreen_lyric_line_translation"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="start|center_vertical"
+        android:textAlignment="viewStart"
+        android:textSize="13sp"
+        android:textColor="#55FFFFFF"
+        android:lineSpacingExtra="4dp"
+        android:visibility="gone"
+        tools:text="Fullscreen Translation Line Preview"
+        tools:visibility="visible" />
+
+</LinearLayout>

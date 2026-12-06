@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/absurd"
+    app:startDestination="@id/main_fragment">
+
+    <fragment
+        android:id="@+id/main_fragment"
+        android:name="org.oxycblt.auxio.MainFragment"
+        android:label="main_fragment"
+        tools:layout="@layout/fragment_main">
+        <action
+            android:id="@+id/preferences"
+            app:destination="@id/root_preferences_fragment" />
+        <action
+            android:id="@+id/about"
+            app:destination="@id/about_fragment" />
+        <action
+            android:id="@+id/stats"
+            app:destination="@id/stats_fragment" />
+    </fragment>
+    <fragment
+        android:id="@+id/root_preferences_fragment"
+        android:name="org.oxycblt.auxio.settings.RootPreferenceFragment"
+        android:label="settings_fragment">
+        <action
+            android:id="@+id/ui_preferences"
+            app:destination="@id/ui_preferences_fragment" />
+        <action
+            android:id="@+id/playback_preferences"
+            app:destination="@id/playback_preferences_fragment" />
+        <action
+            android:id="@+id/audio_preferences"
+            app:destination="@id/audio_preferences_fragment" />
+        <action
+            android:id="@+id/library_preferences"
+            app:destination="@id/library_preferences_fragment" />
+        <action
+            android:id="@+id/lyrics_preferences"
+            app:destination="@id/lyrics_preferences_fragment" />
+        <action
+            android:id="@+id/data_preferences"
+            app:destination="@id/data_preferences_fragment" />
+        <action
+            android:id="@+id/stats_preferences"
+            app:destination="@id/stats_fragment" />
+        <action
+            android:id="@+id/about_preferences"
+            app:destination="@id/about_fragment" />
+
+    </fragment>
+
+    <fragment
+        android:id="@+id/ui_preferences_fragment"
+        android:name="org.oxycblt.auxio.settings.categories.UIPreferenceFragment"
+        android:label="ui_preferences_fragment">
+        <action
+            android:id="@+id/accent_settings"
+            app:destination="@id/accent_dialog" />
+        <action
+            android:id="@+id/tab_settings"
+            app:destination="@id/tab_dialog" />
+        <action
+            android:id="@+id/home_modules"
+            app:destination="@id/home_modules_dialog" />
+        <action
+            android:id="@+id/playback_actions"
+            app:destination="@id/playback_actions_dialog" />
+        <action
+            android:id="@+id/compact_meta_fields"
+            app:destination="@id/compact_meta_dialog" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/playback_preferences_fragment"
+        android:name="org.oxycblt.auxio.settings.categories.PlaybackPreferenceFragment"
+        android:label="playback_preferences_fragment">
+        <action
+            android:id="@+id/sleep_timer_settings"
+            app:destination="@id/sleep_timer_dialog" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/audio_preferences_fragment"
+        android:name="org.oxycblt.auxio.settings.categories.AudioPreferenceFragment"
+        android:label="audio_preferences_fragment">
+        <action
+            android:id="@+id/pre_amp_settings"
+            app:destination="@id/pre_amp_dialog" />
+        <action
+            android:id="@+id/equalizer_settings"
+            app:destination="@id/equalizer_fragment" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/library_preferences_fragment"
+        android:name="org.oxycblt.auxio.settings.categories.LibraryPreferenceFragment"
+        android:label="library_preferences_fragment">
+        <action
+            android:id="@+id/music_locations_settings"
+            app:destination="@id/music_locations_dialog" />
+        <action
+            android:id="@+id/webdav_settings"
+            app:destination="@id/cloud_storage_fragment" />
+        <action
+            android:id="@+id/separators_settings"
+            app:destination="@id/separators_dialog" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/cloud_storage_fragment"
+        android:name="org.oxycblt.auxio.settings.cloud.CloudStorageFragment"
+        android:label="cloud_storage_fragment"
+        tools:layout="@layout/fragment_cloud_storage" />
+
+    <fragment
+        android:id="@+id/lyrics_preferences_fragment"
+        android:name="org.oxycblt.auxio.settings.categories.LyricsPreferenceFragment"
+        android:label="lyrics_preferences_fragment">
+        <action
+            android:id="@+id/floating_lyrics_style_settings"
+            app:destination="@id/floating_lyrics_style_dialog" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/data_preferences_fragment"
+        android:name="org.oxycblt.auxio.settings.categories.DataPreferenceFragment"
+        android:label="data_preferences_fragment">
+        <action
+            android:id="@+id/download_manage"
+            app:destination="@id/download_manage_fragment" />
+        <action
+            android:id="@+id/webdav_password_settings"
+            app:destination="@id/webdav_dialog" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/download_manage_fragment"
+        android:name="org.oxycblt.auxio.webdav.DownloadManageFragment"
+        android:label="download_manage_fragment"
+        tools:layout="@layout/fragment_download_manage" />
+
+    <fragment
+        android:id="@+id/equalizer_fragment"
+        android:name="org.oxycblt.auxio.playback.equalizer.EqualizerFragment"
+        android:label="equalizer_fragment"
+        tools:layout="@layout/fragment_equalizer" />
+
+    <dialog
+        android:id="@+id/accent_dialog"
+        android:name="org.oxycblt.auxio.ui.accent.AccentCustomizeDialog"
+        android:label="accent_dialog"
+        tools:layout="@layout/dialog_accent" />
+    <dialog
+        android:id="@+id/custom_color_dialog"
+        android:name="org.oxycblt.auxio.ui.accent.CustomColorDialog"
+        android:label="set_custom_color"
+        tools:layout="@layout/dialog_custom_color" />
+    <dialog
+        android:id="@+id/tab_dialog"
+        android:name="org.oxycblt.auxio.home.tabs.TabCustomizeDialog"
+        android:label="tab_dialog"
+        tools:layout="@layout/dialog_tabs" />
+    <dialog
+        android:id="@+id/home_modules_dialog"
+        android:name="org.oxycblt.auxio.home.modules.HomeModulesDialog"
+        android:label="home_modules_dialog"
+        tools:layout="@layout/dialog_home_modules" />
+    <dialog
+        android:id="@+id/playback_actions_dialog"
+        android:name="org.oxycblt.auxio.playback.PlaybackActionsDialog"
+        android:label="playback_actions_dialog"
+        tools:layout="@layout/dialog_playback_actions" />
+    <dialog
+        android:id="@+id/compact_meta_dialog"
+        android:name="org.oxycblt.auxio.playback.CompactMetaDialog"
+        android:label="compact_meta_dialog"
+        tools:layout="@layout/dialog_compact_meta" />
+    <dialog
+        android:id="@+id/floating_lyrics_style_dialog"
+        android:name="org.oxycblt.auxio.playback.lyrics.FloatingLyricsStyleDialog"
+        android:label="floating_lyrics_style_dialog"
+        tools:layout="@layout/dialog_floating_lyrics_style" />
+    <dialog
+        android:id="@+id/pre_amp_dialog"
+        android:name="org.oxycblt.auxio.playback.replaygain.PreAmpCustomizeDialog"
+        android:label="pre_amp_dialog"
+        tools:layout="@layout/dialog_pre_amp" />
+    <dialog
+        android:id="@+id/music_locations_dialog"
+        android:name="org.oxycblt.auxio.music.locations.LocationsDialog"
+        android:label="music_locations_dialog"
+        tools:layout="@layout/dialog_music_locations" />
+    <dialog
+        android:id="@+id/separators_dialog"
+        android:name="org.oxycblt.auxio.music.interpret.SeparatorsDialog"
+        android:label="separators_dialog"
+        tools:layout="@layout/dialog_separators" />
+    <dialog
+        android:id="@+id/webdav_dialog"
+        android:name="org.oxycblt.auxio.settings.WebDavConfigDialog"
+        android:label="webdav_dialog"
+        tools:layout="@layout/dialog_webdav" />
+    <dialog
+        android:id="@+id/sleep_timer_dialog"
+        android:name="org.oxycblt.auxio.playback.timer.SleepTimerDialogFragment"
+        android:label="sleep_timer_dialog"
+        tools:layout="@layout/dialog_sleep_timer" />
+
+
+    <fragment
+        android:id="@+id/about_fragment"
+        android:name="org.oxycblt.auxio.settings.AboutFragment"
+        android:label="dialog_about"
+        tools:layout="@layout/fragment_about" />
+    <fragment
+        android:id="@+id/stats_fragment"
+        android:name="org.oxycblt.auxio.stats.StatsFragment"
+        android:label="stats_fragment"
+        tools:layout="@layout/fragment_stats" />
+</navigation>

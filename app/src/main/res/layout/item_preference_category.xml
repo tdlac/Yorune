@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@android:color/transparent"
+    android:gravity="top"
+    android:orientation="horizontal"
+    android:paddingStart="@dimen/settings_card_inset"
+    android:paddingEnd="@dimen/settings_card_inset"
+    tools:ignore="RtlHardcoded">
+
+    <ImageView
+        android:id="@android:id/icon"
+        android:layout_width="@dimen/settings_group_icon_size"
+        android:layout_height="@dimen/settings_group_icon_size"
+        android:layout_marginTop="@dimen/spacing_tiny"
+        android:layout_marginEnd="@dimen/spacing_mid_medium"
+        android:importantForAccessibility="no"
+        android:visibility="gone"
+        app:tint="?attr/colorPrimary"
+        tools:src="@drawable/ic_light_24"
+        tools:visibility="visible" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@android:id/title"
+            style="@style/Widget.Auxio.TextView.SettingsGroupTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            tools:text="Theme &amp; colors" />
+
+        <TextView
+            android:id="@android:id/summary"
+            style="@style/Widget.Auxio.TextView.SettingsGroupDescription"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            tools:text="Overall tone and light or dark" />
+
+    </LinearLayout>
+
+</LinearLayout>

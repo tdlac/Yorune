@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto"
+    app:title="@string/set_data">
+
+    <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
+        app:icon="@drawable/ic_import_24"
+        app:summary="@string/set_group_backup_desc"
+        app:title="@string/set_group_backup">
+
+        <Preference
+            app:key="@string/set_key_backup"
+            app:summary="@string/set_backup_desc"
+            app:title="@string/set_backup" />
+
+        <Preference
+            app:key="@string/set_key_restore"
+            app:summary="@string/set_restore_desc"
+            app:title="@string/set_restore" />
+
+    </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
+
+    <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
+        app:icon="@drawable/ic_delete_24"
+        app:summary="@string/set_group_storage_desc"
+        app:title="@string/set_group_storage">
+
+        <Preference
+            app:key="@string/set_key_manage_downloads"
+            app:summary="@string/set_manage_downloads_desc"
+            app:title="@string/set_manage_downloads" />
+
+        <Preference
+            app:key="@string/set_key_clear_covers"
+            app:summary="@string/set_clear_covers_desc_empty"
+            app:title="@string/set_clear_covers" />
+
+        <Preference
+            app:key="@string/set_key_clear_residue"
+            app:summary="@string/set_clear_residue_desc_empty"
+            app:title="@string/set_clear_residue" />
+
+        <Preference
+            app:key="@string/set_key_low_space"
+            app:isPreferenceVisible="false"
+            app:selectable="false"
+            app:title="@string/set_low_space" />
+
+        <Preference
+            app:key="@string/set_key_rebuild_cache"
+            app:summary="@string/set_rebuild_cache_desc"
+            app:title="@string/set_rebuild_cache" />
+
+    </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
+
+    <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
+        app:icon="@drawable/ic_details_24"
+        app:summary="@string/set_group_listen_desc"
+        app:title="@string/set_group_listen">
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="@string/set_key_record_listen_stats"
+            app:summary="@string/set_record_listen_stats_desc"
+            app:title="@string/set_record_listen_stats" />
+
+    </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
+
+</PreferenceScreen>

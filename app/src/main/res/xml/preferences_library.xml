@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto"
+    app:title="@string/set_library">
+
+    <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
+        app:icon="@drawable/ic_folder_special_24"
+        app:summary="@string/set_group_sources_desc"
+        app:title="@string/set_group_sources">
+
+        <org.oxycblt.auxio.settings.ui.WrappedDialogPreference
+            app:key="@string/set_key_music_dirs"
+            app:summary="@string/set_locations_desc"
+            app:title="@string/set_locations" />
+
+        <org.oxycblt.auxio.settings.ui.WrappedDialogPreference
+            app:key="@string/set_key_webdav"
+            app:summary="@string/set_cloud_storage_desc"
+            app:title="@string/set_cloud_storage" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="@string/set_key_webdav_wifi_only"
+            app:summary="@string/set_webdav_wifi_only_desc"
+            app:title="@string/set_webdav_wifi_only" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="@string/set_key_with_hidden"
+            app:summary="@string/set_with_hidden_desc"
+            app:title="@string/set_with_hidden" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="@string/set_key_exclude_non_music"
+            app:summary="@string/set_exclude_non_music_desc"
+            app:title="@string/set_exclude_non_music" />
+
+    </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
+
+    <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
+        app:icon="@drawable/ic_time_24"
+        app:summary="@string/set_group_refresh_desc"
+        app:title="@string/set_group_refresh">
+
+        <Preference
+            app:key="@string/set_key_reindex"
+            app:summary="@string/set_reindex_desc"
+            app:title="@string/set_reindex" />
+
+        <Preference
+            app:key="@string/set_key_rescan"
+            app:summary="@string/set_rescan_desc"
+            app:title="@string/set_rescan" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="@string/set_key_observing"
+            app:summary="@string/set_observing_desc"
+            app:title="@string/set_observing" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="@string/set_key_saf_multithread"
+            app:summary="@string/set_saf_multithread_desc"
+            app:title="@string/set_saf_multithread" />
+
+    </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
+
+    <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
+        app:icon="@drawable/ic_text_snippet_24"
+        app:summary="@string/set_group_tags_desc"
+        app:title="@string/set_group_tags">
+
+        <org.oxycblt.auxio.settings.ui.WrappedDialogPreference
+            app:key="@string/set_key_separators"
+            app:summary="@string/set_separators_desc"
+            app:title="@string/set_separators" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="true"
+            app:key="@string/set_key_auto_sort_names"
+            app:summary="@string/set_intelligent_sorting_desc"
+            app:title="@string/set_intelligent_sorting" />
+
+    </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
+
+</PreferenceScreen>

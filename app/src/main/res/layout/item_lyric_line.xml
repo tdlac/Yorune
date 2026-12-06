@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  面板歌词行：字号行高恒定，当前行靠颜色和到锚点的距离渐变站立（见 LyricScrollController）。
+  显式声明 Inter 让拉丁部分与曲名同族，中日文按字符回退到系统字体，两种状态回退一致。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:paddingHorizontal="@dimen/spacing_medium"
+    android:paddingVertical="@dimen/spacing_small"
+    android:background="?attr/selectableItemBackground"
+    android:clickable="true"
+    android:focusable="true">
+
+    <TextView
+        android:id="@+id/lyric_line_text"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:fontFamily="@font/inter_regular"
+        android:textSize="16sp"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:lineSpacingMultiplier="1.25"
+        android:includeFontPadding="false"
+        tools:text="Lyrics text line" />
+
+    <TextView
+        android:id="@+id/lyric_line_translation"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:gravity="center"
+        android:fontFamily="@font/inter_regular"
+        android:textSize="13sp"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:alpha="0.8"
+        android:lineSpacingMultiplier="1.2"
+        android:includeFontPadding="false"
+        android:visibility="gone"
+        tools:text="Translation line"
+        tools:visibility="visible" />
+
+</LinearLayout>
