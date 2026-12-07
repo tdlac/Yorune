@@ -245,10 +245,10 @@
     </style>
 
     <!-- 品牌字：应用名「Yorune」专用（首页工具栏标题、关于页标题）；
-         字体与发现页一致（MiSans），层级靠字号撑：26sp，略大于 24sp 栏目头 -->
+         Marcellus 衬线展示体，仅 Regular 字重，层级靠字号撑：26sp，略大于 24sp 栏目头 -->
     <style name="TextAppearance.Auxio.Wordmark" parent="TextAppearance.Material3.TitleLarge">
-        <item name="fontFamily">@font/misans</item>
-        <item name="android:fontFamily">@font/misans</item>
+        <item name="fontFamily">@font/marcellus_regular</item>
+        <item name="android:fontFamily">@font/marcellus_regular</item>
         <item name="android:textSize">26sp</item>
         <item name="android:textStyle">normal</item>
         <item name="android:letterSpacing">0.03</item>

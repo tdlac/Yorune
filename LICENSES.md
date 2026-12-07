@@ -66,10 +66,10 @@ APK 只通过 GitHub Releases 分发；每次发版应一并上传该 tag 的源
 
 | 文件 | 字体与用途 | 版权方 | 许可证 | 随附许可全文 |
 | --- | --- | --- | --- | --- |
-| `misans_regular.ttf` | MiSans Regular（Version 4.009，5103 字形 / 5089 码位）。UI 正文与标题主字体；`misans.xml` 中权重 400 指向本文件 | Beijing Xiaomi Mobile Software Co., Ltd.（版权声明 ID 0 内嵌于字体） | **MiSans 字体知识产权许可协议**（不可转让、可撤销，非 OFL） | [`licenses/MiSans-License.txt`](licenses/MiSans-License.txt) |
-| `misans_semibold.ttf` | MiSans Semibold（Version 4.009，5103 字形）。`misans.xml` 中权重 600/700 指向本文件；品牌字 wordmark 也使用本文件（`typography.xml` 的 `TextAppearance.Auxio.Wordmark`，26sp） | 同上 | 同上 | 同上 |
+| `misans_regular.ttf` | MiSans Regular——**小米官方未修改原文件**（Version 4.009，29,758 字形 / 29,571 码位），取自官方 `MiSans.zip` 的 `MiSans/ttf/MiSans-Regular.ttf`，SHA-256 `9c120f0a849bc0aa5048daae2a3c0f6eecd828b5b33fce682a9622833f5feea6`。UI 正文与标题主字体；`misans.xml` 中权重 400 指向本文件 | Beijing Xiaomi Mobile Software Co., Ltd.（版权声明 ID 0 内嵌于字体） | **MiSans 字体知识产权许可协议**（不可转让、可撤销，非 OFL） | [`licenses/MiSans-License.txt`](licenses/MiSans-License.txt) |
+| `misans_semibold.ttf` | MiSans Semibold——**小米官方未修改原文件**（Version 4.009，29,758 字形 / 29,571 码位），取自官方 `MiSans.zip` 的 `MiSans/ttf/MiSans-Semibold.ttf`，SHA-256 `77c23f31ae124867778344970155a0c8d34a89897dedaab81aeee82ff00a4ce6`。`misans.xml` 中权重 600/700 指向本文件 | 同上 | 同上 | 同上 |
 | `auxio_lyric_sc_bold.otf` | Auxio Lyric Sans SC Bold（4596 字形 / 4597 码位）—— [Noto Sans SC / Source Han Sans SC](https://github.com/notofonts/noto-cjk) Bold 700 的**修改版**：子集化并把 `hhea`/`OS_2` 垂直度量对齐到它替换掉的字体（880/−120，upm 1000），用于歌词中文显示 | 2014-2025 Adobe（保留字体名 "Source"）；修改：Auxio fork 2026 | SIL Open Font License 1.1 | [`licenses/NotoSansSC-OFL.txt`](licenses/NotoSansSC-OFL.txt) |
-| `marcellus_regular.ttf` | Marcellus Regular——上游遗留字体。wordmark 改用 MiSans 后已无任何代码引用；源码树中保留，Release APK 经资源压缩后不会打包 | Brian J. Bonislawsky DBA Astigmatic (AOETI)，保留字体名 "Marcellus" | SIL Open Font License 1.1 | [`licenses/Marcellus-OFL.txt`](licenses/Marcellus-OFL.txt) |
+| `marcellus_regular.ttf` | Marcellus Regular——衬线展示体，品牌字 wordmark 专用（`typography.xml` 的 `TextAppearance.Auxio.Wordmark`，首页工具栏标题 + 关于页应用名，26sp）；只含拉丁字形，中日文回落系统字体 | Brian J. Bonislawsky DBA Astigmatic (AOETI)，保留字体名 "Marcellus" | SIL Open Font License 1.1 | [`licenses/Marcellus-OFL.txt`](licenses/Marcellus-OFL.txt) |
 
 ### MiSans 的义务履行情况
 
@@ -78,14 +78,9 @@ APK 只通过 GitHub Releases 分发；每次发版应一并上传该 tag 的源
 - **第 2(1) 条**："应在软件中特别注明使用了 MiSans 字体" → 应用「关于 → 第三方开源组件许可」对话框中已加入中英双语声明。
 - **第 2(4) 条**："应在 MiSans 字体的任何副本中保留版权声明和本协议" → 字体文件 name ID 0 保留了小米版权声明；协议中英全文随附于 `licenses/MiSans-License.txt`。
 - **第 2(3) 条**：禁止**单独**分发字体文件，但明确允许分发"使用 MiSans 字体创作的应用 App"等作品。本构建把字体作为 App 源码资源随 App 一并分发，不属于单独出租、再许可或售卖字体。
-- **第 2(2) 条**：禁止"对 MiSans 字体或其任何单独组件进行改编或二次开发"。
+- **第 2(2) 条**：禁止"对 MiSans 字体或其任何单独组件进行改编或二次开发"。✅ 两个 MiSans 文件均为小米官方 TTF 原文件（从 <https://hyperos.mi.com/font/zh/download/> 的 `MiSans.zip` 中按原样提取，29,758 字形 / 29,571 码位），未做子集化、改名或任何字形/度量修改，符合本条要求。
 
-⚠️ **未决风险（发布前必须处理）**：当前两个 MiSans 文件各只有 5103 字形 / 5089 码位，明显少于小米官方全字库（约 29000 字符），呈现为**子集化产物**。若这些文件是在本地用 fontTools 裁剪生成的，则与第 2(2) 条冲突，小米可据第 5 条随时终止授权。可选处理方式：
-
-- **方案 A（推荐）**：换成官方未修改的 MiSans 文件，或改用 SIL OFL 字体（例如本仓库已有的 Noto Sans SC 子集同族），彻底移除该风险；
-- **方案 B**：保留现状，但在发布说明中如实披露子集化事实，并自行承担授权被撤销的风险。
-
-在方案 A 完成前，不应把本项目表述为"完全合规"。
+代价是 APK 体积增加约 14 MB（两个字重各约 8 MB）。字体许可本身仍是可撤销、不可转让的专有许可，不是 OFL；若小米将来撤销授权，本项目需相应更换字体。
 
 ### OFL 字体的义务履行情况
 
@@ -125,4 +120,4 @@ APK 只通过 GitHub Releases 分发；每次发版应一并上传该 tag 的源
 6. ☑ 按 §8 复核：密钥、APK、`release-page/`、`.agents/`、日志等均未进入 Git 追踪。
 7. ☑ `LICENSES.md` 与 `licenses/` 已随源码入库。
 8. ☑ 崩溃弹窗「报告」按钮已恢复，指向 `ProjectLinks.ISSUES`（Yorune 自己的 Issue 区），同时保留复制堆栈。
-9. ☐ **处理 §5 的 MiSans 子集化风险**：确认 `misans_*.ttf` 是小米官方原文件，或换成未修改的官方文件 / OFL 字体；在此之前不要声称完全合规。
+9. ☑ §5 的 MiSans 风险已处理：`misans_regular.ttf` / `misans_semibold.ttf` 已换成小米官方未修改原文件（29,758 字形 / 29,571 码位，SHA-256 见 §5），不再子集化；版权声明、协议全文与应用内署名齐备。

@@ -245,6 +245,12 @@ class FloatingLyricsScrollTest {
         for (license in licenses.values.distinct()) {
             assertTrue("Missing $license", File("../licenses/$license").exists())
         }
+        // MiSans 许可禁止改编/二次开发；子集化版本约 1 MB，官方原文件约 8 MB。
+        // 体积下限守卫，防止有人为了减小 APK 又把官方字体裁成子集。
+        for (name in listOf("misans_regular.ttf", "misans_semibold.ttf")) {
+            val size = File("src/main/res/font/$name").length()
+            assertTrue("$name looks subsetted ($size bytes), use the unmodified official file", size > 7_000_000)
+        }
     }
 
     @Test
