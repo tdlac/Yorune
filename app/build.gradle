@@ -9,9 +9,7 @@ plugins {
 }
 
 android {
-    // Auxio implicitly depends on the native modules, explicitly specify it
-    // here so the libraries are still stripped.
-    ndkVersion ndk_version
+    // No native code is built in this fork; do not require an NDK download in CI.
     namespace "org.oxycblt.auxio"
 
     defaultConfig {

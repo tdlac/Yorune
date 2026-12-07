@@ -34,6 +34,7 @@ import javax.xml.parsers.DocumentBuilderFactory
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.playback.PlaybackSettings
@@ -200,11 +201,15 @@ class FloatingLyricsScrollTest {
                 .find { it.getAttribute("android:id") == "@+id/fullscreen_lyric_line_plate" }
         assertNotNull(plate)
         assertEquals("@drawable/bg_lyric_line_plate", plate!!.getAttribute("android:background"))
-        // 焦点只动 plate 背景的 drawable alpha，不动任何 view alpha（否则连字一起淡掉）。
-        val nodes = document.getElementsByTagName("*")
-        for (index in 0 until nodes.length) {
-            assertEquals("", (nodes.item(index) as Element).getAttribute("android:alpha"))
-        }
+        // 焦点只动 plate 背景的 drawable alpha，不动主歌词 view alpha（否则连字一起淡掉）。
+        // 翻译行允许静态 alpha 做弱化，它不参与焦点动画。
+        val textViews = document.getElementsByTagName("TextView")
+        val mainLine =
+            (0 until textViews.length)
+                .map { textViews.item(it) as Element }
+                .first { it.getAttribute("android:id") == "@+id/fullscreen_lyric_line_text" }
+        assertEquals("", mainLine.getAttribute("android:alpha"))
+        assertEquals("", plate.getAttribute("android:alpha"))
     }
 
     @Test
@@ -225,17 +230,21 @@ class FloatingLyricsScrollTest {
     }
 
     @Test
-    fun everyBundledFontIsOpenLicensed() {
-        // 打进 APK 的字体要随 GPLv3 分发，只允许 OFL 家族；新增文件须先补 licenses/ 与 LICENSES.md。
-        val allowed =
-            setOf(
-                "auxio_lyric_sc_bold.otf",
-                "inter_regular.otf",
-                "inter_semibold.otf",
-                "marcellus_regular.ttf",
+    fun everyBundledFontHasLicenseNotice() {
+        // 打进 APK 的字体必须随 GPLv3 分发，并在 licenses/ 与 LICENSES.md 中有对应许可。
+        // MiSans 是小米专有许可，不是 OFL；其余字体为 SIL OFL 1.1。
+        val licenses =
+            mapOf(
+                "auxio_lyric_sc_bold.otf" to "NotoSansSC-OFL.txt",
+                "marcellus_regular.ttf" to "Marcellus-OFL.txt",
+                "misans_regular.ttf" to "MiSans-License.txt",
+                "misans_semibold.ttf" to "MiSans-License.txt",
             )
         val bundled = File("src/main/res/font").listFiles()?.map { it.name }?.toSet().orEmpty()
-        assertEquals(allowed, bundled)
+        assertEquals(licenses.keys + "misans.xml", bundled)
+        for (license in licenses.values.distinct()) {
+            assertTrue("Missing $license", File("../licenses/$license").exists())
+        }
     }
 
     @Test

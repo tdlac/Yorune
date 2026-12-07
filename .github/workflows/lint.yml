@@ -11,12 +11,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - name: Install ninja-build
-      run: sudo apt-get install -y ninja-build
     - name: Clone repository
       uses: actions/checkout@v4
     - name: Set up JDK 21
-      uses: actions/setup-java@v4
+      uses: actions/setup-java@v5
       with:
         java-version: "21"
         distribution: 'temurin'
@@ -26,4 +24,4 @@ jobs:
     # spotlessCheck 不进门禁：树上 397 个 Kotlin + 16 个 C++ 文件不符合当前 spotless 版本，
     # 挂上来只会首跑即红。格式欠账单独清一次再挂回门禁。
     - name: Run unit tests
-      run: ./gradlew :musikr:testDebugUnitTest :app:testDebugUnitTest
+      run: ./gradlew :musikr:testDebugUnitTest :app:testDebugUnitTest --stacktrace

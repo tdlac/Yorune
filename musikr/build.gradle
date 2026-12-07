@@ -11,7 +11,6 @@ plugins {
 android {
     namespace 'org.oxycblt.musikr'
     compileSdk target_sdk
-    ndkVersion "$ndk_version"
 
     defaultConfig {
         minSdk min_sdk
