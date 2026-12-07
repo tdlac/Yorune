@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:ns0="http://schemas.android.com/tools" ns0:ignore="MissingTranslation">
-    <string name="info_app_desc">面向同人音声与专辑收藏的静奢离线与云端音频播放器。</string>
+    <string name="info_app_desc">面向同人音声与专辑收藏的离线与云端音频播放器。</string>
     <string name="lng_widget">查看并控制音乐播放</string>
     <string name="lbl_retry">重试</string>
     <string name="lbl_genres">流派</string>
@@ -652,7 +652,7 @@
     <string name="desc_copy_version">复制版本信息</string>
     <string name="lng_version_copied">已复制版本信息</string>
     <string name="lng_attribution">Yorune 由 tdlac 基于 Auxio（作者 Alexander Capehart）二次开发，遵循 GNU 通用公共许可证第 3 版（GPLv3）发布。原作者不维护，也不为此发行版提供支持。</string>
-    <string name="lng_third_party_notices">Yorune 基于并集成了以下开源项目：\n\n• Auxio（Alexander Capehart）— GNU GPLv3\n• AndroidX &amp; Media3（ExoPlayer）— Apache-2.0\n• Material Components for Android — Apache-2.0\n• Coil — Apache-2.0\n• OkHttp — Apache-2.0\n• SMBJ — Apache-2.0\n• Dagger / Hilt — Apache-2.0\n• Timber — Apache-2.0</string>
+    <string name="lng_third_party_notices">Yorune 基于并集成了以下开源项目：\n\n• Auxio（Alexander Capehart）— GNU GPLv3\n• AndroidX &amp; Media3（ExoPlayer）— Apache-2.0\n• Material Components for Android — Apache-2.0\n• Coil — Apache-2.0\n• OkHttp — Apache-2.0\n• SMBJ — Apache-2.0\n• Dagger / Hilt — Apache-2.0\n• Timber — Apache-2.0\n\n字体：本软件使用小米 MiSans 字体（小米专有《MiSans 字体知识产权许可协议》）与基于 Noto Sans SC 修改的 Auxio Lyric Sans SC（SIL OFL 1.1）。许可全文随源码分发提供。</string>
     <string name="lng_feedback_upstream">该入口指向上游 Auxio 仓库；本版本特有的问题在那里不一定被跟踪。</string>
     <string name="def_album">未知专辑</string>
     <string name="cnt_mp4">含 %s 的 MPEG-4</string>
