@@ -273,7 +273,7 @@
     <string name="lng_supporters_promo">Donate to the project to get your name added here!</string>
     <string name="lng_attribution">Yorune is developed by tdlac based on Auxio by Alexander Capehart and distributed under the GNU General Public License v3 (GPLv3). The original author does not maintain or support this release.</string>
     <string name="lng_version_copied">Version info copied</string>
-    <string name="lng_third_party_notices">Yorune incorporates and builds upon the following open-source projects:\n\n• Auxio (Alexander Capehart) — GNU GPLv3\n• AndroidX Libraries &amp; Media3 (ExoPlayer) — Apache-2.0\n• Material Components for Android — Apache-2.0\n• Coil Image Loading — Apache-2.0\n• OkHttp — Apache-2.0\n• SMBJ — Apache-2.0\n• Dagger / Hilt — Apache-2.0\n• Timber — Apache-2.0</string>
+    <string name="lng_third_party_notices">Yorune incorporates and builds upon the following open-source projects:\n\n• Auxio (Alexander Capehart) — GNU GPLv3\n• AndroidX Libraries &amp; Media3 (ExoPlayer) — Apache-2.0\n• Material Components for Android — Apache-2.0\n• Coil Image Loading — Apache-2.0\n• OkHttp — Apache-2.0\n• SMBJ — Apache-2.0\n• Dagger / Hilt — Apache-2.0\n• Timber — Apache-2.0\n\nFonts: This software uses MiSans by Xiaomi (proprietary MiSans Font Intellectual Property License Agreement) and Auxio Lyric Sans SC derived from Noto Sans SC (SIL OFL 1.1). Font license texts are included in the source distribution.</string>
     <string name="lng_feedback_upstream">Reports go to the upstream Auxio repository. Issues specific to this build may need to be raised there directly.</string>
     <!-- As in music library -->
     <string name="lng_search_library">Search your library…</string>

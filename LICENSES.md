@@ -36,7 +36,7 @@
 
 ## 4. 随附的第三方库
 
-下表按本构建 `:app:dependencies releaseRuntimeClasspath` 的实际解析结果整理（即真正打进 APK 的运行时依赖），不是照抄 README。已随附的许可全文：[`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)（覆盖下表绝大多数条目）、[`licenses/Inter-OFL.txt`](licenses/Inter-OFL.txt) 与 [`licenses/Marcellus-OFL.txt`](licenses/Marcellus-OFL.txt)（字体）；GPLv3 见根目录 `LICENSE`。
+下表按本构建 `:app:dependencies releaseRuntimeClasspath` 的实际解析结果整理（即真正打进 APK 的运行时依赖），不是照抄 README。已随附的许可全文：[`licenses/Apache-2.0.txt`](licenses/Apache-2.0.txt)（覆盖下表绝大多数条目）；字体许可见第 5 节与 `licenses/` 目录；GPLv3 见根目录 `LICENSE`。
 
 | 组件 | 作者 | 用途 | 许可证 |
 | --- | --- | --- | --- |
@@ -62,17 +62,37 @@
 
 ## 5. 字体（上游清单未覆盖）
 
-APK 内 `res/font/` 实际打包了四个字体文件（Inter 两字重 + Marcellus 一字重 + 歌词中文一行字重），全部采用 SIL OFL，该许可证要求随分发提供许可副本与版权声明：
+`app/src/main/res/font/` 中实际存在 4 个字体文件。它们**不是同一种许可证**：MiSans 是小米专有许可（**不是** SIL OFL），另外两个是 SIL OFL 1.1。
 
-| 文件 | 字体 | 作者 | 许可证 |
-| --- | --- | --- | --- |
-| `inter_regular.otf`、`inter_semibold.otf` | [Inter](https://rsms.me/inter/) | 2016 The Inter Project Authors | [SIL Open Font License 1.1](licenses/Inter-OFL.txt) |
-| `marcellus_regular.ttf` | [Marcellus](https://fonts.google.com/specimen/Marcellus)（品牌字：应用名 wordmark 与 ≥16sp 标题） | Copyright (c) 2012 by Brian J. Bonislawsky DBA Astigmatic (AOETI) | [SIL Open Font License 1.1](licenses/Marcellus-OFL.txt) |
-| `auxio_lyric_sc_bold.otf` | Auxio Lyric Sans SC —— [Noto Sans SC / Source Han Sans SC](https://github.com/notofonts/noto-cjk) Bold 700 的**修改版**：按 `GB2312 ∪ JIS X 0208 ∪ 本库真实用字` 子集化（11,926 字形，2.62 MB），并把 `hhea`/`OS_2` 垂直度量对齐到它替换掉的字体（880/−120，upm 1000） | 2014-2025 Adobe（保留字体名 "Source"）；修改：Auxio fork 2026 | [SIL Open Font License 1.1](licenses/NotoSansSC-OFL.txt) |
+| 文件 | 字体与用途 | 版权方 | 许可证 | 随附许可全文 |
+| --- | --- | --- | --- | --- |
+| `misans_regular.ttf` | MiSans Regular（Version 4.009，5103 字形 / 5089 码位）。UI 正文与标题主字体；`misans.xml` 中权重 400 指向本文件 | Beijing Xiaomi Mobile Software Co., Ltd.（版权声明 ID 0 内嵌于字体） | **MiSans 字体知识产权许可协议**（不可转让、可撤销，非 OFL） | [`licenses/MiSans-License.txt`](licenses/MiSans-License.txt) |
+| `misans_semibold.ttf` | MiSans Semibold（Version 4.009，5103 字形）。`misans.xml` 中权重 600/700 指向本文件；品牌字 wordmark 也使用本文件（`typography.xml` 的 `TextAppearance.Auxio.Wordmark`，26sp） | 同上 | 同上 | 同上 |
+| `auxio_lyric_sc_bold.otf` | Auxio Lyric Sans SC Bold（4596 字形 / 4597 码位）—— [Noto Sans SC / Source Han Sans SC](https://github.com/notofonts/noto-cjk) Bold 700 的**修改版**：子集化并把 `hhea`/`OS_2` 垂直度量对齐到它替换掉的字体（880/−120，upm 1000），用于歌词中文显示 | 2014-2025 Adobe（保留字体名 "Source"）；修改：Auxio fork 2026 | SIL Open Font License 1.1 | [`licenses/NotoSansSC-OFL.txt`](licenses/NotoSansSC-OFL.txt) |
+| `marcellus_regular.ttf` | Marcellus Regular——上游遗留字体。wordmark 改用 MiSans 后已无任何代码引用；源码树中保留，Release APK 经资源压缩后不会打包 | Brian J. Bonislawsky DBA Astigmatic (AOETI)，保留字体名 "Marcellus" | SIL Open Font License 1.1 | [`licenses/Marcellus-OFL.txt`](licenses/Marcellus-OFL.txt) |
 
-修改版按 OFL 1.1「PERMISSION & CONDITIONS」第 (3) 条不得使用保留字体名 "Source"，故内部 family name 已改为 `Auxio Lyric Sans SC`；字体文件自身的 name 记录里保留了 Adobe 版权声明（ID 0）与许可说明（ID 13），仓库内另附许可全文 [`licenses/NotoSansSC-OFL.txt`](licenses/NotoSansSC-OFL.txt) 以满足第 (2) 条「每份副本随附版权声明与许可全文」。
+### MiSans 的义务履行情况
 
-本构建不含任何厂商系统字体（早先放进 `res/font/` 的 `hiragino_sans_gb_w6.otf` 属大日本Screen/Apple 的专有字体，无再分发权，已删除并由上述 OFL 子集替换）。
+小米《MiSans 字体知识产权许可协议》[官方原文](https://hyperos.mi.com/font/download)要求：
+
+- **第 2(1) 条**："应在软件中特别注明使用了 MiSans 字体" → 应用「关于 → 第三方开源组件许可」对话框中已加入中英双语声明。
+- **第 2(4) 条**："应在 MiSans 字体的任何副本中保留版权声明和本协议" → 字体文件 name ID 0 保留了小米版权声明；协议中英全文随附于 `licenses/MiSans-License.txt`。
+- **第 2(3) 条**：禁止**单独**分发字体文件，但明确允许分发"使用 MiSans 字体创作的应用 App"等作品。本构建把字体作为 App 源码资源随 App 一并分发，不属于单独出租、再许可或售卖字体。
+- **第 2(2) 条**：禁止"对 MiSans 字体或其任何单独组件进行改编或二次开发"。
+
+⚠️ **未决风险（发布前必须处理）**：当前两个 MiSans 文件各只有 5103 字形 / 5089 码位，明显少于小米官方全字库（约 29000 字符），呈现为**子集化产物**。若这些文件是在本地用 fontTools 裁剪生成的，则与第 2(2) 条冲突，小米可据第 5 条随时终止授权。可选处理方式：
+
+- **方案 A（推荐）**：换成官方未修改的 MiSans 文件，或改用 SIL OFL 字体（例如本仓库已有的 Noto Sans SC 子集同族），彻底移除该风险；
+- **方案 B**：保留现状，但在发布说明中如实披露子集化事实，并自行承担授权被撤销的风险。
+
+在方案 A 完成前，不应把本项目表述为"完全合规"。
+
+### OFL 字体的义务履行情况
+
+- `auxio_lyric_sc_bold.otf` 是修改版：按 OFL 1.1「PERMISSION & CONDITIONS」第 (3) 条不得使用保留字体名 "Source"，故内部 family name 改为 `Auxio Lyric Sans SC`；name ID 0 保留 Adobe 版权声明与修改说明，许可全文随附，满足第 (2) 条。
+- `inter_regular.otf` / `inter_semibold.otf` 已从 `res/font/` 删除；`licenses/Inter-OFL.txt` 仅作历史留存，不代表当前分发内容。
+
+本构建不含任何厂商系统字体（早先的 `hiragino_sans_gb_w6.otf` 属大日本Screen/Apple 专有字体，无再分发权，已删除并由上述 OFL 子集替换）。
 
 ## 6. 参考过的项目（致谢，非义务）
 
@@ -105,3 +125,4 @@ APK 内 `res/font/` 实际打包了四个字体文件（Inter 两字重 + Marcel
 6. ☐ 按 §8 确认本地素材、构建缓存和临时分析产物未重新进入源码包。
 7. ☐ 源码包与 APK 说明里都带上 `LICENSES.md` 与 `licenses/`。
 8. ☐ 崩溃弹窗的「报告」按钮加回来，指向 fork 自己的反馈渠道（`home/ErrorDetailsDialog.kt`，本轮已摘除）。
+9. ☐ **处理 §5 的 MiSans 子集化风险**：确认 `misans_*.ttf` 是小米官方原文件，或换成未修改的官方文件 / OFL 字体；在此之前不要声称完全合规。

@@ -3,7 +3,7 @@
 </p>
 <h1 align="center"><b>Yorune</b></h1>
 <p align="center">
-  面向同人音声与专辑收藏的静奢离线与云端音频播放器<br/>
+  面向同人音声与专辑收藏的离线与云端音频播放器<br/>
   A calm, editorial Material 3 audio player crafted for voice works and album collections.
 </p>
 <p align="center">
