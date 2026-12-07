@@ -7,13 +7,13 @@
         android:id="@+id/pressed"
         android:state_activated="true">
         <shape android:shape="rectangle">
-            <corners android:radius="14dp" />
+            <corners android:radius="16dp" />
             <solid android:color="@color/sel_item_activated_bg" />
         </shape>
     </item>
     <item android:id="@+id/def">
         <shape android:shape="rectangle">
-            <corners android:radius="14dp" />
+            <corners android:radius="16dp" />
             <solid android:color="@android:color/transparent" />
         </shape>
     </item>

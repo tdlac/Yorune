@@ -170,22 +170,47 @@ class TextReaderDialogFragment : DialogFragment() {
                 val scheme = uri.scheme?.lowercase()
                 if (scheme == "http" || scheme == "https") {
                     val rawUrl = uri.toString()
+                    if (org.oxycblt.auxio.webdav.smb.SmbUrl.isSmbUrl(rawUrl)) {
+                        val share =
+                            org.oxycblt.auxio.webdav.smb.SmbUrl.extractShare(rawUrl)
+                                ?: return@withContext null
+                        val relPath =
+                            org.oxycblt.auxio.webdav.smb.SmbUrl.extractRelativePath(rawUrl)
+                        val smb =
+                            org.oxycblt.auxio.webdav.smb.SmbClient.instance
+                                ?: return@withContext null
+                        val (code, bytes) = smb.readTextBounded(share, relPath, MAX_TEXT_BYTES)
+                        return@withContext if (code == 200) bytes else null
+                    }
                     val isCloud139 =
                         org.oxycblt.auxio.webdav.cloud139.Cloud139Url.isCloud139Url(rawUrl)
+                    val isQuark =
+                        org.oxycblt.auxio.webdav.quark.QuarkUrl.isQuarkUrl(rawUrl)
+                    val isVirtualRemote = isCloud139 || isQuark
                     val client =
                         org.oxycblt.auxio.playback.service.WebDavDataSource.defaultOkHttpClient
                     for (attempt in 0..1) {
                         val targetUrl =
-                            if (isCloud139) {
-                                org.oxycblt.auxio.webdav.cloud139.Cloud139Client.resolveUrlSuspend(
-                                    rawUrl,
-                                    forceRefresh = attempt > 0,
-                                ) ?: return@withContext null
-                            } else {
-                                rawUrl
+                            when {
+                                isCloud139 ->
+                                    org.oxycblt.auxio.webdav.cloud139.Cloud139Client
+                                        .resolveUrlSuspend(rawUrl, forceRefresh = attempt > 0)
+                                        ?: return@withContext null
+                                isQuark ->
+                                    org.oxycblt.auxio.webdav.quark.QuarkClient
+                                        .resolveUrlSuspend(rawUrl, forceRefresh = attempt > 0)
+                                        ?: return@withContext null
+                                else -> rawUrl
                             }
                         val reqBuilder = Request.Builder().url(targetUrl)
-                        if (!isCloud139 && !mediaItem.authHeader.isNullOrBlank()) {
+                        if (isQuark) {
+                            for (
+                                (k, v) in
+                                org.oxycblt.auxio.webdav.quark.QuarkClient.currentDownloadHeaders()
+                            ) {
+                                reqBuilder.header(k, v)
+                            }
+                        } else if (!isVirtualRemote && !mediaItem.authHeader.isNullOrBlank()) {
                             reqBuilder.header("Authorization", mediaItem.authHeader)
                         }
                         client.newCall(reqBuilder.build()).execute().use { resp ->
@@ -194,17 +219,22 @@ class TextReaderDialogFragment : DialogFragment() {
                                     readStreamBounded(stream, MAX_TEXT_BYTES)
                                 }
                             } else if (
-                                isCloud139 &&
+                                isVirtualRemote &&
                                     attempt == 0 &&
                                     (resp.code == 401 || resp.code == 403)
                             ) {
-                                org.oxycblt.auxio.webdav.cloud139.Cloud139Client
-                                    .invalidateVirtualUrl(rawUrl)
+                                if (isCloud139) {
+                                    org.oxycblt.auxio.webdav.cloud139.Cloud139Client
+                                        .invalidateVirtualUrl(rawUrl)
+                                } else {
+                                    org.oxycblt.auxio.webdav.quark.QuarkClient
+                                        .invalidateVirtualUrl(rawUrl)
+                                }
                             } else {
                                 return@withContext null
                             }
                         }
-                        if (!isCloud139) break
+                        if (!isVirtualRemote) break
                     }
                 } else if (mediaItem.filePath != null) {
                     // 本地特典按原始路径读，别走 URI：# 之后的部分会被当作 fragment 丢掉

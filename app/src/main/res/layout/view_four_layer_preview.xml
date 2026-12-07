@@ -29,7 +29,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-                app:cardCornerRadius="@dimen/token_radius_sm"
+                app:cardCornerRadius="@dimen/token_radius_xs"
                 app:cardElevation="0dp"
                 app:strokeColor="?attr/colorOutlineVariant"
                 app:strokeWidth="@dimen/token_divider_height">
@@ -112,7 +112,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 app:cardBackgroundColor="@color/playback_surface"
-                app:cardCornerRadius="@dimen/token_radius_sm"
+                app:cardCornerRadius="@dimen/token_radius_xs"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/playback_outline"
                 app:strokeWidth="@dimen/token_divider_height">

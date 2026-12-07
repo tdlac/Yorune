@@ -39,6 +39,10 @@ import okhttp3.Request
 import org.oxycblt.auxio.settings.WebDavSettings
 import org.oxycblt.auxio.webdav.cloud139.Cloud139Client
 import org.oxycblt.auxio.webdav.cloud139.Cloud139Url
+import org.oxycblt.auxio.webdav.quark.QuarkClient
+import org.oxycblt.auxio.webdav.quark.QuarkUrl
+import org.oxycblt.auxio.webdav.smb.SmbClient
+import org.oxycblt.auxio.webdav.smb.SmbUrl
 import timber.log.Timber as L
 
 @Singleton
@@ -101,31 +105,58 @@ constructor(
         auth: String?,
         forceRefreshCloud139: Boolean = false,
     ): ByteArray? {
-        val isCloud139 = Cloud139Url.isCloud139Url(validUrl)
-        val fetchUrl =
-            if (isCloud139) {
-                Cloud139Client.resolveUrlSuspend(validUrl, forceRefresh = forceRefreshCloud139)
-                    ?: return null
-            } else {
-                validUrl
+        if (SmbUrl.isSmbUrl(validUrl)) {
+            val share = SmbUrl.extractShare(validUrl) ?: return null
+            val relPath = SmbUrl.extractRelativePath(validUrl)
+            val smb = SmbClient.instance ?: return null
+            return try {
+                val bytes = smb.readAllBytes(share, relPath, MAX_DOWNLOAD_BYTES.toInt()) ?: return null
+                if (!isImageValid(bytes)) {
+                    throw IOException("SMB bitmap decode validation failed")
+                }
+                bytes
+            } catch (e: Exception) {
+                L.w(e, "Error downloading SMB image from $validUrl")
+                null
             }
-        val effectiveAuth = if (isCloud139) null else auth
+        }
+        val isCloud139 = Cloud139Url.isCloud139Url(validUrl)
+        val isQuark = QuarkUrl.isQuarkUrl(validUrl)
+        val fetchUrl =
+            when {
+                isCloud139 ->
+                    Cloud139Client.resolveUrlSuspend(validUrl, forceRefresh = forceRefreshCloud139)
+                        ?: return null
+                isQuark ->
+                    QuarkClient.resolveUrlSuspend(validUrl, forceRefresh = forceRefreshCloud139)
+                        ?: return null
+                else -> validUrl
+            }
+        val effectiveAuth = if (isCloud139 || isQuark) null else auth
+        val extraHeaders = if (isQuark) QuarkClient.currentDownloadHeaders() else emptyMap()
 
         val req =
             Request.Builder()
                 .url(fetchUrl)
-                .apply { if (effectiveAuth != null) header("Authorization", effectiveAuth) }
+                .apply {
+                    if (effectiveAuth != null) header("Authorization", effectiveAuth)
+                    for ((k, v) in extraHeaders) header(k, v)
+                }
                 .build()
 
         return try {
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful) {
                     if (
-                        isCloud139 &&
+                        (isCloud139 || isQuark) &&
                             !forceRefreshCloud139 &&
                             (resp.code == 401 || resp.code == 403)
                     ) {
-                        Cloud139Client.invalidateVirtualUrl(validUrl)
+                        if (isCloud139) {
+                            Cloud139Client.invalidateVirtualUrl(validUrl)
+                        } else {
+                            QuarkClient.invalidateVirtualUrl(validUrl)
+                        }
                         return@use downloadValidated(
                             validUrl,
                             auth,

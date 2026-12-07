@@ -19,6 +19,8 @@
 package org.oxycblt.auxio.smart
 
 import java.util.Locale
+import org.oxycblt.auxio.webdav.doujin.foldCjkVariants
+import org.oxycblt.auxio.webdav.doujin.normalizeCircleKey
 import org.oxycblt.auxio.webdav.doujin.splitCvNames
 
 /** How highly a track must be rated to pass. Ratings are half-star steps in 0..5. */
@@ -210,11 +212,22 @@ object SmartFilterEngine {
     /**
      * A rule saved before CV entries were split can still hold a combined 「A／B」, and that value
      * meant "the work credits both". Requiring every name in it keeps such rules working against
-     * the split subjects; a single typed name keeps the old substring behavior.
+     * the split subjects. A single-character CV query (e.g. `蓮`) requires exact equality after
+     * CJK-variant folding so it does not match unrelated multi-character names (`不知火蓮`).
      */
     private fun cvsMatch(filter: String, cvs: List<String>): Boolean {
         val names = splitCvNames(listOf(filter)).ifEmpty { listOf(filter) }
-        return names.all { name -> cvs.any { it.contains(name, ignoreCase = true) } }
+        val foldedCvs = cvs.map { foldCjkVariants(normalizeCircleKey(it)) }
+        return names.all { raw ->
+            val key = foldCjkVariants(normalizeCircleKey(raw))
+            if (key.isEmpty()) {
+                false
+            } else if (key.length == 1) {
+                foldedCvs.any { it == key }
+            } else {
+                foldedCvs.any { it.contains(key) }
+            }
+        }
     }
 
     /** Filter and order [subjects]. The result is a new list; inputs are not modified. */

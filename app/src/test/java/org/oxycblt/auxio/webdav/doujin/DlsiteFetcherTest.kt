@@ -215,6 +215,16 @@ class DlsiteFetcherTest {
     }
 
     @Test
+    fun translatedEditionRecordsOriginalJapaneseReleaseDate() = runBlocking {
+        val origWithDate = originalProduct + ("regist_date" to "2025-08-15 00:00:00")
+        val record =
+            DlsiteFetcher(client(original = origWithDate))
+                .fetch("RJ01742637", dirName = "【生父】让我继续当你的爸爸吧 RJ01742637")!!
+        assertEquals("2026-10-31", record["release_date"])
+        assertEquals("2025-08-15", record["orig_release_date"])
+    }
+
+    @Test
     fun originalWorknoComesFromTranslationInfoOrTheJapaneseEdition() {
         // ① translation_info 有 original_workno 时以它为准
         assertEquals(

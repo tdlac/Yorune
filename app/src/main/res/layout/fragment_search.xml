@@ -23,6 +23,7 @@
                 android:id="@+id/search_normal_toolbar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                app:navigationContentDescription="@string/lbl_back"
                 app:navigationIcon="@drawable/ic_back_24">
 
                 <!-- 与文件浏览搜索框保持一致：AuxioToolbar 会把注入子视图的 LayoutParams
@@ -47,6 +48,17 @@
                         android:singleLine="true"
                         android:textAppearance="?attr/textAppearanceBodyMedium" />
 
+                    <ImageButton
+                        android:id="@+id/search_clear_button"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="@dimen/token_space_xs"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="@string/lbl_clear"
+                        android:src="@drawable/ic_close_24"
+                        android:visibility="gone"
+                        app:tint="?attr/colorOnSurfaceVariant" />
+
                 </LinearLayout>
 
             </org.oxycblt.auxio.ui.AuxioToolbar>
@@ -58,14 +70,15 @@
                 android:clickable="true"
                 android:focusable="true"
                 app:menu="@menu/toolbar_selection"
+                app:navigationContentDescription="@string/lbl_cancel"
                 app:navigationIcon="@drawable/ic_close_24" />
 
         </org.oxycblt.auxio.ui.MultiToolbar>
 
         <HorizontalScrollView
-            android:layout_width="wrap_content"
-            android:layout_gravity="center"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:clipToPadding="false"
             android:scrollbars="none">
 
             <com.google.android.material.chip.ChipGroup
@@ -75,6 +88,7 @@
                 android:clickable="true"
                 android:focusable="true"
                 android:paddingHorizontal="@dimen/spacing_medium"
+                android:paddingBottom="@dimen/token_space_sm"
                 app:singleLine="true">
 
                 <com.google.android.material.chip.Chip
@@ -155,8 +169,66 @@
         style="@style/Widget.Auxio.RecyclerView.Grid"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        app:layout_behavior="com.google.android.material.appbar.AppBarLayout$ScrollingViewBehavior"
+        android:clipToPadding="false"
+        android:paddingBottom="@dimen/token_space_2xl"
         tools:listitem="@layout/item_song" />
+
+    <LinearLayout
+        android:id="@+id/search_empty"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/token_space_2xl"
+        android:paddingBottom="@dimen/token_space_2xl"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <ImageView
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:alpha="0.65"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_search_24"
+            app:tint="?attr/colorOnSurfaceVariant" />
+
+        <TextView
+            android:id="@+id/search_empty_title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/token_space_md"
+            android:fontFamily="@font/misans_semibold"
+            android:gravity="center"
+            android:text="@string/lbl_search_empty_hint"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="@dimen/token_text_title_sm" />
+
+        <TextView
+            android:id="@+id/search_empty_subtitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/token_space_xs"
+            android:gravity="center"
+            android:text="@string/lng_search_empty_desc"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="@dimen/token_text_body_sm" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/search_empty_reset"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="@dimen/token_button_height"
+            android:layout_marginTop="@dimen/token_space_lg"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:maxLines="1"
+            android:paddingHorizontal="18dp"
+            android:singleLine="true"
+            android:text="@string/lbl_reset_filters"
+            android:visibility="gone"
+            app:cornerRadius="@dimen/token_radius_pill" />
+
+    </LinearLayout>
 
     </FrameLayout>
 

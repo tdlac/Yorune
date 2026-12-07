@@ -113,9 +113,11 @@ class ExoPlaybackStateHolder(
     private val lyricJob = Job()
     private val lyricScope = CoroutineScope(Dispatchers.Main + lyricJob)
     private var fetchLyricJob: Job? = null
+    private var prefetchLyricJob: Job? = null
     private var lyricTimerJob: Job? = null
     private var currentLyric: Lyric = Lyric()
     private var currentSongUid: org.oxycblt.musikr.Music.UID? = null
+    private var loadedLyricSongUid: org.oxycblt.musikr.Music.UID? = null
     private var lastLoggedLyricLine: LyricLine? = null
 
     /**
@@ -163,6 +165,12 @@ class ExoPlaybackStateHolder(
         playbackSettings.registerListener(this)
         imageSettings.registerListener(this)
         muteScope.launch { speakerMuteState.speakerAllowed.collect { updateSpeakerMute() } }
+        lyricScope.launch {
+            lyricRepository.currentLyric.collect { lyric ->
+                currentLyric = lyric ?: Lyric()
+                updateLyricLine(force = true)
+            }
+        }
         audioRouteMonitor.attach()
         onSongChanged(player.currentMediaItem?.song)
         updateLyricTimer(player.isPlaying)
@@ -172,6 +180,7 @@ class ExoPlaybackStateHolder(
     fun release() {
         recordProgress()
         saveJob.cancel()
+        prefetchLyricJob?.cancel()
         lyricJob.cancel()
         muteJob.cancel()
         audioRouteMonitor.release()
@@ -815,25 +824,76 @@ class ExoPlaybackStateHolder(
 
     private fun onSongChanged(song: Song?) {
         markListenStatsSong(song)
-        if (song?.uid == currentSongUid && fetchLyricJob?.isActive == true) return
-        currentSongUid = song?.uid
+        if (song == null) {
+            fetchLyricJob?.cancel()
+            prefetchLyricJob?.cancel()
+            currentSongUid = null
+            loadedLyricSongUid = null
+            currentLyric = Lyric()
+            lastLoggedLyricLine = null
+            _currentLyricLine.value = null
+            lyricRepository.clearCurrentLyric()
+            return
+        }
+        val requestedUid = song.uid
+        if (
+            requestedUid == currentSongUid &&
+                (fetchLyricJob?.isActive == true || loadedLyricSongUid == requestedUid)
+        ) {
+            return
+        }
+        currentSongUid = requestedUid
+        loadedLyricSongUid = null
         fetchLyricJob?.cancel()
+        prefetchLyricJob?.cancel()
         currentLyric = Lyric()
-        lyricRepository.updateCurrentLyric(null)
         lastLoggedLyricLine = null
         _currentLyricLine.value = null
-        lyricRepository.updateCurrentLine(null, null)
+        org.oxycblt.auxio.playback.PlaybackHistoryManager.recordSong(context, requestedUid)
 
-        if (song != null) {
-            org.oxycblt.auxio.playback.PlaybackHistoryManager.recordSong(context, song.uid)
-            fetchLyricJob =
-                lyricScope.launch {
-                    val lyric = lyricRepository.getLyric(song)
-                    currentLyric = lyric
-                    lyricRepository.updateCurrentLyric(lyric)
-                    updateLyricLine()
-                }
+        val cachedBundle = lyricRepository.getCachedBundle(song)
+        if (cachedBundle != null) {
+            loadedLyricSongUid = requestedUid
+            lyricRepository.setCurrentBundle(cachedBundle)
+            scheduleUpcomingLyricPrefetch(requestedUid)
+            return
         }
+
+        lyricRepository.beginLoading()
+        fetchLyricJob =
+            lyricScope.launch {
+                val bundle = lyricRepository.getLyricBundle(song)
+                if (currentSongUid == requestedUid) {
+                    loadedLyricSongUid = requestedUid
+                    lyricRepository.setCurrentBundle(bundle)
+                    scheduleUpcomingLyricPrefetch(requestedUid)
+                }
+            }
+    }
+
+    private fun scheduleUpcomingLyricPrefetch(activeUid: org.oxycblt.musikr.Music.UID) {
+        val count = player.mediaItemCount
+        val currentIdx = player.currentMediaItemIndex
+        if (count <= 0 || currentIdx < 0) return
+
+        val upcoming = mutableListOf<Song>()
+        for (offset in 1..2) {
+            val nextIdx = currentIdx + offset
+            if (nextIdx >= count) break
+            val nextSong = player.getMediaItemAt(nextIdx).song ?: continue
+            if (nextSong.uid != activeUid && lyricRepository.getCachedBundle(nextSong) == null) {
+                upcoming.add(nextSong)
+            }
+        }
+        if (upcoming.isEmpty()) return
+
+        prefetchLyricJob =
+            lyricScope.launch(Dispatchers.IO) {
+                for (nextSong in upcoming) {
+                    if (!isActive || currentSongUid != activeUid) break
+                    lyricRepository.prefetchLyricBundle(nextSong)
+                }
+            }
     }
 
     private fun updateLyricTimer(isPlaying: Boolean) {
@@ -892,14 +952,14 @@ class ExoPlaybackStateHolder(
         }
     }
 
-    private fun updateLyricLine() {
+    private fun updateLyricLine(force: Boolean = false) {
         val pos = player.currentPosition
         val idx = currentLyric.findCurrentLineIndex(pos)
         val currentLine = if (idx >= 0) currentLyric.lines[idx] else null
         val nextLine =
             if (idx >= 0 && idx + 1 < currentLyric.lines.size) currentLyric.lines[idx + 1] else null
 
-        if (currentLine != _currentLyricLine.value) {
+        if (force || currentLine != _currentLyricLine.value) {
             _currentLyricLine.value = currentLine
             lyricRepository.updateCurrentLine(currentLine, nextLine)
             if (currentLine != null && currentLine != lastLoggedLyricLine) {

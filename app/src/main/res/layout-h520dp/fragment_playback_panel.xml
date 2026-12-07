@@ -350,7 +350,7 @@
             android:minHeight="40dp"
             android:clickable="true"
             android:focusable="true"
-            app:cardCornerRadius="8dp"
+            app:cardCornerRadius="@dimen/token_radius_pill"
             app:cardElevation="0dp"
             app:strokeWidth="0dp"
             app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"

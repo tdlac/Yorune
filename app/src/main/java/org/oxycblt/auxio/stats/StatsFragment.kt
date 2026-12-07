@@ -422,8 +422,8 @@ class StatsFragment : ViewBindingFragment<FragmentStatsBinding>() {
         val shown =
             if (expandedBoard == board) rows.take(ListenStatsSnapshot.TOP_COUNT)
             else rows.take(BOARD_ROWS)
-        for (row in shown) {
-            container.addView(rankRow(row, metric, peak))
+        for ((idx, row) in shown.withIndex()) {
+            container.addView(rankRow(row, metric, peak, rank = idx + 1))
         }
         binding.statsBoardFooter.isVisible = rows.size > BOARD_ROWS
         binding.statsBoardFooter.setText(
@@ -515,8 +515,17 @@ class StatsFragment : ViewBindingFragment<FragmentStatsBinding>() {
     /**
      * Also draws the two source rows: a source is just a board entry whose label we already know.
      */
-    private fun rankRow(row: RankRow, metric: StatsMetric, peak: Int): View {
+    private fun rankRow(
+        row: RankRow,
+        metric: StatsMetric,
+        peak: Int,
+        rank: Int? = null,
+    ): View {
         val item = ItemStatsRankBinding.inflate(layoutInflater, null, false)
+        item.statsRankIndex.isVisible = rank != null
+        if (rank != null) {
+            item.statsRankIndex.text = rank.toString()
+        }
         item.statsRankTitle.text = row.title
         item.statsRankSubtitle.text = row.subtitle
         item.statsRankSubtitle.isVisible = row.subtitle.isNotBlank()

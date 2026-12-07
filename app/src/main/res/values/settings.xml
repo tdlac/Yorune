@@ -139,6 +139,19 @@
     <string name="set_key_notification_lyrics" translatable="false">auxio_notification_lyrics</string>
     <string name="set_key_notification_lyrics_override" translatable="false">auxio_notification_lyrics_override</string>
     <string name="set_key_notification_statusbar_lyrics" translatable="false">auxio_notification_statusbar_lyrics</string>
+    <string name="set_key_lyric_display_mode" translatable="false">auxio_lyric_display_mode</string>
+
+    <string-array name="entries_lyric_display_mode">
+        <item>@string/lbl_lyric_mode_bilingual</item>
+        <item>@string/lbl_lyric_mode_original</item>
+        <item>@string/lbl_lyric_mode_translation</item>
+    </string-array>
+
+    <integer-array name="values_lyric_display_mode">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </integer-array>
 
 
     <string-array name="entries_floating_lyrics_colors">

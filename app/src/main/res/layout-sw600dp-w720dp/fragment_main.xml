@@ -98,8 +98,17 @@
                 android:name="org.oxycblt.auxio.playback.PlaybackPanelFragment"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                app:layout_constraintEnd_toStartOf="@+id/queue_sheet"
+                app:layout_constraintEnd_toStartOf="@+id/playback_queue_divider"
+                app:layout_constraintHorizontal_weight="0.55"
                 app:layout_constraintStart_toStartOf="parent" />
+
+            <com.google.android.material.divider.MaterialDivider
+                android:id="@+id/playback_queue_divider"
+                android:layout_width="1dp"
+                android:layout_height="match_parent"
+                app:dividerColor="?attr/colorOutlineVariant"
+                app:layout_constraintEnd_toStartOf="@+id/queue_sheet"
+                app:layout_constraintStart_toEndOf="@+id/playback_panel_fragment" />
 
             <LinearLayout
                 android:id="@+id/queue_sheet"
@@ -107,11 +116,12 @@
                 android:layout_height="match_parent"
                 android:orientation="vertical"
                 app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toEndOf="@+id/playback_panel_fragment">
+                app:layout_constraintHorizontal_weight="0.45"
+                app:layout_constraintStart_toEndOf="@+id/playback_queue_divider">
 
                 <TextView
                     android:layout_width="match_parent"
-                    android:layout_height="64dp"
+                    android:layout_height="@dimen/size_touchable_large"
                     android:gravity="center"
                     android:text="@string/lbl_queue"
                     android:textAppearance="?attr/textAppearanceLabelLargeEmphasized"

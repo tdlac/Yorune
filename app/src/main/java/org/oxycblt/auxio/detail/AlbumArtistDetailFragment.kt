@@ -21,6 +21,7 @@ package org.oxycblt.auxio.detail
 import android.os.Bundle
 import android.view.LayoutInflater
 import androidx.core.view.isVisible
+import androidx.fragment.app.activityViewModels
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.recyclerview.widget.GridLayoutManager
@@ -38,6 +39,7 @@ import org.oxycblt.auxio.home.discover.DiscoverAlbumCardAdapter.SecondaryLine
 import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.music.formatArtistDuration
 import org.oxycblt.auxio.music.resolve
+import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.review.ReviewStore
 import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.util.getDimenPixels
@@ -46,6 +48,7 @@ import org.oxycblt.auxio.util.navigateSafe
 import org.oxycblt.auxio.webdav.doujin.CV_NAME_SPLIT
 import org.oxycblt.auxio.webdav.doujin.DoujinAggregator
 import org.oxycblt.auxio.webdav.doujin.DoujinMeta
+import org.oxycblt.auxio.webdav.doujin.SeriesResolver
 import org.oxycblt.auxio.webdav.doujin.cvNamesMatch
 import org.oxycblt.musikr.Album
 
@@ -56,6 +59,7 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
     @Inject lateinit var musicRepository: MusicRepository
 
     @Inject lateinit var reviewStore: ReviewStore
+    private val playbackModel: PlaybackViewModel by activityViewModels()
 
     private lateinit var albumAdapter: DiscoverAlbumCardAdapter
     private var tabBar: DetailTabBar? = null
@@ -105,7 +109,7 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
                     header.scaleY = 1f - 0.12f * outRatio
                     header.alpha = 1f - outRatio
                 }
-                val inRatio = max(ratio - 0.5f, 0f) * 2f
+                val inRatio = ((ratio - 0.72f) / 0.28f).coerceIn(0f, 1f)
                 binding.toolbar.titleContainer.apply {
                     alpha = inRatio
                     translationY = spacingSmall * (1f - inRatio)
@@ -116,6 +120,33 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
         binding.circleCover.bind(artist, group = true)
         albums = artist.explicitAlbums.toList()
         binding.circleAlbumCount.text = context.getPlural(R.plurals.fmt_album_count, albums.size)
+        val hasSongs = artist.songs.isNotEmpty() || albums.any { it.songs.isNotEmpty() }
+        binding.circlePlayButton.isEnabled = hasSongs
+        binding.circleShuffleButton.isEnabled = hasSongs
+        binding.circlePlayButton.setOnClickListener {
+            val cv = selectedCv
+            if (cv == null) {
+                playbackModel.play(artist)
+            } else {
+                val songs =
+                    albums
+                        .filter { album -> cvNamesOf(album).any { cvNamesMatch(it, cv) } }
+                        .flatMap { it.songs }
+                if (songs.isNotEmpty()) playbackModel.play(artist, songs)
+            }
+        }
+        binding.circleShuffleButton.setOnClickListener {
+            val cv = selectedCv
+            if (cv == null) {
+                playbackModel.shuffle(artist)
+            } else {
+                val songs =
+                    albums
+                        .filter { album -> cvNamesOf(album).any { cvNamesMatch(it, cv) } }
+                        .flatMap { it.songs }
+                if (songs.isNotEmpty()) playbackModel.shuffle(artist, songs)
+            }
+        }
 
         albumAdapter =
             DiscoverAlbumCardAdapter(reviewStore, SecondaryLine.CV) { album ->
@@ -191,7 +222,12 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
             binding?.circleProfileContent?.let { DetailProfile(requireContext(), it) } ?: return
         container.reset()
         val context = requireContext()
-        val series = LinkedHashMap<String, MutableList<Album>>()
+        val seriesIndex =
+            SeriesResolver.resolveIndex(
+                albums = albums,
+                referenceAlbums = musicRepository.library?.albums ?: albums,
+            )
+        val series = seriesIndex.groups
         val roster = LinkedHashMap<String, Int>()
         val years = LinkedHashMap<String, Int>()
         var durationMs = 0L
@@ -204,11 +240,7 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
                     val year = day.take(4)
                     years[year] = (years[year] ?: 0) + 1
                 }
-            val meta = metaOf(album) ?: continue
-            val seriesName = meta.seriesName.trim()
-            if (seriesName.isNotBlank()) {
-                series.getOrPut(seriesName) { mutableListOf() }.add(album)
-            }
+            metaOf(album) ?: continue
             for (cv in cvNamesOf(album).distinct()) {
                 roster[cv] = (roster[cv] ?: 0) + 1
             }
@@ -245,12 +277,12 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
 
         if (series.isNotEmpty()) {
             container.addHeading(getString(R.string.lbl_circle_series), series.size.toString())
-            for ((seriesName, works) in series) {
+            for (group in series) {
                 container.addGroupHeading(
-                    seriesName,
-                    context.getPlural(R.plurals.fmt_album_count, works.size),
+                    group.name,
+                    context.getPlural(R.plurals.fmt_album_count, group.albums.size),
                 )
-                for (album in works) {
+                for (album in group.albums) {
                     container.addEntry(
                         album.name.resolve(context),
                         album.profileDetailLine(),

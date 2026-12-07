@@ -50,12 +50,13 @@
         android:layout_height="match_parent"
         app:layout_behavior="com.google.android.material.appbar.AppBarLayout$ScrollingViewBehavior">
 
-        <androidx.recyclerview.widget.RecyclerView
+        <org.oxycblt.auxio.list.recycler.FastScrollRecyclerView
             android:id="@+id/home_module_results_list"
+            style="@style/Widget.Auxio.RecyclerView.Grid"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingBottom="@dimen/spacing_medium"
+            android:paddingBottom="@dimen/token_space_2xl"
             tools:listitem="@layout/item_album_grid" />
 
         <com.google.android.material.progressindicator.CircularProgressIndicator
@@ -80,6 +81,7 @@
                 style="@style/Widget.Auxio.TextView.Item.Secondary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="0dp"
                 android:gravity="center"
                 tools:text="@string/lbl_module_empty" />
 

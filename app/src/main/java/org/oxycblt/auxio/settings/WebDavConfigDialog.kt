@@ -268,7 +268,13 @@ class WebDavConfigDialog : ViewBindingMaterialDialogFragment<DialogWebdavBinding
             context = requireContext(),
             title = getString(R.string.lbl_cloud139_login),
             onTokenCaptured = { token ->
+                val wasEnabled =
+                    RemoteBackendMode.CLOUD139.key in webDavSettings.enabledCloudProviders
                 webDavSettings.saveCloud139WriteCredential(token)
+                webDavSettings.setCloudProviderEnabled(RemoteBackendMode.CLOUD139.key, true)
+                musicRepository.onCloudSourcesChanged(
+                    newlyEnabledMode = if (wasEnabled) null else RemoteBackendMode.CLOUD139
+                )
                 if (isAdded) {
                     requireBinding().webdavRootPath.text = webDavSettings.cloud139RootPath
                     applyModeUi(requireBinding())
@@ -279,7 +285,7 @@ class WebDavConfigDialog : ViewBindingMaterialDialogFragment<DialogWebdavBinding
     }
 
     private fun persistCurrentMode() {
-        webDavSettings.setBackendMode(selectedMode)
+        webDavSettings.setCloudProviderEnabled(selectedMode.key, true)
         if (selectedMode == RemoteBackendMode.CLOUD139 && webDavSettings.isCloud139Authorized) {
             val rootPath = requireBinding().webdavRootPath.text?.toString().orEmpty()
             webDavSettings.setCloud139RootPath(rootPath)
@@ -377,6 +383,8 @@ class WebDavConfigDialog : ViewBindingMaterialDialogFragment<DialogWebdavBinding
                 viewLifecycleOwner.lifecycleScope.launch {
                     val hadIdaasToken = webDavSettings.cloud139AccessToken.isNotBlank()
                     val remoteUnbound = cloud139Client.logout()
+                    webDavSettings.setCloudProviderEnabled(RemoteBackendMode.CLOUD139.key, false)
+                    musicRepository.onCloudSourcesChanged(clearedMode = RemoteBackendMode.CLOUD139)
                     if (isAdded) {
                         context?.showToast(
                             if (!hadIdaasToken || remoteUnbound) {
@@ -511,6 +519,7 @@ class WebDavConfigDialog : ViewBindingMaterialDialogFragment<DialogWebdavBinding
     }
 
     private fun saveChanges() {
+        val wasEnabled = selectedMode.key in webDavSettings.enabledCloudProviders
         persistCurrentMode()
         if (selectedMode == RemoteBackendMode.WEBDAV) {
             val binding = requireBinding()
@@ -519,6 +528,9 @@ class WebDavConfigDialog : ViewBindingMaterialDialogFragment<DialogWebdavBinding
             val password = binding.webdavPassword.text?.toString().orEmpty()
             webDavSettings.setCredentialsSync(url, username, password)
         }
+        musicRepository.onCloudSourcesChanged(
+            newlyEnabledMode = if (!wasEnabled) selectedMode else null
+        )
         context?.showToast(
             if (selectedMode == RemoteBackendMode.CLOUD139) {
                 R.string.msg_cloud139_saved
@@ -535,7 +547,7 @@ class WebDavConfigDialog : ViewBindingMaterialDialogFragment<DialogWebdavBinding
                 return
             }
             persistCurrentMode()
-            musicRepository.requestWebDavSync(forceRescan)
+            musicRepository.requestWebDavSync(forceRescan, targetMode = RemoteBackendMode.CLOUD139)
             return
         }
 
@@ -555,7 +567,8 @@ class WebDavConfigDialog : ViewBindingMaterialDialogFragment<DialogWebdavBinding
         binding.webdavUrlLayout.error = null
 
         webDavSettings.setCredentialsSync(url, username, password)
-        musicRepository.requestWebDavSync(forceRescan)
+        webDavSettings.setCloudProviderEnabled(RemoteBackendMode.WEBDAV.key, true)
+        musicRepository.requestWebDavSync(forceRescan, targetMode = RemoteBackendMode.WEBDAV)
     }
 
     private fun updateSyncStateUi(state: WebDavSyncState?) {

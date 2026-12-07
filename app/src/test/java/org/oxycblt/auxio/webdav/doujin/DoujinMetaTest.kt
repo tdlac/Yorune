@@ -509,13 +509,21 @@ class DoujinMetaTest {
         assertFalse(
             isOutdatedDoujinCacheLine(
                 NdJson.parseObject(
-                    """{"i":"RJ1","x":[["s","标题","正文"]],"z":$SECTIONS_GENERATION,"q":"original:RJ2","sv":"$SALE_STATUS_VINTAGE","ai":"$MODEL_PASS_VINTAGE","rv":$SERIES_ROSTER_VINTAGE,"gv":"$GENRES_VINTAGE"}"""
+                    """{"i":"RJ1","x":[["s","标题","正文"]],"z":$SECTIONS_GENERATION,"q":"original:RJ2","sv":"$SALE_STATUS_VINTAGE","ai":"$MODEL_PASS_VINTAGE","rv":$SERIES_ROSTER_VINTAGE,"gv":"$GENRES_VINTAGE","smv":"$SERIES_META_VINTAGE"}"""
                 )
             )
         )
         // 没有正文的专辑同样靠 q 判定，不能因为 z 是当次构建的戳就当它新。
         assertTrue(isOutdatedDoujinCacheLine(NdJson.parseObject("""{"i":"RJ1"}""")))
         assertFalse(
+            isOutdatedDoujinCacheLine(
+                NdJson.parseObject(
+                    """{"i":"RJ1","q":"none","sv":"$SALE_STATUS_VINTAGE","ai":"$MODEL_PASS_VINTAGE","gv":"$GENRES_VINTAGE","smv":"$SERIES_META_VINTAGE"}"""
+                )
+            )
+        )
+        // 缺少 smv 戳的旧缓存需要重读一次 dlsite.json 以捞出 series_id/series_override/orig_release_date
+        assertTrue(
             isOutdatedDoujinCacheLine(
                 NdJson.parseObject(
                     """{"i":"RJ1","q":"none","sv":"$SALE_STATUS_VINTAGE","ai":"$MODEL_PASS_VINTAGE","gv":"$GENRES_VINTAGE"}"""
@@ -544,7 +552,7 @@ class DoujinMetaTest {
         assertFalse(
             isOutdatedDoujinCacheLine(
                 NdJson.parseObject(
-                    """{"i":"RJ1","q":"self","sv":1,"ai":$MODEL_PASS_VINTAGE,"rv":$SERIES_ROSTER_VINTAGE,"gv":"$GENRES_VINTAGE"}"""
+                    """{"i":"RJ1","q":"self","sv":1,"ai":$MODEL_PASS_VINTAGE,"rv":$SERIES_ROSTER_VINTAGE,"gv":"$GENRES_VINTAGE","smv":"$SERIES_META_VINTAGE"}"""
                 )
             )
         )
@@ -568,7 +576,7 @@ class DoujinMetaTest {
         assertFalse(
             isOutdatedDoujinCacheLine(
                 NdJson.parseObject(
-                    """{"i":"RJ1","q":"none","sv":"$SALE_STATUS_VINTAGE","ai":"$MODEL_PASS_VINTAGE","gv":"$GENRES_VINTAGE"}"""
+                    """{"i":"RJ1","q":"none","sv":"$SALE_STATUS_VINTAGE","ai":"$MODEL_PASS_VINTAGE","gv":"$GENRES_VINTAGE","smv":"$SERIES_META_VINTAGE"}"""
                 )
             )
         )
@@ -637,6 +645,24 @@ class DoujinMetaTest {
                 sellerCircle = "Vue shell",
             )
         assertEquals("vueshell", meta.groupKey)
+    }
+
+    @Test
+    fun relationGroupKeyExcludesTranslationSellerAndLooseCvDoesNotCrossMatch() {
+        val translated =
+            meta(
+                productId = "RJ01335448",
+                origCircle = "",
+                origCircleNormkey = "",
+                sellerCircle = "大家一起来翻译",
+            )
+        assertEquals("", translated.relationGroupKey)
+
+        assertFalse(cvNamesLooselyMatch("不知火蓮", "蓮"))
+        assertFalse(cvNamesLooselyMatch("恋津田蓮也", "蓮"))
+        assertTrue(cvNamesLooselyMatch("蓮", "蓮"))
+        assertTrue(cvNamesLooselyMatch("六条银", "六条銀"))
+        assertTrue(cvNamesLooselyMatch("三橋渡(CV)", "三橋渡"))
     }
 
     @Test
@@ -746,6 +772,10 @@ class DoujinMetaTest {
                         DoujinSection(DoujinSectionKind.TRACKS, "", "01 本編\n02 free talk"),
                     ),
                 seriesWorksVintage = SERIES_ROSTER_VINTAGE,
+                seriesId = "SRI000001",
+                seriesOverride = "手改系列",
+                origProductId = "RJ294600",
+                origReleaseDate = "2019-12-20",
             )
         val encoded = encodeDoujinMeta(original)
         assertEquals(original, decodeDoujinMeta(NdJson.parseObject(encoded)))

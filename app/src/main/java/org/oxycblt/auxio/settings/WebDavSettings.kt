@@ -32,14 +32,26 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import org.oxycblt.auxio.R
 
-/** 远程曲库连接方式：默认保留原有 WebDAV（AList），新增跳过 AList 直连中国移动云盘官方 API。 */
+/** 远程曲库连接方式：支持 WebDAV（AList）、中国移动云盘官方 API 直连、夸克网盘直连与局域网 SMB / NAS 直连。 */
 enum class RemoteBackendMode(val key: String) {
     WEBDAV("webdav"),
-    CLOUD139("cloud139");
+    CLOUD139("cloud139"),
+    QUARK("quark"),
+    SMB("smb");
 
     companion object {
+        val DISPLAY_ORDER = listOf(CLOUD139, QUARK, WEBDAV, SMB)
+
         fun fromKey(raw: String?): RemoteBackendMode =
             entries.firstOrNull { it.key.equals(raw?.trim(), ignoreCase = true) } ?: WEBDAV
+
+        fun fromUrl(url: String?): RemoteBackendMode =
+            when {
+                org.oxycblt.auxio.webdav.cloud139.Cloud139Url.isCloud139Url(url) -> CLOUD139
+                org.oxycblt.auxio.webdav.quark.QuarkUrl.isQuarkUrl(url) -> QUARK
+                org.oxycblt.auxio.webdav.smb.SmbUrl.isSmbUrl(url) -> SMB
+                else -> WEBDAV
+            }
     }
 }
 
@@ -112,16 +124,102 @@ interface WebDavSettings : Settings<WebDavSettings.Listener> {
     /** Enable or disable a cloud provider in multi-source parallel mode. */
     fun setCloudProviderEnabled(providerKey: String, enabled: Boolean)
 
-    /**
-     * Whether the remote server is usable, which decides if library refreshes talk to WebDAV/Cloud139
-     * or to the device.
-     */
-    val isConfigured: Boolean
-        get() =
-            when (backendMode) {
-                RemoteBackendMode.CLOUD139 -> isCloud139Authorized
-                RemoteBackendMode.WEBDAV -> isWebDavConfigured
+    /** Whether [mode] has valid credentials/configuration. */
+    fun isModeConfigured(mode: RemoteBackendMode): Boolean =
+        when (mode) {
+            RemoteBackendMode.CLOUD139 -> isCloud139Authorized
+            RemoteBackendMode.WEBDAV -> isWebDavConfigured
+            RemoteBackendMode.QUARK -> isQuarkAuthorized
+            RemoteBackendMode.SMB -> isSmbConfigured
+        }
+
+    /** Ordered list of all currently enabled and configured cloud storage modes. */
+    val activeCloudModes: List<RemoteBackendMode>
+        get() {
+            val enabled = enabledCloudProviders
+            return RemoteBackendMode.DISPLAY_ORDER.filter { mode ->
+                mode.key in enabled && isModeConfigured(mode)
             }
+        }
+
+    /** Whether at least one enabled remote storage source is configured and usable. */
+    val isConfigured: Boolean
+        get() = activeCloudModes.isNotEmpty()
+
+    /** Quark Drive session cookie captured from WebView or pasted manually. */
+    val quarkCookie: String
+
+    /** Quark Drive root folder path (default "/"). */
+    val quarkRootPath: String
+
+    /** Cached Quark account nickname. */
+    val quarkNickname: String
+
+    /** Cached Quark VIP tier label (e.g. "88VIP" / "SVIP" / "普通用户"). */
+    val quarkVipLabel: String
+
+    /** Whether a usable Quark Drive cookie (`__puus` / `__pus`) is persisted. */
+    val isQuarkAuthorized: Boolean
+        get() =
+            org.oxycblt.auxio.webdav.quark.QuarkClient.normalizeCookie(quarkCookie) != null
+
+    /** Persist Quark Drive authorization cookie and account info. */
+    fun saveQuarkAuth(cookie: String, nickname: String = "", vipLabel: String = "")
+
+    /** Silently update Quark cookie when API responses return refreshed Set-Cookie values. */
+    fun updateQuarkCookie(cookie: String)
+
+    /** Update Quark root folder path (e.g. "/Music"). */
+    fun setQuarkRootPath(rootPath: String)
+
+    /** Clear Quark Drive authorization state. */
+    fun clearQuarkAuth()
+
+    /** SMB/NAS server host or LAN IP. */
+    val smbHost: String
+
+    /** SMB/NAS port (default 445). */
+    val smbPort: Int
+
+    /** SMB share name. */
+    val smbShare: String
+
+    /** Optional SMB domain/workgroup. */
+    val smbDomain: String
+
+    /** SMB username. */
+    val smbUsername: String
+
+    /** SMB password. */
+    val smbPassword: String
+
+    /** Whether to connect to SMB share as guest/anonymous. */
+    val smbGuest: Boolean
+
+    /** Root folder path inside SMB share (default "/"). */
+    val smbRootPath: String
+
+    /** Whether minimum SMB server & share parameters are configured. */
+    val isSmbConfigured: Boolean
+        get() = smbHost.trim().isNotEmpty() && smbShare.trim().isNotEmpty()
+
+    /** Persist SMB/NAS connection settings. */
+    fun saveSmbConfig(
+        host: String,
+        port: Int,
+        share: String,
+        username: String,
+        password: String,
+        domain: String = "",
+        guest: Boolean = false,
+        rootPath: String = "/",
+    )
+
+    /** Update SMB root folder path inside the configured share. */
+    fun setSmbRootPath(rootPath: String)
+
+    /** Clear SMB/NAS configuration. */
+    fun clearSmbConfig()
 
     /** Asynchronously save the WebDAV configuration. */
     suspend fun save(serverUrl: String, username: String, password: String)
@@ -165,8 +263,18 @@ data class WebDavConfig(
     val username: String = "",
     val password: String = "",
     val backendMode: RemoteBackendMode = RemoteBackendMode.WEBDAV,
+    val enabledCloudProviders: Set<String> = emptySet(),
     val cloud139RootPath: String = "/",
     val isCloud139Authorized: Boolean = false,
+    val quarkRootPath: String = "/",
+    val isQuarkAuthorized: Boolean = false,
+    val quarkNickname: String = "",
+    val quarkVipLabel: String = "",
+    val smbHost: String = "",
+    val smbPort: Int = 445,
+    val smbShare: String = "",
+    val smbRootPath: String = "/",
+    val isSmbConfigured: Boolean = false,
 )
 
 @Singleton
@@ -221,6 +329,48 @@ class WebDavSettingsImpl @Inject constructor(@ApplicationContext context: Contex
     override val cloud139PersonalHost: String
         get() = sharedPreferences.getString(KEY_CLOUD139_PERSONAL_HOST, "") ?: ""
 
+    override val quarkCookie: String
+        get() = sharedPreferences.getString(KEY_QUARK_COOKIE, "") ?: ""
+
+    override val quarkRootPath: String
+        get() =
+            (sharedPreferences.getString(KEY_QUARK_ROOT_PATH, "/") ?: "/")
+                .trim()
+                .ifEmpty { "/" }
+
+    override val quarkNickname: String
+        get() = sharedPreferences.getString(KEY_QUARK_NICKNAME, "") ?: ""
+
+    override val quarkVipLabel: String
+        get() = sharedPreferences.getString(KEY_QUARK_VIP_LABEL, "") ?: ""
+
+    override val smbHost: String
+        get() = sharedPreferences.getString(KEY_SMB_HOST, "") ?: ""
+
+    override val smbPort: Int
+        get() = sharedPreferences.getInt(KEY_SMB_PORT, 445).takeIf { it in 1..65535 } ?: 445
+
+    override val smbShare: String
+        get() = sharedPreferences.getString(KEY_SMB_SHARE, "") ?: ""
+
+    override val smbDomain: String
+        get() = sharedPreferences.getString(KEY_SMB_DOMAIN, "") ?: ""
+
+    override val smbUsername: String
+        get() = sharedPreferences.getString(KEY_SMB_USERNAME, "") ?: ""
+
+    override val smbPassword: String
+        get() = sharedPreferences.getString(KEY_SMB_PASSWORD, "") ?: ""
+
+    override val smbGuest: Boolean
+        get() = sharedPreferences.getBoolean(KEY_SMB_GUEST, false)
+
+    override val smbRootPath: String
+        get() =
+            (sharedPreferences.getString(KEY_SMB_ROOT_PATH, "/") ?: "/")
+                .trim()
+                .ifEmpty { "/" }
+
     override val wifiOnly: Boolean
         get() = sharedPreferences.getBoolean(keyWifiOnly, false)
 
@@ -243,8 +393,18 @@ class WebDavSettingsImpl @Inject constructor(@ApplicationContext context: Contex
             username = username,
             password = password,
             backendMode = backendMode,
+            enabledCloudProviders = enabledCloudProviders,
             cloud139RootPath = cloud139RootPath,
             isCloud139Authorized = isCloud139Authorized,
+            quarkRootPath = quarkRootPath,
+            isQuarkAuthorized = isQuarkAuthorized,
+            quarkNickname = quarkNickname,
+            quarkVipLabel = quarkVipLabel,
+            smbHost = smbHost,
+            smbPort = smbPort,
+            smbShare = smbShare,
+            smbRootPath = smbRootPath,
+            isSmbConfigured = isSmbConfigured,
         )
 
     private val _configFlow = MutableStateFlow(currentConfig())
@@ -339,27 +499,134 @@ class WebDavSettingsImpl @Inject constructor(@ApplicationContext context: Contex
             val inferred = linkedSetOf<String>()
             if (isCloud139Authorized) inferred.add(RemoteBackendMode.CLOUD139.key)
             if (isWebDavConfigured) inferred.add(RemoteBackendMode.WEBDAV.key)
+            if (isQuarkAuthorized) inferred.add(RemoteBackendMode.QUARK.key)
+            if (isSmbConfigured) inferred.add(RemoteBackendMode.SMB.key)
             return inferred
         }
 
     override fun setCloudProviderEnabled(providerKey: String, enabled: Boolean) {
-        val next = enabledCloudProviders.toMutableSet()
+        val next = HashSet(enabledCloudProviders)
         if (enabled) next.add(providerKey) else next.remove(providerKey)
+        val currentBackend = backendMode
         sharedPreferences.edit {
             putStringSet(KEY_ENABLED_PROVIDERS, next)
             if (enabled) {
-                if (providerKey == RemoteBackendMode.CLOUD139.key || providerKey == RemoteBackendMode.WEBDAV.key) {
+                val validProvider =
+                    RemoteBackendMode.entries.any { it.key == providerKey }
+                if (
+                    validProvider &&
+                        (currentBackend.key !in next || !isModeConfigured(currentBackend))
+                ) {
                     putString(KEY_BACKEND_MODE, providerKey)
                 }
-            } else if (backendMode.key == providerKey) {
+            } else if (currentBackend.key == providerKey) {
                 val fallback =
-                    next.firstOrNull {
-                        it == RemoteBackendMode.CLOUD139.key || it == RemoteBackendMode.WEBDAV.key
-                    }
+                    RemoteBackendMode.DISPLAY_ORDER.firstOrNull {
+                        it.key in next && isModeConfigured(it)
+                    } ?: RemoteBackendMode.DISPLAY_ORDER.firstOrNull { it.key in next }
                 if (fallback != null) {
-                    putString(KEY_BACKEND_MODE, fallback)
+                    putString(KEY_BACKEND_MODE, fallback.key)
                 }
             }
+        }
+        _configFlow.value = currentConfig()
+        listener?.onWebDavSettingsChanged()
+    }
+
+    override fun saveQuarkAuth(cookie: String, nickname: String, vipLabel: String) {
+        sharedPreferences.edit {
+            putString(KEY_QUARK_COOKIE, cookie.trim())
+            putString(KEY_QUARK_NICKNAME, nickname.trim())
+            putString(KEY_QUARK_VIP_LABEL, vipLabel.trim())
+        }
+        _configFlow.value = currentConfig()
+        listener?.onWebDavSettingsChanged()
+    }
+
+    override fun updateQuarkCookie(cookie: String) {
+        val trimmed = cookie.trim()
+        if (trimmed.isEmpty() || trimmed == quarkCookie) return
+        sharedPreferences.edit { putString(KEY_QUARK_COOKIE, trimmed) }
+    }
+
+    override fun setQuarkRootPath(rootPath: String) {
+        val normalized = org.oxycblt.auxio.webdav.quark.QuarkUrl.normalizeRootPath(rootPath)
+        sharedPreferences.edit { putString(KEY_QUARK_ROOT_PATH, normalized) }
+        _configFlow.value = currentConfig()
+        listener?.onWebDavSettingsChanged()
+    }
+
+    override fun clearQuarkAuth() {
+        sharedPreferences.edit {
+            remove(KEY_QUARK_COOKIE)
+            remove(KEY_QUARK_NICKNAME)
+            remove(KEY_QUARK_VIP_LABEL)
+        }
+        _configFlow.value = currentConfig()
+        listener?.onWebDavSettingsChanged()
+    }
+
+    override fun saveSmbConfig(
+        host: String,
+        port: Int,
+        share: String,
+        username: String,
+        password: String,
+        domain: String,
+        guest: Boolean,
+        rootPath: String,
+    ) {
+        val cleanHost = host.trim().removePrefix("smb://").trimEnd('/')
+        val cleanPort = port.takeIf { it in 1..65535 } ?: 445
+        val cleanShare = share.trim().trim('/', '\\')
+        val cleanDomain = domain.trim()
+        val cleanUser = username.trim()
+        val normalizedRoot =
+            rootPath.trim().replace('\\', '/').let { raw ->
+                when {
+                    raw.isEmpty() -> "/"
+                    raw.startsWith("/") -> raw
+                    else -> "/$raw"
+                }
+            }
+        sharedPreferences.edit {
+            putString(KEY_SMB_HOST, cleanHost)
+            putInt(KEY_SMB_PORT, cleanPort)
+            putString(KEY_SMB_SHARE, cleanShare)
+            putString(KEY_SMB_DOMAIN, cleanDomain)
+            putString(KEY_SMB_USERNAME, cleanUser)
+            putString(KEY_SMB_PASSWORD, password)
+            putBoolean(KEY_SMB_GUEST, guest)
+            putString(KEY_SMB_ROOT_PATH, normalizedRoot)
+        }
+        _configFlow.value = currentConfig()
+        listener?.onWebDavSettingsChanged()
+    }
+
+    override fun setSmbRootPath(rootPath: String) {
+        val normalized =
+            rootPath.trim().replace('\\', '/').let { raw ->
+                when {
+                    raw.isEmpty() -> "/"
+                    raw.startsWith("/") -> raw
+                    else -> "/$raw"
+                }
+            }
+        sharedPreferences.edit { putString(KEY_SMB_ROOT_PATH, normalized) }
+        _configFlow.value = currentConfig()
+        listener?.onWebDavSettingsChanged()
+    }
+
+    override fun clearSmbConfig() {
+        sharedPreferences.edit {
+            remove(KEY_SMB_HOST)
+            remove(KEY_SMB_PORT)
+            remove(KEY_SMB_SHARE)
+            remove(KEY_SMB_DOMAIN)
+            remove(KEY_SMB_USERNAME)
+            remove(KEY_SMB_PASSWORD)
+            remove(KEY_SMB_GUEST)
+            remove(KEY_SMB_ROOT_PATH)
         }
         _configFlow.value = currentConfig()
         listener?.onWebDavSettingsChanged()
@@ -387,7 +654,19 @@ class WebDavSettingsImpl @Inject constructor(@ApplicationContext context: Contex
                 key == KEY_CLOUD139_ROOT_PATH ||
                 key == KEY_CLOUD139_ACCESS_TOKEN ||
                 key == KEY_CLOUD139_WRITE_AUTH ||
-                key == KEY_ENABLED_PROVIDERS
+                key == KEY_QUARK_COOKIE ||
+                key == KEY_QUARK_ROOT_PATH ||
+                key == KEY_QUARK_NICKNAME ||
+                key == KEY_QUARK_VIP_LABEL ||
+                key == KEY_ENABLED_PROVIDERS ||
+                key == KEY_SMB_HOST ||
+                key == KEY_SMB_PORT ||
+                key == KEY_SMB_SHARE ||
+                key == KEY_SMB_DOMAIN ||
+                key == KEY_SMB_USERNAME ||
+                key == KEY_SMB_PASSWORD ||
+                key == KEY_SMB_GUEST ||
+                key == KEY_SMB_ROOT_PATH
         ) {
             _configFlow.value = currentConfig()
             listener.onWebDavSettingsChanged()
@@ -406,5 +685,17 @@ class WebDavSettingsImpl @Inject constructor(@ApplicationContext context: Contex
             "auxio_cloud139_credit_token_expires_at"
         private const val KEY_CLOUD139_WRITE_AUTH = "auxio_cloud139_write_auth"
         private const val KEY_CLOUD139_PERSONAL_HOST = "auxio_cloud139_personal_host"
+        const val KEY_QUARK_COOKIE = "auxio_quark_cookie"
+        const val KEY_QUARK_ROOT_PATH = "auxio_quark_root_path"
+        const val KEY_QUARK_NICKNAME = "auxio_quark_nickname"
+        const val KEY_QUARK_VIP_LABEL = "auxio_quark_vip_label"
+        const val KEY_SMB_HOST = "auxio_smb_host"
+        const val KEY_SMB_PORT = "auxio_smb_port"
+        const val KEY_SMB_SHARE = "auxio_smb_share"
+        const val KEY_SMB_DOMAIN = "auxio_smb_domain"
+        const val KEY_SMB_USERNAME = "auxio_smb_username"
+        const val KEY_SMB_PASSWORD = "auxio_smb_password"
+        const val KEY_SMB_GUEST = "auxio_smb_guest"
+        const val KEY_SMB_ROOT_PATH = "auxio_smb_root_path"
     }
 }

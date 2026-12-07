@@ -22,6 +22,7 @@
                 android:id="@+id/webdav_browser_toolbar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                app:navigationContentDescription="@string/lbl_back"
                 app:navigationIcon="@drawable/ic_back_24"
                 app:title="@string/lbl_webdav_browser" />
 
@@ -29,6 +30,7 @@
                 android:id="@+id/webdav_browser_search_toolbar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                app:navigationContentDescription="@string/lbl_back"
                 app:navigationIcon="@drawable/ic_back_24">
 
                 <LinearLayout
@@ -170,7 +172,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingBottom="88dp" />
+            android:paddingBottom="@dimen/token_playback_bar_clearance" />
 
         <LinearLayout
             android:id="@+id/webdav_browser_status_container"
@@ -187,6 +189,7 @@
                 style="@style/Widget.Auxio.TextView.Item.Secondary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="0dp"
                 android:gravity="center"
                 tools:text="WebDAV 未配置" />
 

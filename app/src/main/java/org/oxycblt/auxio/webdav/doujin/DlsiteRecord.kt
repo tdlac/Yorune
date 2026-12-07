@@ -45,6 +45,7 @@ internal object DlsiteRecord {
             "orig_circle_id",
             "orig_circle_source",
             "orig_product_id",
+            "orig_release_date",
             "series_id",
             "series_name",
             "series_source",

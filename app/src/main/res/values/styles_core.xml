@@ -70,6 +70,7 @@
         <item name="bottomSheetDragHandleStyle">@style/Widget.Auxio.BottomSheet.Handle</item>
 
         <!-- typography -->
+        <item name="android:fontFamily">@font/misans</item>
         <!-- some of it is non-standard because the default material typography isnt actually
         using emphasized styles when they are supposed to, and it just looks bad. -->
         <item name="textAppearanceDisplayLarge">@style/TextAppearance.Auxio.DisplayLarge</item>

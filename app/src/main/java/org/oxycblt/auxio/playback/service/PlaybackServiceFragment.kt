@@ -39,6 +39,8 @@ import org.oxycblt.auxio.playback.state.Progression
 import org.oxycblt.auxio.playback.state.QueueChange
 import org.oxycblt.auxio.webdav.cloud139.Cloud139Client
 import org.oxycblt.auxio.webdav.cloud139.Cloud139Url
+import org.oxycblt.auxio.webdav.quark.QuarkClient
+import org.oxycblt.auxio.webdav.quark.QuarkUrl
 import org.oxycblt.auxio.widgets.WidgetComponent
 import org.oxycblt.musikr.MusicParent
 import org.oxycblt.musikr.Song
@@ -53,6 +55,7 @@ private constructor(
     private val floatingLyricsManager: FloatingLyricsManager,
     private val sleepTimerState: org.oxycblt.auxio.playback.timer.SleepTimerState,
     private val cloud139Client: Cloud139Client,
+    private val quarkClient: QuarkClient,
     exoHolderFactory: ExoPlaybackStateHolder.Factory,
     sessionHolderFactory: MediaSessionHolder.Factory,
     widgetComponentFactory: WidgetComponent.Factory,
@@ -66,6 +69,7 @@ private constructor(
         private val floatingLyricsManager: FloatingLyricsManager,
         private val sleepTimerState: org.oxycblt.auxio.playback.timer.SleepTimerState,
         private val cloud139Client: Cloud139Client,
+        private val quarkClient: QuarkClient,
         private val exoHolderFactory: ExoPlaybackStateHolder.Factory,
         private val sessionHolderFactory: MediaSessionHolder.Factory,
         private val widgetComponentFactory: WidgetComponent.Factory,
@@ -80,6 +84,7 @@ private constructor(
                 floatingLyricsManager,
                 sleepTimerState,
                 cloud139Client,
+                quarkClient,
                 exoHolderFactory,
                 sessionHolderFactory,
                 widgetComponentFactory,
@@ -242,8 +247,13 @@ private constructor(
         val urls = selectQueuePrefetchUrls(queue, index)
         if (urls.isEmpty()) return
         cloud139PrefetchJob?.cancel()
+        val cloudUrls = urls.filter { Cloud139Url.isCloud139Url(it) }
+        val quarkUrls = urls.filter { QuarkUrl.isQuarkUrl(it) }
         cloud139PrefetchJob =
-            scope.launch(Dispatchers.IO) { cloud139Client.prefetchVirtualUrls(urls) }
+            scope.launch(Dispatchers.IO) {
+                if (cloudUrls.isNotEmpty()) cloud139Client.prefetchVirtualUrls(cloudUrls)
+                if (quarkUrls.isNotEmpty()) quarkClient.prefetchVirtualUrls(quarkUrls)
+            }
     }
 
     override fun onNewPlayback(
@@ -324,12 +334,12 @@ private constructor(
             val endAhead = (safeIndex + aheadCount).coerceAtMost(queue.lastIndex)
             for (i in (safeIndex + 1)..endAhead) {
                 val url = queue[i].uri.toString()
-                if (Cloud139Url.isCloud139Url(url)) result.add(url)
+                if (Cloud139Url.isCloud139Url(url) || QuarkUrl.isQuarkUrl(url)) result.add(url)
             }
             val startBehind = (safeIndex - behindCount).coerceAtLeast(0)
             for (i in (safeIndex - 1) downTo startBehind) {
                 val url = queue[i].uri.toString()
-                if (Cloud139Url.isCloud139Url(url)) result.add(url)
+                if (Cloud139Url.isCloud139Url(url) || QuarkUrl.isQuarkUrl(url)) result.add(url)
             }
             return result.toList()
         }

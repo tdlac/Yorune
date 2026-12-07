@@ -5,13 +5,13 @@
     android:layout_height="match_parent">
 
     <!-- The modules are the page's single scrolling surface, so the AppBar can lift on it. -->
-    <androidx.recyclerview.widget.RecyclerView
+    <org.oxycblt.auxio.list.recycler.AuxioRecyclerView
         android:id="@+id/home_module_recycler"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipToPadding="false"
-        android:paddingTop="8dp"
-        android:paddingBottom="88dp"
+        android:paddingTop="@dimen/token_space_sm"
+        android:paddingBottom="@dimen/token_space_2xl"
         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 
     <LinearLayout

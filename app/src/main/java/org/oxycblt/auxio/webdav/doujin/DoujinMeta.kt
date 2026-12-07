@@ -166,6 +166,13 @@ internal const val GENRES_VINTAGE = "3"
 internal const val SERIES_ROSTER_VINTAGE = 2
 
 /**
+ * Stamped on every cache line written after the phone started preserving `series_id`,
+ * `series_override`, `orig_product_id` and `orig_release_date` in the `dm` cache record.
+ * Lines written before this stamp re-fetch `dlsite.json` once to recover those fields.
+ */
+internal const val SERIES_META_VINTAGE = "1"
+
+/**
  * The DLsite record of one doujin audio work, as published by the material library's own
  * `dlsite.json`. Only the fields the detail page and the circle aggregations need are kept: the raw
  * API dump, the per-work `circle_works` list and the language editions stay on the PC, since
@@ -236,6 +243,14 @@ data class DoujinMeta(
     val customGenres: List<String> = emptyList(),
     /** DLsite 封面图地址；本地专辑没有 cover.jpg，靠它给实体挂封面。 */
     val coverUrl: String = "",
+    /** 官方系列主键（`series_id`），用于合并跨语言译制版与日文原版。 */
+    val seriesId: String = "",
+    /** 人工/PC 端手改的系列归属（`series_override`），非空时优先级最高。 */
+    val seriesOverride: String = "",
+    /** 日文原版作品号（`orig_product_id`），用于追溯日版发售日与同内容版本。 */
+    val origProductId: String = "",
+    /** 日文原版发售日（`orig_release_date`），用于统一系列时间线与排序。 */
+    val origReleaseDate: String = "",
 ) {
     /** The body as one run, for the surfaces that show it unsegmented. */
     val intro: String
@@ -309,6 +324,23 @@ data class DoujinMeta(
     val groupKey: String
         get() = origCircleNormkey.ifBlank { normalizeCircleKey(sellerCircle) }
 
+    /**
+     * 用于社团内系列/人物关系推理的归一化社团键：
+     * 优先使用原社团；若仅落入「大家一起来翻译」等翻译组卖方且未反查出原社团，返回空串，
+     * 避免不同原社团的译制版在同一个翻译组桶里互相触发人物/系列推断。
+     */
+    val relationGroupKey: String
+        get() {
+            if (origCircleNormkey.isNotBlank()) return origCircleNormkey
+            val seller = sellerCircle.trim()
+            if (seller.isEmpty() || TRANSLATION_CIRCLE_MARKERS.any { it in seller }) return ""
+            return normalizeCircleKey(seller)
+        }
+
+    /** 有效系列名：人工覆盖 `series_override` 优先，其次官方 `series_name`。 */
+    val effectiveSeriesName: String
+        get() = seriesOverride.trim().ifEmpty { seriesName.trim() }
+
     /** 中文资料 = 模型写的人物介绍，或阅读分块已被翻译为中文（不含日文假名）。 */
     val hasChineseIntro: Boolean
         get() =
@@ -337,17 +369,58 @@ fun splitCvNames(entries: List<String>): List<String> =
         .filter { it.isNotEmpty() }
         .distinct()
 
-/** 社团页的 CV 名册和本地专辑出自同一批抓取，归一化后相等即可。 */
+private val TRANSLATION_CIRCLE_MARKERS = listOf("大家一起来翻译", "みんなで翻訳")
+
+/** 社团页的 CV 名册和本地专辑出自同一批抓取，归一化并折叠异体字后相等即可。 */
 fun cvNamesMatch(entry: String, name: String): Boolean {
-    val key = normalizeCircleKey(entry)
-    return key.isNotEmpty() && key == normalizeCircleKey(name)
+    val a = foldCjkVariants(normalizeCircleKey(entry))
+    val b = foldCjkVariants(normalizeCircleKey(name))
+    return a.isNotEmpty() && a == b
 }
 
-/** 艺术家标签认的是 DLsite 写在 CV 栏里的名字，和本地标签未必一致（繁简、全半角、附注音、 只写了艺名的一部分），所以归一化之后还允许互相包含地认一次。 */
+/**
+ * 艺术家标签认的是 DLsite 写在 CV 栏里的名字，和本地标签可能在简繁/异体字、空白或括号附注上有差异
+ * （如 `六条銀` vs `六条银`、`三橋渡(CV)` vs `三橋渡`）。剥离括号附注并折叠简繁异体后要求精确相等，
+ * 严禁再用子串包含（否则 `蓮` 会误吞 `不知火蓮` / `恋津田蓮也`）。
+ */
 fun cvNamesLooselyMatch(entry: String, name: String): Boolean {
-    val a = normalizeCircleKey(entry)
-    val b = normalizeCircleKey(name)
-    return a.isNotEmpty() && b.isNotEmpty() && (a == b || a.contains(b) || b.contains(a))
+    val a = foldCjkVariants(normalizeCircleKey(stripCvAnnotation(entry)))
+    val b = foldCjkVariants(normalizeCircleKey(stripCvAnnotation(name)))
+    return a.isNotEmpty() && a == b
+}
+
+private fun stripCvAnnotation(value: String): String =
+    value.substringBefore('(').substringBefore('（').substringBefore('[').substringBefore('【').trim()
+
+/** 将常见人名/系列名中的繁体与日文新旧字体汉字折叠为简体，供实体归一化共用。 */
+internal fun foldCjkVariants(value: String): String =
+    buildString(value.length) {
+        for (c in value) {
+            append(CJK_VARIANT_MAP[c] ?: c)
+        }
+    }
+
+private const val CJK_VARIANT_PAIRS =
+    "宮宫瀬濑瀨濑戸户戶户觀观観观陽阳葉叶籠笼蒼苍櫻樱桜樱澤泽沢泽黒黑橋桥蓮莲邊边辺边島岛嶋岛濱浜浜浜廣广広广龍龙竜龙" +
+        "齊齐斉齐齋斋斎斋亞亚亜亚優优眞真國国學学淺浅瀧滝滝滝涼凉陸陆誠诚樹树輝辉聖圣藍蓝響响颯飒駿骏凜凛遙遥暁晓曉晓" +
+        "鈴铃銀银鐵铁鉄铁長长門门開开間间關关関关雲云電电風风飛飞馬马鳥鸟鶴鹤鷹鹰鳴鸣鳳凤麗丽華华萬万東东樂乐楽乐雙双" +
+        "發发発发變变変变夢梦實实実实寶宝將将專专専专對对対对導导師师張张強强愛爱慶庆憂忧憐怜應应応应懷怀懐怀戀恋" +
+        "戰战戦战時时會会條条來来楊杨楓枫極极榮荣栄荣樣样様样橫横權权権权歡欢歓欢歲岁歳岁歸归帰归氣气気气溫温滿满満满" +
+        "潔洁潤润濃浓濤涛靈灵霊灵點点熱热燈灯燦灿獨独獸兽獣兽現现瑤瑶環环畫画禮礼離离稱称穩稳穏稳紅红紀纪純纯紗纱" +
+        "細细紳绅紹绍終终組组結结絕绝絶绝絢绚統统絲丝繪绘絵绘經经経经綠绿緑绿維维綺绮綾绫綿绵緋绯緒绪線线緣缘縁缘" +
+        "編编練练織织繼继継继續续続续羅罗義义聰聪聲声聽听聴听臨临興兴艶艳豔艳藝艺芸艺節节藏藏蔵藏蘇苏蘭兰螢萤蛍萤" +
+        "衛卫裡里裏里見见親亲覺觉覚觉話话詩诗語语謙谦謹谨豐丰豊丰貞贞貴贵賀贺賢贤賴赖頼赖趙赵軒轩輕轻軽轻輪轮轉转転转" +
+        "達达連连進进遊游運运遠远遼辽鄉乡郷乡鄭郑醉醉酔醉銳锐鋭锐錦锦鐘钟鍾钟鎮镇鏡镜閃闪陰阴陳陈隱隐隠隐難难霧雾" +
+        "靜静韓韩韻韵順顺領领頭头顏颜顔颜願愿顧顾顯显顕显飄飘館馆舘馆騎骑驚惊髪发髮发魚鱼鮮鲜鴻鸿黃黄龜龟亀龟園园輩辈執执醫医護护員员"
+
+private val CJK_VARIANT_MAP: Map<Char, Char> by lazy {
+    HashMap<Char, Char>(CJK_VARIANT_PAIRS.length / 2).apply {
+        var i = 0
+        while (i + 1 < CJK_VARIANT_PAIRS.length) {
+            put(CJK_VARIANT_PAIRS[i], CJK_VARIANT_PAIRS[i + 1])
+            i += 2
+        }
+    }
 }
 
 /**
@@ -540,6 +613,10 @@ private fun doujinMetaFrom(json: Map<String, Any?>): Result<DoujinMeta> = runCat
         genres = doujinGenreList(json, "genres"),
         customGenres = doujinGenreList(json, "custom_genres"),
         coverUrl = json.str("cover_url").orEmpty(),
+        seriesId = json.str("series_id").orEmpty().trim().uppercase(),
+        seriesOverride = json.str("series_override").orEmpty().trim(),
+        origProductId = json.str("orig_product_id").orEmpty().trim().uppercase(),
+        origReleaseDate = json.str("orig_release_date").orEmpty().trim().take(10),
     )
 }
 
@@ -701,6 +778,19 @@ internal fun encodeDoujinMeta(meta: DoujinMeta): String {
         )
     }
     parts.add(djField("n", NdJson.quote(meta.seriesName)))
+    if (meta.seriesId.isNotBlank()) {
+        parts.add(djField("si", NdJson.quote(meta.seriesId)))
+    }
+    if (meta.seriesOverride.isNotBlank()) {
+        parts.add(djField("so", NdJson.quote(meta.seriesOverride)))
+    }
+    if (meta.origProductId.isNotBlank()) {
+        parts.add(djField("op", NdJson.quote(meta.origProductId)))
+    }
+    if (meta.origReleaseDate.isNotBlank()) {
+        parts.add(djField("or", NdJson.quote(meta.origReleaseDate)))
+    }
+    parts.add(djField("smv", NdJson.quote(SERIES_META_VINTAGE)))
     if (meta.coverUrl.isNotBlank()) {
         parts.add(djField("cu", NdJson.quote(meta.coverUrl)))
     }
@@ -824,6 +914,10 @@ internal fun decodeDoujinMeta(value: Any?): DoujinMeta? {
         genres = (map["ge"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
         customGenres = (map["cg"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
         coverUrl = map["cu"] as? String ?: "",
+        seriesId = (map["si"] as? String).orEmpty().trim().uppercase(),
+        seriesOverride = (map["so"] as? String).orEmpty().trim(),
+        origProductId = (map["op"] as? String).orEmpty().trim().uppercase(),
+        origReleaseDate = (map["or"] as? String).orEmpty().trim().take(10),
     )
 }
 
@@ -942,6 +1036,7 @@ internal fun isOutdatedDoujinCacheLine(value: Any?): Boolean {
         // GENRES_VINTAGE=2 学会了从作品页/日文原作回填空 genres，旧戳 1 的行也要重取一次（值比较，
         // 与 ai 一致——只判 null 会让 bump 永远不生效）。
         map["gv"]?.toString() != GENRES_VINTAGE ||
+        map["smv"]?.toString() != SERIES_META_VINTAGE ||
         rosterOutdated
 }
 

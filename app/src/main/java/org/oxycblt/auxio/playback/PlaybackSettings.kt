@@ -25,6 +25,7 @@ import javax.inject.Inject
 import org.oxycblt.auxio.IntegerTable
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.playback.lyrics.FloatingLyricsStyle
+import org.oxycblt.auxio.playback.lyrics.LyricDisplayMode
 import org.oxycblt.auxio.playback.lyrics.floatingLyricFontSizeDsFromLegacy
 import org.oxycblt.auxio.playback.lyrics.floatingLyricRgb
 import org.oxycblt.auxio.playback.lyrics.floatingLyricTextColorFromLegacyIndex
@@ -101,6 +102,8 @@ interface PlaybackSettings : Settings<PlaybackSettings.Listener> {
     var notificationLyricsOverride: Boolean
     /** Whether to broadcast lyrics through the miui status bar lyric protocol. */
     var notificationStatusbarBroadcast: Boolean
+    /** How multilingual lyric tracks are displayed when multiple sidecar files exist. */
+    var lyricDisplayMode: LyricDisplayMode
 
     interface Listener {
         /** Called when one of the ReplayGain configurations have changed. */
@@ -126,6 +129,9 @@ interface PlaybackSettings : Settings<PlaybackSettings.Listener> {
 
         /** Called when notification lyrics settings have changed. */
         fun onNotificationLyricsSettingsChanged() {}
+
+        /** Called when [lyricDisplayMode] has changed. */
+        fun onLyricDisplayModeChanged() {}
     }
 }
 
@@ -424,6 +430,21 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
             }
         }
 
+    override var lyricDisplayMode: LyricDisplayMode
+        get() =
+            LyricDisplayMode.fromIntCode(
+                sharedPreferences.getInt(
+                    getString(R.string.set_key_lyric_display_mode),
+                    LyricDisplayMode.BILINGUAL.intCode,
+                )
+            ) ?: LyricDisplayMode.BILINGUAL
+        set(value) {
+            sharedPreferences.edit {
+                putInt(getString(R.string.set_key_lyric_display_mode), value.intCode)
+                apply()
+            }
+        }
+
     override fun migrate() {
         // MusicMode was converted to PlaySong in 3.2.0
         fun Int.migrateMusicMode() =
@@ -536,6 +557,10 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
             getString(R.string.set_key_notification_statusbar_lyrics) -> {
                 L.d("Dispatching notification lyrics setting change")
                 listener.onNotificationLyricsSettingsChanged()
+            }
+            getString(R.string.set_key_lyric_display_mode) -> {
+                L.d("Dispatching lyric display mode change")
+                listener.onLyricDisplayModeChanged()
             }
         }
     }

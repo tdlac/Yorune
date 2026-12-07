@@ -61,7 +61,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:paddingStart="16dp"
-        android:paddingEnd="20dp"
+        android:paddingEnd="16dp"
         android:paddingTop="8dp"
         android:paddingBottom="12dp"
         app:layout_constraintTop_toTopOf="parent">
@@ -70,6 +70,7 @@
             android:id="@+id/btn_close_lyric"
             android:layout_width="44dp"
             android:layout_height="44dp"
+            android:alpha="0.68"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_down_24"
             android:contentDescription="@string/desc_collapse"
@@ -82,14 +83,14 @@
             android:id="@+id/fullscreen_title_container"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="44dp"
-            android:layout_marginEnd="40dp"
+            android:layout_marginHorizontal="8dp"
             android:orientation="vertical"
             android:gravity="center_vertical"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toEndOf="@id/btn_close_lyric"
+            app:layout_constraintEnd_toStartOf="@id/btn_lyric_language"
             app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintBottom_toBottomOf="parent">
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_goneMarginEnd="48dp">
 
             <TextView
                 android:id="@+id/fullscreen_title"
@@ -121,7 +122,62 @@
 
         </LinearLayout>
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_lyric_language"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/desc_lyric_language_switch"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:minHeight="30dp"
+            android:paddingHorizontal="11dp"
+            android:textAllCaps="false"
+            android:textColor="@color/playback_on_surface"
+            android:textSize="12sp"
+            android:visibility="gone"
+            app:backgroundTint="@color/playback_surface_high"
+            app:cornerRadius="15dp"
+            app:elevation="0dp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            tools:text="双语"
+            tools:visibility="visible" />
+
     </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- 加载中状态 -->
+    <LinearLayout
+        android:id="@+id/fullscreen_loading"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/fullscreen_controls"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/fullscreen_header">
+
+        <com.google.android.material.progressindicator.CircularProgressIndicator
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:indeterminate="true"
+            app:indicatorColor="@color/playback_on_surface_variant"
+            app:indicatorSize="28dp"
+            app:trackThickness="2.5dp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/token_space_md"
+            android:text="@string/lbl_loading_lyrics"
+            android:textColor="@color/playback_on_surface_variant"
+            android:textSize="@dimen/token_text_body" />
+
+    </LinearLayout>
 
     <!-- 空状态提示 -->
     <TextView
@@ -196,8 +252,8 @@
                 android:id="@+id/fullscreen_time_pos"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:alpha="0.82"
-                android:fontFamily="@font/inter_semibold"
+                android:alpha="0.56"
+                android:fontFamily="@font/misans_semibold"
                 android:fontFeatureSettings="tnum"
                 android:textColor="@color/playback_on_surface_variant"
                 android:textSize="12sp"
@@ -211,21 +267,23 @@
                 android:layout_width="38dp"
                 android:layout_height="38dp"
                 android:layout_marginEnd="20dp"
+                android:alpha="0.54"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/desc_skip_prev"
+                android:padding="9dp"
                 android:src="@drawable/ic_skip_previous_rounded_24"
                 app:layout_constraintBottom_toBottomOf="@id/fullscreen_play_pause"
                 app:layout_constraintEnd_toStartOf="@+id/fullscreen_play_pause"
                 app:layout_constraintTop_toTopOf="@id/fullscreen_play_pause"
-                app:tint="@color/playback_on_surface" />
+                app:tint="@color/playback_on_surface_variant" />
 
             <ImageButton
                 android:id="@+id/fullscreen_play_pause"
-                android:layout_width="46dp"
-                android:layout_height="46dp"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
                 android:background="@drawable/bg_lyrics_play_circle"
                 android:contentDescription="@string/desc_play_pause"
-                android:padding="10dp"
+                android:padding="11dp"
                 android:scaleType="fitCenter"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
@@ -239,20 +297,22 @@
                 android:layout_width="38dp"
                 android:layout_height="38dp"
                 android:layout_marginStart="20dp"
+                android:alpha="0.54"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/desc_skip_next"
+                android:padding="9dp"
                 android:src="@drawable/ic_skip_next_rounded_24"
                 app:layout_constraintBottom_toBottomOf="@id/fullscreen_play_pause"
                 app:layout_constraintStart_toEndOf="@+id/fullscreen_play_pause"
                 app:layout_constraintTop_toTopOf="@id/fullscreen_play_pause"
-                app:tint="@color/playback_on_surface" />
+                app:tint="@color/playback_on_surface_variant" />
 
             <TextView
                 android:id="@+id/fullscreen_time_dur"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:alpha="0.82"
-                android:fontFamily="@font/inter_semibold"
+                android:alpha="0.56"
+                android:fontFamily="@font/misans_semibold"
                 android:fontFeatureSettings="tnum"
                 android:textColor="@color/playback_on_surface_variant"
                 android:textSize="12sp"

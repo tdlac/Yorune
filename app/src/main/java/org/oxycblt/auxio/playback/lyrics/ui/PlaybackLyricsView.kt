@@ -52,16 +52,21 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleRes: Int = 0)
 
     private val rootContainer: View
     private val recyclerView: RecyclerView
+    private val loadingContainer: View
     private val emptyView: TextView
     private val closeButton: View
+    private val languageButton: com.google.android.material.button.MaterialButton
     private val layoutManager: LinearLayoutManager
     private val adapter: LyricAdapter
 
     private var currentLyric: Lyric? = null
+    private var lastCurrentLine: LyricLine? = null
+    private var isLoading = false
     private var isUserScrolling = false
     private lateinit var scrollController: LyricScrollController
 
     var onLyricClicked: ((LyricLine) -> Unit)? = null
+    var onLanguageButtonClicked: (() -> Unit)? = null
     var showCloseButton: Boolean = true
         set(value) {
             field = value
@@ -79,8 +84,11 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleRes: Int = 0)
 
         rootContainer = findViewById(R.id.lyrics_root_container)
         recyclerView = findViewById(R.id.lyrics_recycler)
+        loadingContainer = findViewById(R.id.lyrics_loading_container)
         emptyView = findViewById(R.id.lyrics_empty_view)
         closeButton = findViewById(R.id.lyrics_close_button)
+        languageButton = findViewById(R.id.lyrics_language_button)
+        languageButton.setOnClickListener { onLanguageButtonClicked?.invoke() }
 
         layoutManager = LinearLayoutManager(context, RecyclerView.VERTICAL, false)
         recyclerView.layoutManager = layoutManager
@@ -152,6 +160,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleRes: Int = 0)
         isFocusable = true
         setOnClickListener { onBackgroundClicked?.invoke() }
         rootContainer.setOnClickListener { onBackgroundClicked?.invoke() }
+        loadingContainer.setOnClickListener { onBackgroundClicked?.invoke() }
         emptyView.setOnClickListener { onBackgroundClicked?.invoke() }
         closeButton.setOnClickListener { onBackgroundClicked?.invoke() }
 
@@ -161,6 +170,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleRes: Int = 0)
         }
         setOnLongClickListener(longClickListener)
         rootContainer.setOnLongClickListener(longClickListener)
+        loadingContainer.setOnLongClickListener(longClickListener)
         emptyView.setOnLongClickListener(longClickListener)
 
         // 通过手势监听器捕获 RecyclerView 空白区域（如垂直 padding 或行间隙）的轻触单击与长按
@@ -221,8 +231,33 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleRes: Int = 0)
         invalidateOutline()
     }
 
-    fun setLyric(lyric: Lyric?) {
+    fun setLanguageBadge(label: String?) {
+        if (label.isNullOrBlank()) {
+            languageButton.isVisible = false
+        } else {
+            languageButton.text = label
+            languageButton.isVisible = true
+        }
+    }
+
+    fun setLoading(loading: Boolean) {
+        if (isLoading == loading) return
+        isLoading = loading
+        updateContentState()
+    }
+
+    private fun updateContentState() {
+        val hasLines = !currentLyric?.lines.isNullOrEmpty()
+        recyclerView.isVisible = hasLines
+        loadingContainer.isVisible = !hasLines && isLoading
+        emptyView.isVisible = !hasLines && !isLoading
+    }
+
+    fun setLyric(lyric: Lyric?, currentLine: LyricLine? = lastCurrentLine) {
         currentLyric = lyric
+        if (currentLine != null) {
+            lastCurrentLine = currentLine
+        }
         val lines = lyric?.lines
         Log.d("LyricUI", "setLyric called, lines size: ${lines?.size}, isNull: ${lyric == null}")
 
@@ -230,20 +265,25 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleRes: Int = 0)
             adapter.setHighlightedIndex(-1)
             scrollController.setHighlightedIndex(-1)
             adapter.submitList(emptyList())
-            recyclerView.isVisible = false
-            emptyView.isVisible = true
+            updateContentState()
             Log.d(
                 "LyricUI",
-                "Adapter item count: ${adapter.itemCount}, lines size: ${lines?.size} (empty state)",
+                "Adapter item count: ${adapter.itemCount}, lines size: ${lines?.size} (empty/loading state: isLoading=$isLoading)",
             )
         } else {
-            recyclerView.isVisible = true
-            emptyView.isVisible = false
+            updateContentState()
             adapter.submitList(ArrayList(lines)) {
                 Log.d(
                     "LyricUI",
                     "Adapter item count: ${adapter.itemCount}, lines size: ${lines.size}",
                 )
+                val targetLine = currentLine ?: lastCurrentLine
+                if (targetLine != null) {
+                    val idx = findLineIndex(lines, targetLine)
+                    if (idx >= 0) {
+                        applyHighlight(idx)
+                    }
+                }
                 if (!isUserScrolling) {
                     scrollToCurrentLine()
                 }
@@ -253,6 +293,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleRes: Int = 0)
     }
 
     fun setCurrentLine(line: LyricLine?) {
+        lastCurrentLine = line
         val lines = currentLyric?.lines
         if (lines.isNullOrEmpty() || line == null) {
             adapter.setHighlightedIndex(-1)
@@ -260,12 +301,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleRes: Int = 0)
             return
         }
 
-        val index =
-            lines.indexOf(line).takeIf { it >= 0 }
-                ?: lines
-                    .indexOfFirst { it.timeMs == line.timeMs && it.text == line.text }
-                    .takeIf { it >= 0 }
-                ?: lines.indexOfFirst { it.timeMs == line.timeMs }
+        val index = findLineIndex(lines, line)
 
         if (index >= 0) {
             if (adapter.getHighlightedIndex() == index) {
@@ -282,6 +318,14 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleRes: Int = 0)
             isUserScrolling = false
             scrollController.followTo(index) { applyHighlight(index) }
         }
+    }
+
+    private fun findLineIndex(lines: List<LyricLine>, line: LyricLine): Int {
+        return lines.indexOf(line).takeIf { it >= 0 }
+            ?: lines
+                .indexOfFirst { it.timeMs == line.timeMs && it.text == line.text }
+                .takeIf { it >= 0 }
+            ?: lines.indexOfFirst { it.timeMs == line.timeMs }
     }
 
     private fun applyHighlight(index: Int) {

@@ -18,7 +18,6 @@
  
 package org.oxycblt.auxio.detail
 
-import android.app.DatePickerDialog
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -37,7 +36,6 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.R as AppCompatR
-import androidx.appcompat.app.AlertDialog
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
@@ -51,16 +49,13 @@ import androidx.recyclerview.widget.LinearSmoothScroller
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.tabs.TabLayout
-import com.google.android.material.textfield.TextInputEditText
 import dagger.hilt.android.AndroidEntryPoint
-import java.time.LocalDate
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
 import org.oxycblt.auxio.R
-import org.oxycblt.auxio.databinding.DialogDoujinPaidBinding
 import org.oxycblt.auxio.databinding.FragmentDetailBinding
 import org.oxycblt.auxio.databinding.ItemDetailAlbumCardBinding
 import org.oxycblt.auxio.databinding.ItemExtraGroupBinding
@@ -111,9 +106,12 @@ import org.oxycblt.auxio.webdav.doujin.DoujinCharacter
 import org.oxycblt.auxio.webdav.doujin.DoujinFetchDialog
 import org.oxycblt.auxio.webdav.doujin.DoujinMeta
 import org.oxycblt.auxio.webdav.doujin.DoujinMetaLoader
+import org.oxycblt.auxio.webdav.doujin.DoujinPaidDialog
 import org.oxycblt.auxio.webdav.doujin.DoujinSectionKind
 import org.oxycblt.auxio.webdav.doujin.DoujinSeriesWork
 import org.oxycblt.auxio.webdav.doujin.DoujinTextDialogFragment
+import org.oxycblt.auxio.webdav.doujin.SeriesOrder
+import org.oxycblt.auxio.webdav.doujin.SeriesResolver
 import org.oxycblt.auxio.webdav.doujin.normalizeCircleKey
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Artist
@@ -701,6 +699,7 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
                         context = context,
                         authHeader = authHeader,
                         cloud139RootPath = webDavSettings.cloud139RootPath,
+                        quarkRootPath = webDavSettings.quarkRootPath,
                         serverRootUrl = webDavSettings.serverUrl,
                     )
                 isDetectingExtras = false
@@ -888,66 +887,37 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
 
     /**
      * 购买信息录入：写的是 dlsite.json 的 `paid_jpy` / `purchase_date`（都是受保护字段），
-     * 后续任何一次重抓都会原样保留，所以补资料不会把手填的钱冲掉。清空即回到 「按原价估算」，统计里会重新标成估算值。购入日期可以手输 yyyy-MM-dd， 也可以点行尾的日历图标弹选择器。
+     * 后续任何一次重抓都会原样保留，所以补资料不会把手填的钱冲掉。清空即回到 「按原价估算」，统计里会重新标成估算值。
      */
     private fun showPaidDialog(album: Album) {
         val meta = DoujinAggregator.metaOf(album) ?: return
-        val binding = DialogDoujinPaidBinding.inflate(layoutInflater)
-        binding.doujinPaidInput.setText(meta.paidJpy?.toString().orEmpty())
-        binding.doujinPaidInput.setSelection(binding.doujinPaidInput.text?.length ?: 0)
-        binding.doujinDateInput.setText(meta.purchaseDate.orEmpty())
-        binding.doujinDateInput.setOnClickListener {
-            showPurchaseDatePicker(binding.doujinDateInput)
-        }
-        val dialog =
-            MaterialAlertDialogBuilder(requireContext())
-                .setTitle(
-                    if (meta.paidJpy != null) {
-                        R.string.lbl_doujin_edit_paid_change
-                    } else {
-                        R.string.lbl_doujin_edit_paid
+        DoujinPaidDialog.show(
+            host = this,
+            meta = meta,
+            albumTitle = album.name.resolve(requireContext()),
+            paidPending = DoujinAggregator.isPaidPending(album),
+            onCommit = { paidJpy, purchaseDate ->
+                doujinMetaLoader.updatePaid(album, paidJpy, purchaseDate)
+            },
+            onCommitted = { result ->
+                when (result) {
+                    is DoujinMetaLoader.PaidUpdate.Saved -> {
+                        // 金额只影响本页的价格行与社团累计，重绑这一页即可，不必重建曲库
+                        updateAlbum(album)
+                        bindDoujinCard(album)
                     }
-                )
-                .setView(binding.root)
-                .setPositiveButton(R.string.lbl_save, null)
-                .setNeutralButton(R.string.lbl_doujin_clear_paid) { _, _ ->
-                    commitPaid(album, null, null, null)
+                    DoujinMetaLoader.PaidUpdate.Unreachable ->
+                        requireContext().showToast(R.string.msg_doujin_paid_unreachable)
+                    DoujinMetaLoader.PaidUpdate.Queued -> {
+                        updateAlbum(album)
+                        bindDoujinCard(album)
+                        requireContext().showToast(R.string.msg_doujin_paid_queued)
+                    }
+                    DoujinMetaLoader.PaidUpdate.Rejected ->
+                        requireContext().showToast(R.string.msg_doujin_paid_failed)
                 }
-                .setNegativeButton(R.string.lbl_cancel, null)
-                .show()
-        // 自己接管保存键：金额或日期非法时不关闭弹窗，用户能改完再存
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-            val raw =
-                binding.doujinPaidInput.text
-                    ?.toString()
-                    .orEmpty()
-                    .replace(",", "")
-                    .replace("¥", "")
-                    .trim()
-            val date = binding.doujinDateInput.text?.toString()?.trim().orEmpty()
-            if (date.isNotEmpty() && !PAID_DATE_SHAPE.matches(date)) {
-                binding.doujinDateInput.error = getString(R.string.msg_doujin_date_invalid)
-                return@setOnClickListener
-            }
-            binding.doujinDateInput.error = null
-            commitPaid(album, raw.toIntOrNull(), date.ifEmpty { null }, dialog)
-        }
-    }
-
-    /** 购入日期选择器：起点取输入框里已有的日期，选完按 yyyy-MM-dd 回填，仍可继续手改。 */
-    private fun showPurchaseDatePicker(field: TextInputEditText) {
-        val existing = field.text?.toString()?.trim().orEmpty()
-        val initial = runCatching { LocalDate.parse(existing) }.getOrNull() ?: LocalDate.now()
-        DatePickerDialog(
-                requireContext(),
-                { _, year, month, day ->
-                    field.setText("%04d-%02d-%02d".format(year, month + 1, day))
-                },
-                initial.year,
-                initial.monthValue - 1,
-                initial.dayOfMonth,
-            )
-            .show()
+            },
+        )
     }
 
     /** 云盘恢复后自动补写金额并立刻换掉「待同步」标记：去拉起 AList 再回来就是这一刻。 */
@@ -962,36 +932,6 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
             if (saved > 0) {
                 updateAlbum(album)
                 bindDoujinCard(album)
-            }
-        }
-    }
-
-    private fun commitPaid(
-        album: Album,
-        paidJpy: Int?,
-        purchaseDate: String?,
-        dialog: AlertDialog?,
-    ) {
-        viewLifecycleOwner.lifecycleScope.launch {
-            when (val result = doujinMetaLoader.updatePaid(album, paidJpy, purchaseDate)) {
-                is DoujinMetaLoader.PaidUpdate.Saved -> {
-                    // 金额只影响本页的价格行与社团累计，重绑这一页即可，不必重建曲库
-                    dialog?.dismiss()
-                    updateAlbum(album)
-                    bindDoujinCard(album)
-                }
-                // 云盘没开时是真写不进去，弹窗留着，用户把服务拉起来就能原地再点一次保存
-                DoujinMetaLoader.PaidUpdate.Unreachable ->
-                    requireContext().showToast(R.string.msg_doujin_paid_unreachable)
-                // 云盘没开时金额先存在手机上，等它恢复自动补写；弹窗可以关了
-                DoujinMetaLoader.PaidUpdate.Queued -> {
-                    dialog?.dismiss()
-                    updateAlbum(album)
-                    bindDoujinCard(album)
-                    requireContext().showToast(R.string.msg_doujin_paid_queued)
-                }
-                DoujinMetaLoader.PaidUpdate.Rejected ->
-                    requireContext().showToast(R.string.msg_doujin_paid_failed)
             }
         }
     }
@@ -1097,7 +1037,7 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
                     }
                 )
         )
-        content.detailName.textSize = if (hasCharacters) 14f else 17f
+        content.detailName.textSize = if (hasCharacters) 16f else 18f
         bindCvLine(meta)
         bindRelatedWorks(album, meta)
         // 旋转重建后 uid 键是空的，不能把恢复回来的语言态冲掉；只有真换了专辑才重置
@@ -1423,21 +1363,35 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
         content.albumRelatedWorks.isVisible = false
         content.albumSeries.isVisible = false
         if (meta == null) return
+        val libraryAlbums = (listOf(album) + musicRepository.library?.albums.orEmpty()).distinctBy { it.uid }
+        val seriesIndex = SeriesResolver.resolveIndex(libraryAlbums)
+        val resolvedSeries = seriesIndex.seriesOf(album)
         val albums =
-            (listOf(album) + musicRepository.library?.albums.orEmpty())
+            libraryAlbums
                 .mapNotNull { candidate ->
                     DoujinAggregator.metaOf(candidate)?.let { candidate to it }
                 }
                 .distinctBy { it.second.productId }
-                .sortedBy { it.second.releaseDate.ifBlank { "9999" } }
+                .sortedBy { (candidate, candidateMeta) ->
+                    (seriesIndex.japaneseReleaseDateOf(candidate) ?: candidateMeta.releaseDate).ifBlank {
+                        "9999"
+                    }
+                }
         val relations = albumWorkRelations(meta, albums.map { it.second })
         val localByProductId = albums.associateBy { it.second.productId }
         val officialWorks =
             meta.seriesWorks
                 .filter { it.productId != meta.productId }
-                .sortedBy { seriesOrderKey(it.title, it.releaseDate) }
-        if (meta.seriesName.isNotBlank()) {
-            content.albumSeries.text = getString(R.string.fmt_album_series, meta.seriesName)
+                .sortedBy {
+                    val localDate =
+                        localByProductId[it.productId]
+                            ?.let { (cand, _) -> seriesIndex.japaneseReleaseDateOf(cand) }
+                            .orEmpty()
+                    seriesOrderKey(it.title, localDate.ifBlank { it.releaseDate })
+                }
+        val seriesTitle = resolvedSeries?.name?.ifBlank { null } ?: meta.effectiveSeriesName
+        if (seriesTitle.isNotBlank()) {
+            content.albumSeries.text = getString(R.string.fmt_album_series, seriesTitle)
             content.albumSeries.isVisible = true
         }
         val officialIds = meta.seriesWorks.map { it.productId }.toSet()
@@ -1555,8 +1509,12 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
                     .filter { it.second.productId in visible }
                     .let { works ->
                         if (playSeries) {
-                            works.sortedBy {
-                                seriesOrderKey(it.second.title, it.second.releaseDate)
+                            works.sortedBy { (cand, candMeta) ->
+                                val jpDate =
+                                    seriesIndex.japaneseReleaseDateOf(cand).orEmpty().ifBlank {
+                                        candMeta.releaseDate
+                                    }
+                                seriesOrderKey(candMeta.title, jpDate)
                             }
                         } else works
                     }
@@ -1901,8 +1859,6 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
         const val TAB_SONGS = 0
         const val TAB_INFO = 1
         val DLISTE_PRODUCT_ID = Regex("(?:RJ|BJ)\\d{6,}")
-        // 购入日期只认 yyyy-MM-dd；别的写法直接报错，避免把半截日期写进 dlsite.json
-        val PAID_DATE_SHAPE = Regex("\\d{4}-\\d{2}-\\d{2}")
         const val NAME_MARK = "\u0000"
     }
 }
@@ -1919,39 +1875,14 @@ internal fun albumScrollPosition(
  * them the other way. The number in the title is the order the story is told in; works that carry
  * none sort after the numbered ones and keep their release date.
  */
-internal fun seriesOrdinal(title: String): Int {
-    val digits =
-        SERIES_ORDINAL.find(title)?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }
-            ?: return Int.MAX_VALUE
-    return digits
-        .map { if (it in '０'..'９') '0' + (it - '０') else it }
-        .joinToString("")
-        .toIntOrNull() ?: Int.MAX_VALUE
-}
+internal fun seriesOrdinal(title: String): Int = SeriesResolver.seriesOrdinal(title)
 
 /** Ⅱ marks a second part whose numbering restarts, so the part wins over the number inside it. */
-internal fun seriesPart(title: String): Int =
-    ROMAN_PARTS.indexOfFirst { it in title }.let { if (it < 0) 0 else it % PART_STRIDE + 1 }
+internal fun seriesPart(title: String): Int = SeriesResolver.seriesPart(title)
 
 /** Sort key for a shelf that is one series: the page's own part and number, then the store date. */
 internal fun seriesOrderKey(title: String, releaseDate: String): SeriesOrder =
-    SeriesOrder(seriesPart(title), seriesOrdinal(title), releaseDate.ifBlank { "9999" })
-
-internal data class SeriesOrder(val part: Int, val ordinal: Int, val releaseDate: String) :
-    Comparable<SeriesOrder> {
-    override fun compareTo(other: SeriesOrder) =
-        compareValuesBy(this, other, { it.part }, { it.ordinal }, { it.releaseDate })
-}
-
-private val SERIES_ORDINAL =
-    Regex(
-        "(?i)(?:\\bcase\\s*[.#]?\\s*([0-9０-９]+))" +
-            "|(?:\\bno[.'’]?\\s*([0-9０-９]+))" +
-            "|(?:\\bvol(?:ume)?\\.?\\s*([0-9０-９]+))" +
-            "|(?:第\\s*([0-9０-９]+)\\s*[話话回作部章弾])"
-    )
-private const val ROMAN_PARTS = "ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩⅰⅱⅲⅳⅴⅵⅶⅷⅸⅹ"
-private const val PART_STRIDE = 10
+    SeriesResolver.seriesOrderKey(title, releaseDate)
 
 private class AlbumContentAdapter(private val content: View) :
     RecyclerView.Adapter<RecyclerView.ViewHolder>() {

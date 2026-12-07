@@ -41,8 +41,11 @@ import kotlinx.coroutines.withContext
 import org.oxycblt.auxio.list.ListSettings
 import org.oxycblt.auxio.list.adapter.UpdateInstructions
 import org.oxycblt.auxio.playback.lyrics.Lyric
+import org.oxycblt.auxio.playback.lyrics.LyricBundle
+import org.oxycblt.auxio.playback.lyrics.LyricDisplayMode
 import org.oxycblt.auxio.playback.lyrics.LyricLine
 import org.oxycblt.auxio.playback.lyrics.LyricRepository
+import org.oxycblt.auxio.playback.lyrics.ResolvedLyric
 import org.oxycblt.auxio.playback.state.DeferredPlayback
 import org.oxycblt.auxio.playback.state.PlaybackCommand
 import org.oxycblt.auxio.playback.state.PlaybackStateManager
@@ -89,8 +92,20 @@ constructor(
     // LruCache rejects null values, so wrap nullable fallback results.
     private val coverAccentCache = LruCache<String, CachedCoverAccent>(64)
 
+    val isLyricsLoading: StateFlow<Boolean> = lyricRepository.isLoading
     val currentLyric: StateFlow<Lyric?> = lyricRepository.currentLyric
     val currentLyricLine: StateFlow<LyricLine?> = lyricRepository.currentLyricLine
+    val currentLyricBundle: StateFlow<LyricBundle> = lyricRepository.currentLyricBundle
+    val lyricDisplayMode: StateFlow<LyricDisplayMode> = lyricRepository.displayMode
+    val resolvedLyric: StateFlow<ResolvedLyric> = lyricRepository.resolvedLyric
+
+    fun setLyricDisplayMode(mode: LyricDisplayMode) {
+        lyricRepository.setDisplayMode(mode)
+    }
+
+    fun selectLyricTrack(trackId: String) {
+        lyricRepository.selectSingleTrack(trackId)
+    }
 
     /** Playback is silenced because the phone's own speaker is the only output available. */
     val isSpeakerMuted: StateFlow<Boolean> = speakerMuteState.muted

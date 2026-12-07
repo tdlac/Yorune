@@ -34,7 +34,7 @@
             android:orientation="vertical"
             android:paddingHorizontal="@dimen/token_space_xl"
             android:paddingTop="@dimen/token_space_md"
-            android:paddingBottom="96dp">
+            android:paddingBottom="@dimen/token_playback_bar_clearance_large">
 
             <!-- 多源并行状态摘要卡片 -->
             <org.oxycblt.auxio.ui.RoundModeMaterialCardView
@@ -63,7 +63,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:fontFamily="@font/inter_semibold"
+                            android:fontFamily="@font/misans_semibold"
                             android:textColor="?attr/colorOnSurface"
                             android:textSize="@dimen/token_text_title_sm"
                             tools:text="已启用 1 个云端存储源" />

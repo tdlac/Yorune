@@ -403,20 +403,27 @@ class VideoPlayerDialogFragment : DialogFragment() {
 
     private fun prefetchNeighborCloud139Videos(position: Int) {
         if (items.size <= 1) return
-        val urls = buildList {
-            for (offset in listOf(1, 2, -1)) {
-                val idx = position + offset
-                if (idx in items.indices) {
-                    val raw = items[idx].uri.toString()
-                    if (Cloud139Url.isCloud139Url(raw)) {
-                        add(raw)
-                    }
+        val cloudUrls = mutableListOf<String>()
+        val quarkUrls = mutableListOf<String>()
+        for (offset in listOf(1, 2, -1)) {
+            val idx = position + offset
+            if (idx in items.indices) {
+                val raw = items[idx].uri.toString()
+                if (Cloud139Url.isCloud139Url(raw)) {
+                    cloudUrls.add(raw)
+                } else if (org.oxycblt.auxio.webdav.quark.QuarkUrl.isQuarkUrl(raw)) {
+                    quarkUrls.add(raw)
                 }
             }
         }
-        if (urls.isNotEmpty()) {
+        if (cloudUrls.isNotEmpty() || quarkUrls.isNotEmpty()) {
             viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-                Cloud139Client.prefetchUrlsSuspend(urls)
+                if (cloudUrls.isNotEmpty()) {
+                    Cloud139Client.prefetchUrlsSuspend(cloudUrls)
+                }
+                if (quarkUrls.isNotEmpty()) {
+                    org.oxycblt.auxio.webdav.quark.QuarkClient.prefetchUrlsSuspend(quarkUrls)
+                }
             }
         }
     }
@@ -482,9 +489,11 @@ class VideoPlayerDialogFragment : DialogFragment() {
         val context = requireContext()
         val authHeader = mediaItem.authHeader ?: getWebDavAuthHeader()
         val isCloud139 = Cloud139Url.isCloud139Url(mediaItem.uri.toString())
+        val isQuark = org.oxycblt.auxio.webdav.quark.QuarkUrl.isQuarkUrl(mediaItem.uri.toString())
+        val isSmb = org.oxycblt.auxio.webdav.smb.SmbUrl.isSmbUrl(mediaItem.uri.toString())
         val dataSourceFactory: DataSource.Factory =
             when {
-                isCloud139 ->
+                isCloud139 || isQuark || isSmb ->
                     cloud139Factory
                         ?: WebDavDataSource.Factory(webDavSettings = webDavSettings).also {
                             cloud139Factory = it

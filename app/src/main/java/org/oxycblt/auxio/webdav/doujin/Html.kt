@@ -18,7 +18,7 @@
  
 package org.oxycblt.auxio.webdav.doujin
 
-import org.apache.commons.text.StringEscapeUtils
+import org.oxycblt.auxio.util.unescapeHtml4
 
 /**
  * One element of a DLsite page, or a `#text` leaf holding [data].
@@ -241,7 +241,7 @@ internal object Html {
             return
         }
         val leaf = HtmlNode(HtmlNode.TEXT_TAG)
-        leaf.data = StringEscapeUtils.unescapeHtml4(raw)
+        leaf.data = unescapeHtml4(raw)
         leaf.parent = parent
         parent.children.add(leaf)
     }
@@ -343,7 +343,7 @@ internal object Html {
                     value = inner.substring(valueStart, i)
                 }
             }
-            attrs[key] = StringEscapeUtils.unescapeHtml4(value)
+            attrs[key] = unescapeHtml4(value)
         }
         return Tag(name, attrs, selfClosing)
     }

@@ -10,10 +10,12 @@
 
     <TextView
         android:id="@+id/band_label"
-        style="@style/Widget.Auxio.TextView.Item.Primary"
-        android:layout_width="72dp"
+        android:layout_width="68dp"
         android:layout_height="wrap_content"
+        android:fontFeatureSettings="tnum"
         android:maxLines="1"
+        android:textAppearance="?attr/textAppearanceBodyMedium"
+        android:textColor="?attr/colorOnSurface"
         tools:text="910 Hz" />
 
     <com.google.android.material.slider.Slider
@@ -25,11 +27,13 @@
 
     <TextView
         android:id="@+id/band_level"
-        style="@style/Widget.Auxio.TextView.Item.Secondary"
-        android:layout_width="64dp"
+        android:layout_width="58dp"
         android:layout_height="wrap_content"
+        android:fontFeatureSettings="tnum"
         android:gravity="end"
         android:maxLines="1"
+        android:textAppearance="?attr/textAppearanceBodySmall"
+        android:textColor="?attr/colorOnSurfaceVariant"
         tools:text="+3 dB" />
 
 </LinearLayout>

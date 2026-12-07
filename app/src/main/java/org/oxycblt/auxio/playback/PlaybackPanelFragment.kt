@@ -62,6 +62,7 @@ import org.oxycblt.auxio.music.resolveNames
 import org.oxycblt.auxio.playback.lyrics.FloatingLyricsManager
 import org.oxycblt.auxio.playback.lyrics.LyricLine
 import org.oxycblt.auxio.playback.lyrics.ui.FullscreenLyricsDialog
+import org.oxycblt.auxio.playback.lyrics.ui.LyricTrackSheetDialog
 import org.oxycblt.auxio.playback.lyrics.ui.PlaybackLyricsView
 import org.oxycblt.auxio.playback.queue.QueueViewModel
 import org.oxycblt.auxio.playback.state.RepeatMode
@@ -129,6 +130,7 @@ class PlaybackPanelFragment :
             }
         }
     private var hasLyrics = false
+    private var isLyricsLoading = false
     private var lastPlayingState: Boolean? = null
 
     override fun onCreateBinding(inflater: LayoutInflater) =
@@ -197,15 +199,27 @@ class PlaybackPanelFragment :
                     }
                 }
                 launch {
+                    playbackModel.isLyricsLoading.collect { loading ->
+                        isLyricsLoading = loading
+                        views?.lyricsView?.setLoading(loading)
+                        updateLyricsEmptyState()
+                    }
+                }
+                launch {
                     playbackModel.currentLyric.collect { lyrics ->
                         Log.d(
                             "LyricUI",
                             "Observed lyric update, size: ${lyrics?.lines?.size}, isNull: ${lyrics == null}",
                         )
                         hasLyrics = lyrics != null && lyrics.lines.isNotEmpty()
-                        views?.lyricsView?.setLyric(lyrics)
+                        views?.lyricsView?.setLyric(lyrics, playbackModel.currentLyricLine.value)
                         updateLyricsEmptyState()
                         updateLiveLyric(playbackModel.currentLyricLine.value)
+                    }
+                }
+                launch {
+                    playbackModel.resolvedLyric.collect { resolved ->
+                        updateLyricsLanguageBadge(resolved)
                     }
                 }
                 launch {
@@ -422,6 +436,7 @@ class PlaybackPanelFragment :
                     { toggleLyrics(show = false) }
                 }
             onLyricsLongClicked = { showFullscreenLyrics() }
+            onLanguageButtonClicked = { showLyricTrackSheet() }
         }
         v.liveLyricLine?.setOnClickListener { showFullscreenLyrics() }
 
@@ -443,9 +458,12 @@ class PlaybackPanelFragment :
         playbackModel.pagerQueue.value.let(::updatePager)
 
         val currentLyrics = playbackModel.currentLyric.value
+        isLyricsLoading = playbackModel.isLyricsLoading.value
         hasLyrics = currentLyrics != null && currentLyrics.lines.isNotEmpty()
-        v.lyricsView?.setLyric(currentLyrics)
+        v.lyricsView?.setLoading(isLyricsLoading)
+        v.lyricsView?.setLyric(currentLyrics, playbackModel.currentLyricLine.value)
         v.lyricsView?.setCurrentLine(playbackModel.currentLyricLine.value)
+        updateLyricsLanguageBadge(playbackModel.resolvedLyric.value)
         updateLyricsEmptyState()
         updateLiveLyric(playbackModel.currentLyricLine.value)
         if (preset == PlaybackLayoutPreset.COVER_FIRST) {
@@ -461,6 +479,7 @@ class PlaybackPanelFragment :
         org.oxycblt.auxio.ui.Effect.cancel(v.lyricsView)
         org.oxycblt.auxio.ui.Effect.cancel(v.pager)
         org.oxycblt.auxio.ui.Effect.cancel(v.metaCard)
+        org.oxycblt.auxio.ui.Effect.cancel(v.playPause)
         v.topTitle?.let {
             it.isSelected = false
             org.oxycblt.auxio.ui.Effect.cancel(it)
@@ -497,6 +516,7 @@ class PlaybackPanelFragment :
         v.lyricsView?.onLyricClicked = null
         v.lyricsView?.onBackgroundClicked = null
         v.lyricsView?.onLyricsLongClicked = null
+        v.lyricsView?.onLanguageButtonClicked = null
         v.liveLyricLine?.setOnClickListener(null)
         baselineConstraints = null
         views = null
@@ -637,8 +657,9 @@ class PlaybackPanelFragment :
     private fun updateLyricsEmptyState() {
         val v = views ?: return
         if (activePreset != PlaybackLayoutPreset.LYRICS_FIRST) return
-        v.lyricsView?.isVisible = hasLyrics
-        v.lyricsEmptyContainer?.isVisible = !hasLyrics
+        val showLyricsView = hasLyrics || isLyricsLoading
+        v.lyricsView?.isVisible = showLyricsView
+        v.lyricsEmptyContainer?.isVisible = !showLyricsView
         if (hasLyrics) {
             v.lyricsView?.onShow()
         }
@@ -929,7 +950,7 @@ class PlaybackPanelFragment :
                 v.bottomActions?.let { row ->
                     row.isVisible = true
                     row.removeAllViews()
-                    val sizePx = dp(if (effectiveActions.size > 6) 36 else 40)
+                    val sizePx = dp(if (effectiveActions.size >= 7) 38 else 40)
                     val gapPx = dp(if (effectiveActions.size > 6) 2 else 6)
                     effectiveActions.forEachIndexed { index, action ->
                         val btn = getOrCreateActionButton(action, row)
@@ -954,8 +975,7 @@ class PlaybackPanelFragment :
             val sizePx =
                 dp(
                     when {
-                        effectiveActions.size >= 6 -> 36
-                        effectiveActions.size == 5 -> 38
+                        effectiveActions.size >= 7 -> 38
                         else -> 40
                     }
                 )
@@ -1024,10 +1044,18 @@ class PlaybackPanelFragment :
                 val maxTextWidth =
                     (bottomBar.width - actionsRow.width - badgeMargins - innerPadding - dp(2))
                         .coerceAtLeast(0)
-                audioSpecTiers.firstOrNull { candidate ->
-                    specView.paint.measureText(candidate) <= maxTextWidth
-                } ?: audioSpecTiers.last()
+                val fit =
+                    audioSpecTiers.firstOrNull { candidate ->
+                        specView.paint.measureText(candidate) <= maxTextWidth
+                    }
+                if (fit == null) {
+                    badge.isVisible = false
+                    return
+                }
+                badge.isVisible = true
+                fit
             } else {
+                badge.isVisible = true
                 audioSpecTiers.first()
             }
         if (specView.text?.toString() != chosen) {
@@ -1116,6 +1144,27 @@ class PlaybackPanelFragment :
         }
     }
 
+    private fun showLyricTrackSheet() {
+        if (!playbackModel.currentLyricBundle.value.hasMultipleTracks) return
+        if (childFragmentManager.findFragmentByTag(LyricTrackSheetDialog.TAG) == null) {
+            LyricTrackSheetDialog.newInstance()
+                .show(childFragmentManager, LyricTrackSheetDialog.TAG)
+        }
+    }
+
+    private fun updateLyricsLanguageBadge(
+        resolved: org.oxycblt.auxio.playback.lyrics.ResolvedLyric
+    ) {
+        val ctx = context ?: return
+        val badge =
+            if (playbackModel.currentLyricBundle.value.hasMultipleTracks) {
+                resolved.formatLanguageBadge(ctx)
+            } else {
+                null
+            }
+        views?.lyricsView?.setLanguageBadge(badge)
+    }
+
     private fun toggleLyrics(show: Boolean = !isLyricsShowing) {
         val preset = activePreset ?: return
         if (preset == PlaybackLayoutPreset.LYRICS_FIRST) {
@@ -1149,7 +1198,14 @@ class PlaybackPanelFragment :
         val pager = v.pager ?: return
         androidx.transition.TransitionManager.beginDelayedTransition(
             v.root,
-            androidx.transition.AutoTransition().apply { duration = 200L },
+            androidx.transition.ChangeBounds().apply {
+                duration =
+                    resources
+                        .getInteger(
+                            com.google.android.material.R.integer.m3_sys_motion_duration_short4
+                        )
+                        .toLong()
+            },
         )
         applyCoverFirstLayout()
         if (show) {

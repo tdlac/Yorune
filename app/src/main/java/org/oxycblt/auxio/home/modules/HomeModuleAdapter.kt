@@ -127,7 +127,7 @@ class HomeModuleAdapter(
                     if (layoutChanged) {
                         innerScrollStates.remove(module.id)
                     }
-                    val horizontalPadding = if (grid) 0 else carouselPadding
+                    val horizontalPadding = carouselPadding
                     binding.moduleRecycler.setPaddingRelative(
                         horizontalPadding,
                         binding.moduleRecycler.paddingTop,
@@ -220,7 +220,7 @@ class HomeModuleAdapter(
     }
 
     companion object {
-        private const val CAROUSEL_PADDING_DP = 10
+        private const val CAROUSEL_PADDING_DP = 12
         private const val MIN_GRID_SPAN = 2
         private const val MAX_GRID_SPAN = 6
 

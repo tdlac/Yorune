@@ -18,9 +18,6 @@
  
 package org.oxycblt.auxio.playback.lyrics.ui
 
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
-import android.animation.ValueAnimator
 import android.app.Dialog
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -33,8 +30,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
-import android.view.animation.DecelerateInterpolator
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
@@ -91,12 +88,13 @@ class FullscreenLyricsDialog : DialogFragment() {
     private lateinit var scrollController: LyricScrollController
     private var isUserScrolling = false
     private var isResumeVisible: Boolean? = null
+    private var isLyricsLoading = false
+    private var hasLyrics = false
 
     private val viewportPaddingReserve by lazy { (28 * resources.displayMetrics.density).toInt() }
 
     // 展开态全屏封面：独立层，点按/下滑收起。
     private var isCoverExpanded = false
-    private var coverAnimator: ValueAnimator? = null
 
     // 控制条静止淡化：播放时淡到低对比，任何触摸提亮并重新计时。
     private val fadeControlsRunnable = Runnable { fadeControls() }
@@ -174,18 +172,19 @@ class FullscreenLyricsDialog : DialogFragment() {
     }
 
     override fun onDestroyView() {
-        coverAnimator?.cancel()
-        coverAnimator = null
         _binding?.let {
             org.oxycblt.auxio.ui.Effect.cancel(it.coverExpandHost)
             org.oxycblt.auxio.ui.Effect.cancel(it.fullscreenControls)
             org.oxycblt.auxio.ui.Effect.cancel(it.fullscreenHeader)
             org.oxycblt.auxio.ui.Effect.cancel(it.btnLyricResume)
+            org.oxycblt.auxio.ui.Effect.cancel(it.fullscreenPlayPause)
         }
         lastPlayingState = null
         binding.root.removeCallbacks(fadeControlsRunnable)
         scrollController.release()
         isResumeVisible = null
+        isLyricsLoading = false
+        hasLyrics = false
         isCoverExpanded = false
         isControlsFaded = false
         _binding = null
@@ -222,14 +221,17 @@ class FullscreenLyricsDialog : DialogFragment() {
             )
         lyricAdapter.setAccent(colors.accent, plateFill)
 
-        // 只给圆形实心底色上主色，ripple 仍走 ?attr/colorControlHighlight。
+        // 沉浸歌词页核心任务是阅读歌词：播放/暂停键保持极低存在感的中性微透底，不用亮主色抢戏。
+        val onSurface = ContextCompat.getColor(requireContext(), R.color.playback_on_surface)
+        val subtleCircle =
+            ColorUtils.setAlphaComponent(onSurface, if (isNight) 22 else 16)
+        val subtleIcon = ColorUtils.setAlphaComponent(onSurface, if (isNight) 176 else 168)
         (binding.fullscreenPlayPause.background?.mutate() as? RippleDrawable)
             ?.findDrawableByLayerId(android.R.id.background)
-            ?.setTint(colors.accent)
-        binding.fullscreenPlayPause.imageTintList = ColorStateList.valueOf(colors.onAccent)
+            ?.setTint(subtleCircle)
+        binding.fullscreenPlayPause.imageTintList = ColorStateList.valueOf(subtleIcon)
 
-        binding.btnLyricResume.setTextColor(colors.accent)
-        binding.btnLyricResume.backgroundTintList =
+        val tint =
             ColorStateList.valueOf(
                 Color.argb(
                     if (isNight) 0x33 else 0x1F,
@@ -238,6 +240,10 @@ class FullscreenLyricsDialog : DialogFragment() {
                     Color.blue(colors.accentDim),
                 )
             )
+        binding.btnLyricResume.setTextColor(colors.accent)
+        binding.btnLyricResume.backgroundTintList = tint
+        binding.btnLyricLanguage.setTextColor(colors.accent)
+        binding.btnLyricLanguage.backgroundTintList = tint
     }
 
     private fun applySystemBarInsets() {
@@ -381,6 +387,13 @@ class FullscreenLyricsDialog : DialogFragment() {
 
         // 仅允许点击左上角关闭按钮退出沉浸
         binding.btnCloseLyric.setOnClickListener { dismiss() }
+        binding.btnLyricLanguage.setOnClickListener {
+            pokeControls()
+            if (childFragmentManager.findFragmentByTag(LyricTrackSheetDialog.TAG) == null) {
+                LyricTrackSheetDialog.newInstance()
+                    .show(childFragmentManager, LyricTrackSheetDialog.TAG)
+            }
+        }
 
         // 整页任何触摸都让控制条提亮并重新计时（展开态的触摸由展开层自己吞掉）
         binding.root.setOnTouchListener(
@@ -454,7 +467,7 @@ class FullscreenLyricsDialog : DialogFragment() {
         }
     }
 
-    /** 控制条淡入淡出：播放中静止 3s 后淡到 0.4，触摸/交互立即回 1 并重新计时；暂停时常亮。 只动 alpha，不改布局；淡化期间控件仍可点（命中不受影响）。 */
+    /** 播放中静止 2.5s 后淡化（底控 0.12、顶栏 0.16），触摸/交互用 FAST 立即唤醒回 1 并重新计时，静止退场用 SLOW 柔和消隐；暂停时常亮。 只动 alpha，不改布局；淡化期间控件仍可点（命中不受影响）。 */
     private fun scheduleControlsFade() {
         binding.root.removeCallbacks(fadeControlsRunnable)
         if (playbackModel.isPlaying.value && !isCoverExpanded) {
@@ -497,7 +510,30 @@ class FullscreenLyricsDialog : DialogFragment() {
                 launch { playbackModel.song.collectLatest { bindCover(it) } }
                 launch { playbackModel.durationMs.collectLatest { updateDuration(it) } }
 
+                launch {
+                    playbackModel.isLyricsLoading.collectLatest { loading ->
+                        isLyricsLoading = loading
+                        updateLyricVisibility()
+                    }
+                }
                 launch { playbackModel.currentLyric.collectLatest { updateLyric(it) } }
+                launch {
+                    playbackModel.resolvedLyric.collectLatest { resolved ->
+                        val ctx = context ?: return@collectLatest
+                        val badge =
+                            if (playbackModel.currentLyricBundle.value.hasMultipleTracks) {
+                                resolved.formatLanguageBadge(ctx)
+                            } else {
+                                null
+                            }
+                        if (badge.isNullOrBlank()) {
+                            binding.btnLyricLanguage.isVisible = false
+                        } else {
+                            binding.btnLyricLanguage.text = badge
+                            binding.btnLyricLanguage.isVisible = true
+                        }
+                    }
+                }
                 launch { playbackModel.currentLyricLine.collectLatest { updateCurrentLine(it) } }
                 launch { playbackModel.isPlaying.collectLatest { updatePlaying(it) } }
                 launch { playbackModel.positionDs.collectLatest { updatePosition(it) } }
@@ -545,11 +581,31 @@ class FullscreenLyricsDialog : DialogFragment() {
         }
     }
 
+    private fun updateLyricVisibility() {
+        val b = _binding ?: return
+        b.fullscreenLyricsRecycler.isVisible = hasLyrics
+        b.fullscreenLoading.isVisible = !hasLyrics && isLyricsLoading
+        b.fullscreenEmpty.isVisible = !hasLyrics && !isLyricsLoading
+    }
+
     private fun updateLyric(lyric: Lyric?) {
         val lines = lyric?.lines.orEmpty()
-        binding.fullscreenEmpty.isVisible = lines.isEmpty()
-        binding.fullscreenLyricsRecycler.isVisible = lines.isNotEmpty()
+        hasLyrics = lines.isNotEmpty()
+        updateLyricVisibility()
         lyricAdapter.submitList(lines) {
+            val currentLine = playbackModel.currentLyricLine.value
+            if (currentLine != null) {
+                val idx =
+                    lines
+                        .indexOfFirst {
+                            it.timeMs == currentLine.timeMs && it.text == currentLine.text
+                        }
+                        .takeIf { it >= 0 }
+                        ?: lines.indexOfFirst { it.timeMs == currentLine.timeMs }
+                if (idx >= 0) {
+                    applyHighlight(idx)
+                }
+            }
             if (!isUserScrolling) {
                 snapToHighlightedLine()
             }

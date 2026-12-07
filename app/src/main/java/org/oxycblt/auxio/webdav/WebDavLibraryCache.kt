@@ -42,12 +42,16 @@ import kotlinx.coroutines.withContext
 import okhttp3.Credentials
 import org.oxycblt.auxio.detail.extra.ExtraMediaItem
 import org.oxycblt.auxio.music.resolve
+import org.oxycblt.auxio.settings.RemoteBackendMode
 import org.oxycblt.auxio.settings.WebDavSettings
+import org.oxycblt.auxio.webdav.cloud139.Cloud139Url
 import org.oxycblt.auxio.webdav.doujin.DoujinMeta
 import org.oxycblt.auxio.webdav.doujin.decodeDoujinMeta
 import org.oxycblt.auxio.webdav.doujin.encodeDoujinMeta
 import org.oxycblt.auxio.webdav.doujin.isOutdatedDoujinCacheLine
 import org.oxycblt.auxio.webdav.doujin.isStaleDoujinCacheLine
+import org.oxycblt.auxio.webdav.quark.QuarkUrl
+import org.oxycblt.auxio.webdav.smb.SmbUrl
 import timber.log.Timber as L
 
 @Singleton
@@ -60,8 +64,62 @@ constructor(
     private val cacheFile: File
         get() = File(context.filesDir, CACHE_FILE_NAME)
 
-    /** 快速探测磁盘是否存在有效的 WebDAV 歌曲缓存，无需反序列化 NDJSON 文件。 流式扫描只要遇到首条歌曲记录（"t":"s"）即刻返回 true。 */
-    fun hasCachedLibrary(): Boolean {
+    private fun activeBackendMode(): RemoteBackendMode =
+        webDavSettings.backendMode ?: RemoteBackendMode.WEBDAV
+
+    /** 读取缓存文件记录的后端模式（缺失 `"bm"` 时按首条歌曲 URL 自动推断；多源缓存 `"multi"` 返回 null）。 */
+    fun cachedBackendMode(): RemoteBackendMode? {
+        val file = cacheFile
+        if (!file.exists() || file.length() == 0L) {
+            return null
+        }
+        return try {
+            BufferedReader(InputStreamReader(FileInputStream(file), StandardCharsets.UTF_8)).use {
+                reader ->
+                var firstLineParsed = false
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    if (!firstLineParsed) {
+                        firstLineParsed = true
+                        val header = runCatching { NdJson.parseObject(line) }.getOrNull()
+                        if (header != null && header.str("t") == REC_HEADER) {
+                            val bm = header.str("bm")?.takeIf { it.isNotBlank() }
+                            if (bm == HEADER_BM_MULTI) {
+                                return null
+                            }
+                            if (bm != null) {
+                                return RemoteBackendMode.fromKey(bm)
+                            }
+                        }
+                    }
+                    if (line.contains("\"t\":\"s\"")) {
+                        val rec = runCatching { NdJson.parseObject(line, LYRICS_KEY) }.getOrNull()
+                        val url = rec?.str("url").orEmpty()
+                        if (url.isNotEmpty()) {
+                            return RemoteBackendMode.fromUrl(url)
+                        }
+                    }
+                }
+                null
+            }
+        } catch (e: Throwable) {
+            L.e(e, "Failed to inspect cached backend mode")
+            null
+        }
+    }
+
+    /** 磁盘缓存所属后端模式是否与当前激活模式不一致（多源模式已兼容共存，固定返回 false）。 */
+    fun isCacheBackendMismatch(): Boolean = false
+
+    /**
+     * 快速探测磁盘是否存在有效的云端歌曲缓存，无需反序列化全库。
+     *
+     * @param modes 指定检测的云端源集合；为 null 时只要存在任意源歌曲即返回 true。
+     */
+    fun hasCachedLibrary(modes: Set<RemoteBackendMode>? = null): Boolean {
+        if (modes != null && modes.isEmpty()) {
+            return false
+        }
         val file = cacheFile
         if (!file.exists() || file.length() == 0L) {
             return false
@@ -71,7 +129,15 @@ constructor(
                 reader ->
                 while (true) {
                     val line = reader.readLine() ?: break
-                    if (line.contains("\"t\":\"s\"")) {
+                    if (!line.contains("\"t\":\"s\"")) {
+                        continue
+                    }
+                    if (modes == null) {
+                        return true
+                    }
+                    val rec = runCatching { NdJson.parseObject(line, LYRICS_KEY) }.getOrNull()
+                    val url = rec?.str("url").orEmpty()
+                    if (url.isNotEmpty() && RemoteBackendMode.fromUrl(url) in modes) {
                         return true
                     }
                 }
@@ -127,12 +193,72 @@ constructor(
         urlAliases[newUrl] = urlAliases[oldUrl] ?: oldUrl
     }
 
-    suspend fun saveLibrary(library: WebDavLibrary) =
+    private data class PreservedRecords(
+        val albumLinesByKey: Map<String, String>,
+        val songLines: List<String>,
+        val songUrls: Set<String>,
+    )
+
+    private fun collectPreservedRecords(
+        sourceFile: File,
+        replacedModes: Set<RemoteBackendMode>,
+    ): PreservedRecords {
+        if (!sourceFile.exists() || sourceFile.length() == 0L || !isLineDelimitedCache(sourceFile)) {
+            return PreservedRecords(emptyMap(), emptyList(), emptySet())
+        }
+        val allAlbumLines = LinkedHashMap<String, String>()
+        val neededAlbumKeys = HashSet<String>()
+        val keptSongLines = ArrayList<String>()
+        val keptSongUrls = HashSet<String>()
+
+        BufferedReader(InputStreamReader(FileInputStream(sourceFile), StandardCharsets.UTF_8)).use {
+            reader ->
+            while (true) {
+                val line = reader.readLine() ?: break
+                if (line.isBlank()) continue
+                when {
+                    line.contains("\"t\":\"a\"") -> {
+                        val rec = runCatching { NdJson.parseObject(line) }.getOrNull() ?: continue
+                        val k = rec.str("k") ?: continue
+                        allAlbumLines[k] = line
+                    }
+                    line.contains("\"t\":\"s\"") -> {
+                        val rec =
+                            runCatching { NdJson.parseObject(line, LYRICS_KEY) }.getOrNull()
+                                ?: continue
+                        val url = rec.str("url") ?: continue
+                        val mode = RemoteBackendMode.fromUrl(url)
+                        if (mode !in replacedModes) {
+                            keptSongLines.add(line)
+                            keptSongUrls.add(url)
+                            rec.str("ak")?.let { neededAlbumKeys.add(it) }
+                        }
+                    }
+                }
+            }
+        }
+        val filteredAlbums = LinkedHashMap<String, String>()
+        for (k in neededAlbumKeys) {
+            allAlbumLines[k]?.let { filteredAlbums[k] = it }
+        }
+        return PreservedRecords(filteredAlbums, keptSongLines, keptSongUrls)
+    }
+
+    suspend fun saveLibrary(
+        library: WebDavLibrary,
+        replacedModes: Set<RemoteBackendMode>? = null,
+    ) =
         withContext(Dispatchers.IO) {
             saveMutex.withLock {
                 val tempFile = File(context.filesDir, "$CACHE_FILE_NAME.tmp")
                 val sourceFile = cacheFile
                 val hasSource = sourceFile.exists() && sourceFile.length() > 0L
+                val preserved =
+                    if (hasSource && replacedModes != null) {
+                        collectPreservedRecords(sourceFile, replacedModes)
+                    } else {
+                        PreservedRecords(emptyMap(), emptyList(), emptySet())
+                    }
                 // 先确认歌词位置拿得到再动手：[writeRecords] 自己会去同一份快照取 passthrough，
                 // 所以这里只负责「取不到就别写」，不负责把数据源递给谁。
                 val sourceIndex = if (hasSource) lyricsIndexFor(sourceFile) else null
@@ -149,25 +275,42 @@ constructor(
                 try {
                     FileOutputStream(tempFile).use { fos ->
                         BufferedWriter(OutputStreamWriter(fos, StandardCharsets.UTF_8)).use { bw ->
-                            writeRecords(bw, library)
+                            writeRecords(
+                                out = bw,
+                                library = library,
+                                preservedAlbumLines = preserved.albumLinesByKey,
+                                preservedSongLines = preserved.songLines,
+                            )
                         }
                     }
-                    // 写完先在新版文件上把歌词位置取一遍，同时当一次验收：上一版有歌词、这一版一个都没有，
-                    // 说明搬运那一步整体坏了（位置表空、url 对不上都长这样）。旧文件此刻还没动，退出去就是
-                    // 白跑一轮；换上去就等于把整库正文抹掉。这一遍扫描本来就是保存后第一次读歌词要付的，
-                    // 在这里付掉还能把新文件的快照一起备好。
+                    // 写完先在新版文件上把歌词位置取一遍，同时当一次验收：如果上一版里有「本次仍写入
+                    // 的那些歌」的歌词、这一版却一个都没有，说明搬运那一步整体坏了。
                     val freshSpans = rebuildLyricsIndex(tempFile)
-                    if (
-                        sourceIndex != null &&
-                            sourceIndex.spans.isNotEmpty() &&
-                            freshSpans.isEmpty()
-                    ) {
-                        L.e(
-                            "Skipped WebDAV cache save: previous file held ${sourceIndex.spans.size} cached " +
-                                "lyrics, the new one holds none"
-                        )
-                        tempFile.delete()
-                        return@withContext
+                    if (sourceIndex != null && sourceIndex.spans.isNotEmpty() && freshSpans.isEmpty()) {
+                        val shouldBlock =
+                            if (replacedModes == null) {
+                                true
+                            } else {
+                                val expectedLyricKeys =
+                                    HashSet<String>(library.songs.size + preserved.songUrls.size)
+                                for (song in library.songs) {
+                                    val u = song.uri.toString()
+                                    expectedLyricKeys.add(aliasesAtStart[u] ?: u)
+                                }
+                                expectedLyricKeys.addAll(preserved.songUrls)
+                                sourceIndex.spans.keys.any {
+                                    RemoteBackendMode.fromUrl(it) !in replacedModes ||
+                                        it in expectedLyricKeys
+                                }
+                            }
+                        if (shouldBlock) {
+                            L.e(
+                                "Skipped WebDAV cache save: previous file held relevant cached " +
+                                    "lyrics, the new one holds none"
+                            )
+                            tempFile.delete()
+                            return@withContext
+                        }
                     }
 
                     if (!tempFile.renameTo(cacheFile)) {
@@ -179,7 +322,7 @@ constructor(
                     // 新文件里正文已经挂在新网址名下了，留着这些对应关系只会把下一次读指回旧偏移。
                     aliasesAtStart.keys.forEach { urlAliases.remove(it) }
                     L.d(
-                        "Saved ${library.songs.size} WebDAV songs to local cache ($CACHE_FILE_NAME), " +
+                        "Saved ${library.songs.size} + ${preserved.songLines.size} preserved remote songs to local cache ($CACHE_FILE_NAME), " +
                             "carried ${aliasesAtStart.size} self-healed URLs"
                     )
                 } catch (e: Throwable) {
@@ -191,7 +334,22 @@ constructor(
             }
         }
 
-    fun writeRecords(out: BufferedWriter, library: WebDavLibrary) {
+    fun writeRecords(
+        out: BufferedWriter,
+        library: WebDavLibrary,
+        preservedAlbumLines: Map<String, String> = emptyMap(),
+        preservedSongLines: List<String> = emptyList(),
+    ) {
+        val involvedModes = HashSet<RemoteBackendMode>()
+        for (song in library.songs) {
+            involvedModes.add(RemoteBackendMode.fromUrl(song.uri.toString()))
+        }
+        val headerBm =
+            when {
+                involvedModes.size > 1 || preservedSongLines.isNotEmpty() -> HEADER_BM_MULTI
+                involvedModes.size == 1 -> involvedModes.first().key
+                else -> activeBackendMode().key
+            }
         out.write(
             "{" +
                 field("t", quote(REC_HEADER)) +
@@ -201,6 +359,8 @@ constructor(
                 field("savedAt", System.currentTimeMillis().toString()) +
                 "," +
                 field("rev", CURRENT_METADATA_REV.toString()) +
+                "," +
+                field("bm", quote(headerBm)) +
                 "}"
         )
         out.newLine()
@@ -263,6 +423,14 @@ constructor(
             out.newLine()
         }
 
+        // 保留来自未参与本次保存的云端源的专辑记录
+        for ((key, albumLine) in preservedAlbumLines) {
+            if (visitedClusterKeys.add(key)) {
+                out.write(albumLine)
+                out.newLine()
+            }
+        }
+
         // 内存里没有歌词的那些歌，落盘时从上一版文件按 span 原样搬过来。数据源在这里自己取，
         // 不做成参数：调用方「忘了传 fallback」等于静默丢掉 27MB，而这种错误不会留下任何症状。
         val passthrough = openLyricsPassthrough()
@@ -270,6 +438,10 @@ constructor(
             for (song in library.songs) {
                 val clusterKey = clusterKeyOf(song)
                 out.write(songRecordLine(song, clusterKey, passthrough))
+                out.newLine()
+            }
+            for (songLine in preservedSongLines) {
+                out.write(songLine)
                 out.newLine()
             }
         } finally {
@@ -905,8 +1077,20 @@ constructor(
         return fileInfo to meta
     }
 
-    suspend fun loadCachedMap(): Map<String, Pair<WebDavFileInfo, WebDavParsedMetadata>> {
-        return loadCachedEntries().associateBy { it.first.url }
+    suspend fun loadCachedMap(
+        modes: Set<RemoteBackendMode>? = null
+    ): Map<String, Pair<WebDavFileInfo, WebDavParsedMetadata>> {
+        if (modes != null && modes.isEmpty()) {
+            return emptyMap()
+        }
+        val entries = loadCachedEntries()
+        val filtered =
+            if (modes == null) {
+                entries
+            } else {
+                entries.filter { RemoteBackendMode.fromUrl(it.first.url) in modes }
+            }
+        return filtered.associateBy { it.first.url }
     }
 
     /**
@@ -947,18 +1131,102 @@ constructor(
         val outdatedDoujinProductIds: Set<String> = emptySet(),
     )
 
-    suspend fun loadLibrary(): LoadResult =
+    suspend fun loadLibrary(allowedModes: Set<RemoteBackendMode>? = null): LoadResult =
         withContext(Dispatchers.IO) {
+            if (allowedModes != null && allowedModes.isEmpty()) {
+                return@withContext LoadResult(null, 0)
+            }
             val outdated = mutableSetOf<String>()
-            val authHeader = resolveAuthHeader()
-            val list = loadCachedEntries(outdated)
+            val allEntries = loadCachedEntries(outdated)
+            val list =
+                if (allowedModes == null) {
+                    allEntries
+                } else {
+                    allEntries.filter { RemoteBackendMode.fromUrl(it.first.url) in allowedModes }
+                }
             if (list.isEmpty()) {
                 return@withContext LoadResult(null, 0)
             }
+            val usesWebDav =
+                allowedModes?.contains(RemoteBackendMode.WEBDAV)
+                    ?: list.any { RemoteBackendMode.fromUrl(it.first.url) == RemoteBackendMode.WEBDAV }
+            val authHeader = if (usesWebDav) resolveAuthHeader() else null
             val seededAddedMsCount = list.count { it.first.addedMs == null }
             val library = WebDavLibraryBuilder.build(list, authHeader)
-            L.d("Loaded ${library.songs.size} WebDAV songs from local cache")
+            L.d("Loaded ${library.songs.size} remote songs from local cache (modes=${allowedModes?.map { it.key }})")
             LoadResult(library, seededAddedMsCount, outdated)
+        }
+
+    /** 仅清除指定云端源的磁盘缓存条目，完整保留其他源的歌曲、专辑及歌词。 */
+    suspend fun clearCacheForMode(mode: RemoteBackendMode) =
+        withContext(Dispatchers.IO) {
+            saveMutex.withLock {
+                val sourceFile = cacheFile
+                if (!sourceFile.exists() || sourceFile.length() == 0L || !isLineDelimitedCache(sourceFile)) {
+                    return@withContext
+                }
+                val preserved = collectPreservedRecords(sourceFile, setOf(mode))
+                if (preserved.songLines.isEmpty()) {
+                    clearCache()
+                    return@withContext
+                }
+                val tempFile = File(context.filesDir, "$CACHE_FILE_NAME.tmp")
+                try {
+                    FileOutputStream(tempFile).use { fos ->
+                        BufferedWriter(OutputStreamWriter(fos, StandardCharsets.UTF_8)).use { bw ->
+                            val remainingModes =
+                                preserved.songUrls
+                                    .asSequence()
+                                    .map { RemoteBackendMode.fromUrl(it) }
+                                    .toSet()
+                            val bm =
+                                when {
+                                    remainingModes.size > 1 -> HEADER_BM_MULTI
+                                    remainingModes.size == 1 -> remainingModes.first().key
+                                    else -> activeBackendMode().key
+                                }
+                            bw.write(
+                                "{" +
+                                    field("t", quote(REC_HEADER)) +
+                                    "," +
+                                    field("v", "2") +
+                                    "," +
+                                    field("savedAt", System.currentTimeMillis().toString()) +
+                                    "," +
+                                    field("rev", CURRENT_METADATA_REV.toString()) +
+                                    "," +
+                                    field("bm", quote(bm)) +
+                                    "}"
+                            )
+                            bw.newLine()
+                            for (albumLine in preserved.albumLinesByKey.values) {
+                                bw.write(albumLine)
+                                bw.newLine()
+                            }
+                            for (songLine in preserved.songLines) {
+                                bw.write(songLine)
+                                bw.newLine()
+                            }
+                            bw.flush()
+                        }
+                    }
+                    val freshSpans = rebuildLyricsIndex(tempFile)
+                    if (!tempFile.renameTo(sourceFile)) {
+                        tempFile.copyTo(sourceFile, overwrite = true)
+                        tempFile.delete()
+                    }
+                    lyricsIndex =
+                        LyricsIndex(sourceFile.length(), sourceFile.lastModified(), freshSpans)
+                    L.i(
+                        "Cleared cache for mode=${mode.key}, preserved ${preserved.songLines.size} songs from other sources"
+                    )
+                } catch (e: Throwable) {
+                    L.e(e, "Failed to clear cache for mode=${mode.key}")
+                    if (tempFile.exists()) {
+                        tempFile.delete()
+                    }
+                }
+            }
         }
 
     /** 缓存不可用时只留档不删除：失配几乎都由版本判定引起，直接删等于丢掉整份扫描结果。 只保留最近一份留档，留档失败才退回删除。 */
@@ -1006,6 +1274,7 @@ constructor(
         private const val REC_ALBUM = "a"
         private const val REC_SONG = "s"
         private const val REC_HEADER_PREFIX = "{\"t\":\"h"
+        private const val HEADER_BM_MULTI = "multi"
     }
 }
 

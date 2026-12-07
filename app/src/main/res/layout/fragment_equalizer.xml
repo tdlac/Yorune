@@ -17,6 +17,7 @@
             android:id="@+id/equalizer_toolbar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            app:navigationContentDescription="@string/lbl_back"
             app:navigationIcon="@drawable/ic_back_24"
             app:title="@string/lbl_equalizer" />
 
@@ -27,98 +28,151 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipToPadding="false"
-        android:paddingBottom="@dimen/spacing_large"
+        android:paddingBottom="@dimen/token_playback_bar_clearance"
         app:layout_behavior="com.google.android.material.appbar.AppBarLayout$ScrollingViewBehavior">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingStart="@dimen/spacing_medium"
-            android:paddingTop="@dimen/spacing_small"
-            android:paddingEnd="@dimen/spacing_medium">
+            android:paddingHorizontal="@dimen/token_space_xl"
+            android:paddingTop="@dimen/token_space_sm">
 
-            <LinearLayout
+            <!-- 卡片 1：均衡器总开关与预设 -->
+            <org.oxycblt.auxio.ui.RoundModeMaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:minHeight="@dimen/size_touchable_medium"
-                android:orientation="horizontal">
+                android:layout_marginBottom="@dimen/token_space_md"
+                app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+                app:cardCornerRadius="@dimen/token_radius_md"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorOutlineVariant"
+                app:strokeWidth="1dp">
 
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
+                    android:orientation="vertical"
+                    android:padding="@dimen/token_space_lg">
 
-                    <TextView
-                        style="@style/Widget.Auxio.TextView.Item.Primary"
+                    <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/lbl_equalizer_enable" />
+                        android:gravity="center_vertical"
+                        android:minHeight="@dimen/size_touchable_medium"
+                        android:orientation="horizontal">
 
-                    <TextView
-                        style="@style/Widget.Auxio.TextView.Item.Secondary"
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:labelFor="@id/equalizer_enabled"
+                                android:text="@string/lbl_equalizer_enable"
+                                android:textAppearance="?attr/textAppearanceBodyLarge"
+                                android:textColor="?attr/colorOnSurface" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="@string/lbl_equalizer_enable_desc"
+                                android:textAppearance="?attr/textAppearanceBodySmall"
+                                android:textColor="?attr/colorOnSurfaceVariant" />
+
+                        </LinearLayout>
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/equalizer_enabled"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="@dimen/token_space_md" />
+
+                    </LinearLayout>
+
+                    <com.google.android.material.divider.MaterialDivider
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="@string/lbl_equalizer_enable_desc" />
+                        android:layout_marginVertical="@dimen/token_space_md"
+                        app:dividerColor="?attr/colorOutlineVariant" />
+
+                    <TextView
+                        android:id="@+id/equalizer_presets_header"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/misans_semibold"
+                        android:text="@string/lbl_equalizer_presets"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="@dimen/token_text_body_sm" />
+
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/token_space_sm"
+                        android:clipToPadding="false"
+                        android:scrollbars="none">
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/equalizer_presets"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:singleLine="true"
+                            app:singleSelection="true" />
+
+                    </HorizontalScrollView>
 
                 </LinearLayout>
 
-                <com.google.android.material.materialswitch.MaterialSwitch
-                    android:id="@+id/equalizer_enabled"
-                    android:layout_width="wrap_content"
+            </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+            <!-- 卡片 2：频段滑杆 -->
+            <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+                app:cardCornerRadius="@dimen/token_radius_md"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorOutlineVariant"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="@dimen/spacing_medium" />
+                    android:orientation="vertical"
+                    android:padding="@dimen/token_space_lg">
 
-            </LinearLayout>
+                    <TextView
+                        android:id="@+id/equalizer_bands_header"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="@dimen/token_space_sm"
+                        android:fontFamily="@font/misans_semibold"
+                        android:text="@string/lbl_equalizer_bands"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="@dimen/token_text_body_sm" />
 
-            <TextView
-                android:id="@+id/equalizer_presets_header"
-                style="@style/Widget.Auxio.TextView.Item.Secondary"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/spacing_medium"
-                android:text="@string/lbl_equalizer_presets" />
+                    <LinearLayout
+                        android:id="@+id/equalizer_bands"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
 
-            <HorizontalScrollView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:clipToPadding="false"
-                android:scrollbars="none">
+                </LinearLayout>
 
-                <com.google.android.material.chip.ChipGroup
-                    android:id="@+id/equalizer_presets"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingTop="@dimen/spacing_small"
-                    android:paddingBottom="@dimen/spacing_small"
-                    app:singleLine="true"
-                    app:singleSelection="true" />
-
-            </HorizontalScrollView>
-
-            <TextView
-                android:id="@+id/equalizer_bands_header"
-                style="@style/Widget.Auxio.TextView.Item.Secondary"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/spacing_medium"
-                android:text="@string/lbl_equalizer_bands" />
-
-            <LinearLayout
-                android:id="@+id/equalizer_bands"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical" />
+            </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
 
             <TextView
                 android:id="@+id/equalizer_status"
-                style="@style/Widget.Auxio.TextView.Item.Secondary"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/spacing_large"
+                android:layout_marginTop="@dimen/token_space_lg"
                 android:gravity="center"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:visibility="gone"
                 tools:text="当前音频输出不支持内置均衡器。" />
 

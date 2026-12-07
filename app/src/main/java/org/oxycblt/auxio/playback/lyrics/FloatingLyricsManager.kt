@@ -630,7 +630,14 @@ constructor(
 
         if (current != null && current.text.isNotBlank()) {
             primaryText = current.text.trim()
-            secondaryText = if (dualLine) next?.text?.trim()?.ifBlank { null } else null
+            val translationText =
+                current.translation?.trim()?.replace('\n', ' ')?.ifBlank { null }
+            secondaryText =
+                if (dualLine) {
+                    translationText ?: next?.text?.trim()?.ifBlank { null }
+                } else {
+                    null
+                }
         } else if (currentSong != null) {
             primaryText = currentSong.name.resolve(context)
             secondaryText = if (dualLine) currentSong.artists.resolveNames(context) else null

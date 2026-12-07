@@ -44,7 +44,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
-                        android:fontFamily="@font/inter_semibold"
+                        android:fontFamily="@font/misans_semibold"
                         android:maxLines="1"
                         android:text="@string/lbl_webdav_modal_title"
                         android:textColor="?attr/colorOnSurface"
@@ -309,7 +309,7 @@
                                     android:id="@+id/webdav_auth_title"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:fontFamily="@font/inter_semibold"
+                                    android:fontFamily="@font/misans_semibold"
                                     android:text="@string/lbl_cloud139_auth_title_ok"
                                     android:textColor="?attr/colorPrimary"
                                     android:textSize="@dimen/token_text_caption" />
@@ -399,15 +399,6 @@
                             android:textColor="?attr/colorOnSurfaceVariant"
                             android:textSize="12sp"
                             android:textStyle="bold" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:alpha="0.65"
-                            android:fontFamily="monospace"
-                            android:text="ROOT_PATH"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="10sp" />
                     </LinearLayout>
 
                     <org.oxycblt.auxio.ui.RoundModeMaterialCardView
@@ -518,7 +509,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:ellipsize="end"
-                                android:fontFamily="@font/inter_semibold"
+                                android:fontFamily="@font/misans_semibold"
                                 android:maxLines="2"
                                 android:textColor="?attr/colorOnSurface"
                                 android:textSize="@dimen/token_text_caption"

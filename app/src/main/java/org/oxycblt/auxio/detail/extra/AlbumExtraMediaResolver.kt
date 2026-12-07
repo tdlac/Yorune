@@ -29,6 +29,11 @@ import org.oxycblt.auxio.webdav.WebDavAlbum
 import org.oxycblt.auxio.webdav.WebDavScanner
 import org.oxycblt.auxio.webdav.cloud139.Cloud139Client
 import org.oxycblt.auxio.webdav.cloud139.Cloud139Url
+import org.oxycblt.auxio.webdav.quark.QuarkClient
+import org.oxycblt.auxio.webdav.quark.QuarkItem
+import org.oxycblt.auxio.webdav.quark.QuarkUrl
+import org.oxycblt.auxio.webdav.smb.SmbClient
+import org.oxycblt.auxio.webdav.smb.SmbUrl
 import org.oxycblt.musikr.Album
 import timber.log.Timber as L
 
@@ -68,6 +73,7 @@ object AlbumExtraMediaResolver {
         context: Context,
         authHeader: String? = null,
         cloud139RootPath: String = "",
+        quarkRootPath: String = "",
         serverRootUrl: String? = null,
     ): List<ExtraMediaItem> =
         withContext(Dispatchers.IO) {
@@ -93,6 +99,61 @@ object AlbumExtraMediaResolver {
                                     Cloud139Url.isCloud139Url(uriStr) &&
                                         isUnderRelativeDir(
                                             Cloud139Url.extractRelativePath(uriStr).trim('/'),
+                                            relDir,
+                                        )
+                                },
+                                authHeader = null,
+                            )
+                        if (album is WebDavAlbum) {
+                            album.extraMedia = merged
+                        }
+                        return@withContext merged
+                    }
+                    return@withContext cached.filter { it.hasSupportedExtension() }
+                }
+
+                if (QuarkUrl.isQuarkUrl(sampleStr)) {
+                    val relDir = resolveQuarkProbeRelDir(album)
+                    val client = QuarkClient.instance
+                    if (relDir != null && client != null) {
+                        val probed = probeQuarkExtraMedia(client, quarkRootPath, relDir)
+                        val merged =
+                            mergeProbedExtras(
+                                cached = cached,
+                                probed = probed,
+                                isInProbedSubtree = { item ->
+                                    val uriStr = item.uri.toString()
+                                    QuarkUrl.isQuarkUrl(uriStr) &&
+                                        isUnderRelativeDir(
+                                            QuarkUrl.extractRelativePath(uriStr).trim('/'),
+                                            relDir,
+                                        )
+                                },
+                                authHeader = null,
+                            )
+                        if (album is WebDavAlbum) {
+                            album.extraMedia = merged
+                        }
+                        return@withContext merged
+                    }
+                    return@withContext cached.filter { it.hasSupportedExtension() }
+                }
+
+                if (SmbUrl.isSmbUrl(sampleStr)) {
+                    val target = resolveSmbProbeTarget(album)
+                    val smb = SmbClient.instance
+                    if (target != null && smb != null) {
+                        val (share, relDir) = target
+                        val probed = probeSmbExtraMedia(smb, share, relDir)
+                        val merged =
+                            mergeProbedExtras(
+                                cached = cached,
+                                probed = probed,
+                                isInProbedSubtree = { item ->
+                                    val uriStr = item.uri.toString()
+                                    SmbUrl.isSmbUrl(uriStr) &&
+                                        isUnderRelativeDir(
+                                            SmbUrl.extractRelativePath(uriStr).trim('/'),
                                             relDir,
                                         )
                                 },
@@ -162,7 +223,12 @@ object AlbumExtraMediaResolver {
                 .mapNotNull { song ->
                     val url = song.uri.toString()
                     val scheme = song.uri.scheme?.lowercase()
-                    if ((scheme == "http" || scheme == "https") && !Cloud139Url.isCloud139Url(url)) {
+                    if (
+                        (scheme == "http" || scheme == "https") &&
+                            !Cloud139Url.isCloud139Url(url) &&
+                            !QuarkUrl.isQuarkUrl(url) &&
+                            !SmbUrl.isSmbUrl(url)
+                    ) {
                         url.substringBeforeLast('/').trimEnd('/')
                     } else null
                 }
@@ -227,6 +293,105 @@ object AlbumExtraMediaResolver {
             hop++
         }
         return base
+    }
+
+    internal fun resolveSmbProbeTarget(album: Album): Pair<String, String>? {
+        val shareAndDirs =
+            album.songs.mapNotNull { song ->
+                val url = song.uri.toString()
+                if (!SmbUrl.isSmbUrl(url)) return@mapNotNull null
+                val share = SmbUrl.extractShare(url) ?: return@mapNotNull null
+                val relPath = SmbUrl.extractRelativePath(url).trim('/')
+                val relDir = if (relPath.contains('/')) relPath.substringBeforeLast('/') else ""
+                share to relDir
+            }
+        if (shareAndDirs.isEmpty()) return null
+        val share = shareAndDirs.first().first
+        val relDirs = shareAndDirs.filter { it.first == share }.map { it.second }.distinct()
+        val common = commonRelativePrefix(relDirs)
+        val lastSeg = common.substringAfterLast('/', common)
+        val base =
+            if (common.isNotEmpty() && isDiscSubDir(lastSeg)) {
+                common.substringBeforeLast('/', "")
+            } else {
+                common
+            }
+
+        var dir = base
+        var hop = 0
+        while (hop <= WebDavScanner.MAX_EXTRA_DIR_DEPTH && dir.isNotEmpty()) {
+            val seg = dir.substringAfterLast('/', dir)
+            if (RjCodeExtractor.extractFromText(seg) != null) {
+                return share to dir
+            }
+            if (!dir.contains('/')) break
+            dir = dir.substringBeforeLast('/', "")
+            hop++
+        }
+        return share to base
+    }
+
+    private suspend fun probeSmbExtraMedia(
+        client: SmbClient,
+        share: String,
+        relDir: String,
+    ): List<ExtraMediaItem>? {
+        val cfg = client.currentConfig(share)
+        val rootEntries =
+            runCatching { client.listDirectory(relDir, cfg) }.getOrNull() ?: return null
+        val collected = mutableListOf<ExtraMediaItem>()
+        val visited = mutableSetOf(relDir)
+        val queue = ArrayDeque<Triple<String, String, Int>>()
+
+        fun collectEntries(
+            entries: List<org.oxycblt.auxio.webdav.smb.SmbEntry>,
+            label: String,
+            depth: Int,
+        ) {
+            for (entry in entries) {
+                val childSharePath =
+                    listOf(relDir, label, entry.name)
+                        .filter { it.isNotEmpty() }
+                        .joinToString("/")
+                if (entry.isFolder) {
+                    if (depth < WebDavScanner.MAX_EXTRA_DIR_DEPTH && visited.add(childSharePath)) {
+                        val nextLabel = if (label.isEmpty()) entry.name else "$label/${entry.name}"
+                        queue.addLast(Triple(childSharePath, nextLabel, depth + 1))
+                    }
+                    continue
+                }
+                val lower = entry.name.lowercase(Locale.ROOT)
+                val ext = lower.substringAfterLast('.', "")
+                if (AUDIO_EXTS.contains(ext)) continue
+                if (
+                    label.isEmpty() &&
+                        (lower.startsWith("cover.") ||
+                            lower.startsWith("folder.") ||
+                            lower.startsWith("front."))
+                ) {
+                    continue
+                }
+                val type = ExtraMediaItem.inferType(entry.name) ?: continue
+                val virtualUrl = SmbUrl.buildFileUrl(share, childSharePath)
+                collected.add(
+                    ExtraMediaItem(
+                        name = entry.name,
+                        uri = Uri.parse(virtualUrl),
+                        type = type,
+                        sizeBytes = entry.size,
+                        parentDirName = label,
+                    )
+                )
+            }
+        }
+
+        collectEntries(rootEntries, "", 0)
+        while (queue.isNotEmpty()) {
+            val (dirPath, label, depth) = queue.removeFirst()
+            val subEntries = runCatching { client.listDirectory(dirPath, cfg) }.getOrNull() ?: continue
+            collectEntries(subEntries, label, depth)
+        }
+        return collected
     }
 
     private fun commonUrlPrefix(urls: List<String>): String? {
@@ -316,6 +481,117 @@ object AlbumExtraMediaResolver {
                         .filter { it.isNotEmpty() }
                         .joinToString("/")
                 val virtualUrl = Cloud139Url.buildFileUrl(entry.fileId, childRelPath)
+                collected.add(
+                    ExtraMediaItem(
+                        name = entry.name,
+                        uri = Uri.parse(virtualUrl),
+                        type = type,
+                        sizeBytes = entry.size,
+                        parentDirName = label,
+                    )
+                )
+            }
+        }
+
+        collectEntries(rootEntries, "", 0)
+        while (queue.isNotEmpty()) {
+            val (folderId, label, depth) = queue.removeFirst()
+            val entries =
+                runCatching { client.listAllEntries(folderId, forceRefresh = true) }.getOrNull()
+                    ?: continue
+            collectEntries(entries, label, depth)
+        }
+
+        return collected.sortedWith(
+            compareBy<ExtraMediaItem> { it.type.ordinal }.thenBy { it.name.lowercase() }
+        )
+    }
+
+    internal fun resolveQuarkProbeRelDir(album: Album): String? {
+        val relDirs =
+            album.songs
+                .mapNotNull { song ->
+                    val url = song.uri.toString()
+                    if (!QuarkUrl.isQuarkUrl(url)) return@mapNotNull null
+                    val relPath = QuarkUrl.extractRelativePath(url).trim('/')
+                    if (relPath.contains('/')) relPath.substringBeforeLast('/') else ""
+                }
+                .distinct()
+        if (relDirs.isEmpty()) return null
+
+        val common = commonRelativePrefix(relDirs)
+        val lastSeg = common.substringAfterLast('/', common)
+        val base =
+            if (common.isNotEmpty() && isDiscSubDir(lastSeg)) {
+                common.substringBeforeLast('/', "")
+            } else {
+                common
+            }
+
+        var dir = base
+        var hop = 0
+        while (hop <= WebDavScanner.MAX_EXTRA_DIR_DEPTH && dir.isNotEmpty()) {
+            val seg = dir.substringAfterLast('/', dir)
+            if (RjCodeExtractor.extractFromText(seg) != null) {
+                return dir
+            }
+            if (!dir.contains('/')) break
+            dir = dir.substringBeforeLast('/', "")
+            hop++
+        }
+        return base
+    }
+
+    private suspend fun probeQuarkExtraMedia(
+        client: QuarkClient,
+        rootPath: String,
+        relDir: String,
+    ): List<ExtraMediaItem>? {
+        val rootPrefix = rootPath.trim().trim('/')
+        val fullCloudDir =
+            listOf(rootPrefix, relDir)
+                .filter { it.isNotEmpty() }
+                .joinToString("/")
+                .let { if (it.isEmpty()) "/" else "/$it" }
+
+        val rootFolderId =
+            runCatching { client.resolvePathToFolderId(fullCloudDir, forceRefresh = true) }
+                .getOrNull() ?: return null
+
+        val rootEntries =
+            runCatching { client.listAllEntries(rootFolderId, forceRefresh = true) }.getOrNull()
+                ?: return null
+
+        val collected = mutableListOf<ExtraMediaItem>()
+        val visited = mutableSetOf(rootFolderId)
+        val queue = ArrayDeque<Triple<String, String, Int>>()
+
+        fun collectEntries(entries: List<QuarkItem>, label: String, depth: Int) {
+            for (entry in entries) {
+                if (entry.isFolder) {
+                    if (depth < WebDavScanner.MAX_EXTRA_DIR_DEPTH && visited.add(entry.fid)) {
+                        val nextLabel = if (label.isEmpty()) entry.name else "$label/${entry.name}"
+                        queue.addLast(Triple(entry.fid, nextLabel, depth + 1))
+                    }
+                    continue
+                }
+                val lower = entry.name.lowercase(Locale.ROOT)
+                val ext = lower.substringAfterLast('.', "")
+                if (AUDIO_EXTS.contains(ext)) continue
+                if (
+                    label.isEmpty() &&
+                        (lower.startsWith("cover.") ||
+                            lower.startsWith("folder.") ||
+                            lower.startsWith("front."))
+                ) {
+                    continue
+                }
+                val type = ExtraMediaItem.inferType(entry.name) ?: continue
+                val childRelPath =
+                    listOf(relDir, label, entry.name)
+                        .filter { it.isNotEmpty() }
+                        .joinToString("/")
+                val virtualUrl = QuarkUrl.buildFileUrl(entry.fid, childRelPath)
                 collected.add(
                     ExtraMediaItem(
                         name = entry.name,

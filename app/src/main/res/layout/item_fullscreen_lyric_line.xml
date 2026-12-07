@@ -9,6 +9,7 @@
   滚动锚点会整体偏移。
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -39,6 +40,7 @@
             android:gravity="start|center_vertical"
             android:textAlignment="viewStart"
             android:fontFamily="@font/auxio_lyric_sc_bold"
+            app:fontFamily="@font/auxio_lyric_sc_bold"
             android:textSize="25sp"
             android:textColor="@color/playback_on_surface_variant"
             android:lineSpacingMultiplier="1.5"
@@ -50,9 +52,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
+            android:alpha="0.76"
             android:gravity="start|center_vertical"
             android:textAlignment="viewStart"
             android:fontFamily="@font/auxio_lyric_sc_bold"
+            app:fontFamily="@font/auxio_lyric_sc_bold"
             android:textSize="16sp"
             android:textColor="@color/playback_on_surface_variant"
             android:lineSpacingMultiplier="1.3"

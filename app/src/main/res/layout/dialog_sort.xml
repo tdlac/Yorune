@@ -26,10 +26,10 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:fontFamily="@font/inter_semibold"
+            android:fontFamily="@font/misans_semibold"
             android:text="@string/lbl_sort_mode"
             android:textColor="?attr/colorOnSurface"
-            android:textSize="19sp" />
+            android:textSize="@dimen/token_text_title_lg" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/sort_direction_toggle"
@@ -73,14 +73,19 @@
         android:paddingBottom="8dp"
         tools:listitem="@layout/item_sort_mode" />
 
+    <com.google.android.material.divider.MaterialDivider
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:dividerColor="?attr/colorOutlineVariant" />
+
     <!-- 底部「完成」全宽胶囊按钮 -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/sort_done_btn"
         style="@style/Widget.Material3.Button"
         android:layout_width="match_parent"
-        android:layout_height="46dp"
+        android:layout_height="@dimen/token_touch_target"
         android:layout_marginHorizontal="20dp"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="12dp"
         android:layout_marginBottom="16dp"
         android:insetTop="0dp"
         android:insetBottom="0dp"

@@ -194,23 +194,48 @@ class PdfViewerDialogFragment : DialogFragment() {
 
                 if (scheme == "http" || scheme == "https") {
                     val rawUrl = uri.toString()
+                    if (org.oxycblt.auxio.webdav.smb.SmbUrl.isSmbUrl(rawUrl)) {
+                        val share =
+                            org.oxycblt.auxio.webdav.smb.SmbUrl.extractShare(rawUrl)
+                                ?: return@withContext null
+                        val relPath =
+                            org.oxycblt.auxio.webdav.smb.SmbUrl.extractRelativePath(rawUrl)
+                        val smb =
+                            org.oxycblt.auxio.webdav.smb.SmbClient.instance
+                                ?: return@withContext null
+                        smb.copyToFile(share, relPath, tempFile)
+                        return@withContext tempFile
+                    }
                     val isCloud139 =
                         org.oxycblt.auxio.webdav.cloud139.Cloud139Url.isCloud139Url(rawUrl)
+                    val isQuark =
+                        org.oxycblt.auxio.webdav.quark.QuarkUrl.isQuarkUrl(rawUrl)
+                    val isVirtualRemote = isCloud139 || isQuark
                     val client =
                         org.oxycblt.auxio.playback.service.WebDavDataSource.defaultOkHttpClient
                     var fetched = false
                     for (attempt in 0..1) {
                         val targetUrl =
-                            if (isCloud139) {
-                                org.oxycblt.auxio.webdav.cloud139.Cloud139Client.resolveUrlSuspend(
-                                    rawUrl,
-                                    forceRefresh = attempt > 0,
-                                ) ?: return@withContext null
-                            } else {
-                                rawUrl
+                            when {
+                                isCloud139 ->
+                                    org.oxycblt.auxio.webdav.cloud139.Cloud139Client
+                                        .resolveUrlSuspend(rawUrl, forceRefresh = attempt > 0)
+                                        ?: return@withContext null
+                                isQuark ->
+                                    org.oxycblt.auxio.webdav.quark.QuarkClient
+                                        .resolveUrlSuspend(rawUrl, forceRefresh = attempt > 0)
+                                        ?: return@withContext null
+                                else -> rawUrl
                             }
                         val reqBuilder = Request.Builder().url(targetUrl)
-                        if (!isCloud139 && !mediaItem.authHeader.isNullOrBlank()) {
+                        if (isQuark) {
+                            for (
+                                (k, v) in
+                                org.oxycblt.auxio.webdav.quark.QuarkClient.currentDownloadHeaders()
+                            ) {
+                                reqBuilder.header(k, v)
+                            }
+                        } else if (!isVirtualRemote && !mediaItem.authHeader.isNullOrBlank()) {
                             reqBuilder.header("Authorization", mediaItem.authHeader)
                         }
                         client.newCall(reqBuilder.build()).execute().use { resp ->
@@ -220,17 +245,22 @@ class PdfViewerDialogFragment : DialogFragment() {
                                 }
                                 fetched = true
                             } else if (
-                                isCloud139 &&
+                                isVirtualRemote &&
                                     attempt == 0 &&
                                     (resp.code == 401 || resp.code == 403)
                             ) {
-                                org.oxycblt.auxio.webdav.cloud139.Cloud139Client
-                                    .invalidateVirtualUrl(rawUrl)
+                                if (isCloud139) {
+                                    org.oxycblt.auxio.webdav.cloud139.Cloud139Client
+                                        .invalidateVirtualUrl(rawUrl)
+                                } else {
+                                    org.oxycblt.auxio.webdav.quark.QuarkClient
+                                        .invalidateVirtualUrl(rawUrl)
+                                }
                             } else {
                                 return@withContext null
                             }
                         }
-                        if (fetched || !isCloud139) break
+                        if (fetched || !isVirtualRemote) break
                     }
                     if (!fetched) return@withContext null
                 } else {

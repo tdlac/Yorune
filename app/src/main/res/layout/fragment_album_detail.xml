@@ -60,7 +60,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
-                android:paddingBottom="88dp" />
+                android:paddingBottom="@dimen/token_playback_bar_clearance" />
 
             <!-- 页头标签条滚出屏幕后由这条常驻条接替，位置只跟工具栏下沿有关，
                  不依赖标题是专辑名还是人物名 -->

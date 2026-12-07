@@ -17,6 +17,7 @@
             android:id="@+id/download_manage_toolbar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            app:navigationContentDescription="@string/lbl_back"
             app:navigationIcon="@drawable/ic_back_24"
             app:title="@string/lbl_download_manage" />
 
@@ -33,6 +34,7 @@
             style="@style/Widget.Auxio.TextView.Item.Secondary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginStart="0dp"
             android:paddingStart="@dimen/spacing_medium"
             android:paddingTop="@dimen/spacing_mid_medium"
             android:paddingEnd="@dimen/spacing_medium"
@@ -57,6 +59,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
+                android:layout_marginStart="0dp"
                 android:gravity="center"
                 android:padding="@dimen/spacing_large"
                 android:text="@string/msg_download_manage_empty"

@@ -75,6 +75,9 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     /** The current [Listener] attached to this instance. */
     var listener: Listener? = null
 
+    private var seekLockUntilMs = 0L
+    private var pendingSeekDs = -1L
+
     /**
      * The current position, in deci-seconds(1/10th of a second). This is the current value of the
      * SeekBar and is indicated by the start TextView in the layout.
@@ -89,6 +92,11 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             // the app, and that the user is not currently seeking (which would cause the SeekBar
             // to jump around).
             if (from <= durationDs && !isActivated) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now < seekLockUntilMs && kotlin.math.abs(from - pendingSeekDs) > 15L) {
+                    return
+                }
+                seekLockUntilMs = 0L
                 binding.seekBarSlider.value = from.toFloat()
                 // We would want to keep this in the listener, but the listener only fires when
                 // a value changes completely, and sometimes that does not happen with this view.
@@ -108,6 +116,9 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             // Sanity check 1: If this is a value so low that it effectively rounds down to
             // zero, use 1 instead and disable the SeekBar.
             val to = max(value, 1)
+            if (to != durationDs) {
+                seekLockUntilMs = 0L
+            }
             isEnabled = value > 0
             L.d("Value sanitization finished [to=$to, enabled=$isEnabled]")
             // Sanity check 2: If the current value exceeds the new duration value, clamp it
@@ -115,6 +126,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             if (positionDs > to) {
                 L.d("Clamping invalid position [current: $positionDs new max: $to]")
                 binding.seekBarSlider.value = to.toFloat()
+                binding.seekBarPosition.text = to.formatDurationDs(true)
             }
             binding.seekBarSlider.valueTo = to.toFloat()
             val durText = value.formatDurationDs(false)
@@ -124,6 +136,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
     override fun onStartTrackingTouch(slider: Slider) {
         L.d("Starting seek mode")
+        seekLockUntilMs = 0L
         // User has begun seeking, place the SeekBar into a "Suspended" mode in which no
         // position updates are sent and is indicated by the position value turning accented.
         isActivated = true
@@ -132,11 +145,15 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     override fun onStopTrackingTouch(slider: Slider) {
         L.d("Confirming seek")
         // End of seek event, send off new value to listener.
+        val target = slider.value.toLong()
+        pendingSeekDs = target
+        seekLockUntilMs = android.os.SystemClock.elapsedRealtime() + 350L
         isActivated = false
-        listener?.onSeekConfirmed(slider.value.toLong())
+        listener?.onSeekConfirmed(target)
     }
 
     override fun onValueChange(slider: Slider, value: Float, fromUser: Boolean) {
+        if (!fromUser) return
         val posText = value.toLong().formatDurationDs(true)
         binding.seekBarPosition.text = posText
         onTimeTextChanged?.invoke(posText, binding.seekBarDuration.text.toString())

@@ -154,16 +154,38 @@
                                 android:gravity="center_vertical"
                                 android:orientation="horizontal">
 
+                                <!-- 实心主操作：播放 -->
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/detail_play_button"
+                                    style="@style/Widget.Material3.Button"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="@dimen/token_button_height"
+                                    android:ellipsize="end"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    android:maxLines="1"
+                                    android:minWidth="0dp"
+                                    android:paddingHorizontal="16dp"
+                                    android:singleLine="true"
+                                    android:text="@string/lbl_play"
+                                    app:cornerRadius="@dimen/token_radius_pill"
+                                    app:icon="@drawable/ic_play_24"
+                                    app:iconGravity="textStart"
+                                    app:iconPadding="6dp"
+                                    app:iconSize="18dp" />
+
                                 <!-- 随机播放按钮 -->
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/detail_shuffle_button"
                                     style="@style/Widget.Material3.Button.TonalButton"
-                                    android:layout_width="40dp"
-                                    android:layout_height="32dp"
+                                    android:layout_width="@dimen/token_button_height"
+                                    android:layout_height="@dimen/token_button_height"
+                                    android:layout_marginStart="8dp"
+                                    android:contentDescription="@string/lbl_shuffle"
                                     android:insetTop="0dp"
                                     android:insetBottom="0dp"
                                     android:padding="0dp"
-                                    app:cornerRadius="16dp"
+                                    app:cornerRadius="@dimen/token_radius_pill"
                                     app:icon="@drawable/ic_shuffle_24"
                                     app:iconGravity="textStart"
                                     app:iconPadding="0dp"
@@ -174,15 +196,18 @@
                                     android:id="@+id/detail_queue_button"
                                     style="@style/Widget.Material3.Button.TonalButton"
                                     android:layout_width="wrap_content"
-                                    android:layout_height="32dp"
+                                    android:layout_height="@dimen/token_button_height"
                                     android:layout_marginStart="8dp"
+                                    android:ellipsize="end"
                                     android:insetTop="0dp"
                                     android:insetBottom="0dp"
-                                    android:paddingStart="10dp"
-                                    android:paddingEnd="12dp"
-                                    app:cornerRadius="16dp"
-                                    android:textSize="12sp"
+                                    android:maxLines="1"
+                                    android:paddingStart="12dp"
+                                    android:paddingEnd="14dp"
+                                    android:singleLine="true"
                                     android:text="@string/lbl_add_to_end"
+                                    android:textSize="12sp"
+                                    app:cornerRadius="@dimen/token_radius_pill"
                                     app:icon="@drawable/ic_queue_add_24"
                                     app:iconSize="16dp" />
 
@@ -223,7 +248,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingBottom="88dp"
+            android:paddingBottom="@dimen/token_playback_bar_clearance"
             app:layout_behavior="com.google.android.material.appbar.AppBarLayout$ScrollingViewBehavior"
             tools:listitem="@layout/item_song" />
 
@@ -244,7 +269,7 @@
                 android:orientation="vertical"
                 android:paddingHorizontal="@dimen/spacing_medium"
                 android:paddingTop="@dimen/spacing_small"
-                android:paddingBottom="88dp" />
+                android:paddingBottom="@dimen/token_playback_bar_clearance" />
         </org.oxycblt.auxio.detail.DetailProfileScrollView>
 
         <org.oxycblt.auxio.ui.MultiToolbar

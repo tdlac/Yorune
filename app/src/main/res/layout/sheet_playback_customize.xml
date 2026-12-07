@@ -4,7 +4,6 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/playback_surface"
     android:orientation="vertical"
     android:theme="@style/ThemeOverlay.Auxio.Playback">
 
@@ -44,6 +43,11 @@
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
+    <com.google.android.material.divider.MaterialDivider
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:dividerColor="?attr/colorOutlineVariant" />
+
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -54,6 +58,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="20dp"
+            android:paddingTop="12dp"
             android:paddingBottom="20dp">
 
             <!-- 布局模式 1：封面优先 -->
@@ -68,7 +73,7 @@
                 app:cardBackgroundColor="@color/playback_surface_container"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
-                app:strokeColor="?attr/colorOutline"
+                app:strokeColor="?attr/colorOutlineVariant"
                 app:strokeWidth="1dp">
 
                 <LinearLayout
@@ -106,7 +111,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="@string/set_playback_layout_cover"
-                            android:textSize="15sp" />
+                            android:textSize="@dimen/token_text_body" />
 
                         <TextView
                             style="@style/Widget.Auxio.TextView.Secondary.Base"
@@ -134,7 +139,7 @@
                 app:cardBackgroundColor="@color/playback_surface_container"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
-                app:strokeColor="?attr/colorOutline"
+                app:strokeColor="?attr/colorOutlineVariant"
                 app:strokeWidth="1dp">
 
                 <LinearLayout
@@ -172,7 +177,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="@string/set_playback_layout_lyrics"
-                            android:textSize="15sp" />
+                            android:textSize="@dimen/token_text_body" />
 
                         <TextView
                             style="@style/Widget.Auxio.TextView.Secondary.Base"
@@ -213,7 +218,7 @@
                 app:cardBackgroundColor="@color/playback_surface_container"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
-                app:strokeColor="?attr/colorOutline"
+                app:strokeColor="?attr/colorOutlineVariant"
                 app:strokeWidth="1dp">
 
                 <LinearLayout
@@ -236,7 +241,7 @@
                             android:layout_height="wrap_content"
                             android:labelFor="@id/playback_cover_accent_switch"
                             android:text="@string/set_playback_cover_accent"
-                            android:textSize="15sp" />
+                            android:textSize="@dimen/token_text_body" />
 
                         <TextView
                             style="@style/Widget.Auxio.TextView.Secondary.Base"
@@ -269,7 +274,7 @@
                 app:cardBackgroundColor="@color/playback_surface_container"
                 app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
-                app:strokeColor="?attr/colorOutline"
+                app:strokeColor="?attr/colorOutlineVariant"
                 app:strokeWidth="1dp">
 
                 <LinearLayout

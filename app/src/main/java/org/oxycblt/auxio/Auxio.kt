@@ -29,7 +29,6 @@ import org.oxycblt.auxio.home.HomeSettings
 import org.oxycblt.auxio.image.ImageSettings
 import org.oxycblt.auxio.playback.PlaybackSettings
 import org.oxycblt.auxio.ui.UISettings
-import org.oxycblt.auxio.util.CopyleftNoticeTree
 import org.oxycblt.auxio.util.Diagnostics
 import timber.log.Timber
 
@@ -48,13 +47,7 @@ class Auxio : Application() {
     override fun onCreate() {
         super.onCreate()
         org.oxycblt.auxio.webdav.WebDavDiscOverrideManager.init(this)
-        @Suppress("KotlinConstantConditions")
-        if (
-            BuildConfig.APPLICATION_ID != "org.oxycblt.auxio" &&
-                BuildConfig.APPLICATION_ID != "org.oxycblt.auxio.debug"
-        ) {
-            Timber.plant(CopyleftNoticeTree())
-        } else if (BuildConfig.DEBUG) {
+        if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
         }
         Diagnostics.install(this)

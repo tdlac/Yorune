@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:theme="@style/ThemeOverlay.Auxio.Playback">
+
+    <com.google.android.material.bottomsheet.BottomSheetDragHandleView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/token_space_xl"
+        android:paddingBottom="@dimen/token_space_md">
+
+        <TextView
+            android:id="@+id/lyric_track_sheet_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/lbl_lyric_track_sheet_title"
+            android:textAppearance="?attr/textAppearanceTitleLargeEmphasized"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="@dimen/token_text_title_lg" />
+
+        <TextView
+            android:id="@+id/lyric_track_sheet_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text="@string/lbl_lyric_track_sheet_subtitle"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="@dimen/token_text_caption" />
+
+    </LinearLayout>
+
+    <com.google.android.material.divider.MaterialDivider
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:dividerColor="?attr/colorOutlineVariant" />
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:id="@+id/lyric_track_options_container"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="@dimen/token_space_xl"
+            android:paddingTop="@dimen/token_space_md"
+            android:paddingBottom="@dimen/token_space_xl" />
+
+    </androidx.core.widget.NestedScrollView>
+
+</LinearLayout>

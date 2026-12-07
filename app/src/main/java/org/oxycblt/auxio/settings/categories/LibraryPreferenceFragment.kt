@@ -165,8 +165,14 @@ class LibraryPreferenceFragment : BasePreferenceFragment(R.xml.preferences_libra
         if (webDavSettings.isCloud139Authorized && org.oxycblt.auxio.settings.RemoteBackendMode.CLOUD139.key in enabled) {
             activeNames.add(getString(R.string.lbl_cloud_provider_139))
         }
+        if (webDavSettings.isQuarkAuthorized && org.oxycblt.auxio.settings.RemoteBackendMode.QUARK.key in enabled) {
+            activeNames.add(getString(R.string.lbl_cloud_provider_quark))
+        }
         if (webDavSettings.isWebDavConfigured && org.oxycblt.auxio.settings.RemoteBackendMode.WEBDAV.key in enabled) {
             activeNames.add(getString(R.string.lbl_cloud_provider_webdav))
+        }
+        if (webDavSettings.isSmbConfigured && org.oxycblt.auxio.settings.RemoteBackendMode.SMB.key in enabled) {
+            activeNames.add(getString(R.string.lbl_cloud_provider_smb))
         }
         cloudPref?.summary =
             when {
@@ -175,10 +181,15 @@ class LibraryPreferenceFragment : BasePreferenceFragment(R.xml.preferences_libra
                 webDavSettings.isConfigured ->
                     getString(
                         R.string.fmt_cloud_storage_pref_summary,
-                        if (webDavSettings.backendMode == org.oxycblt.auxio.settings.RemoteBackendMode.CLOUD139) {
-                            getString(R.string.lbl_cloud_provider_139)
-                        } else {
-                            getString(R.string.lbl_cloud_provider_webdav)
+                        when (webDavSettings.backendMode) {
+                            org.oxycblt.auxio.settings.RemoteBackendMode.CLOUD139 ->
+                                getString(R.string.lbl_cloud_provider_139)
+                            org.oxycblt.auxio.settings.RemoteBackendMode.QUARK ->
+                                getString(R.string.lbl_cloud_provider_quark)
+                            org.oxycblt.auxio.settings.RemoteBackendMode.SMB ->
+                                getString(R.string.lbl_cloud_provider_smb)
+                            org.oxycblt.auxio.settings.RemoteBackendMode.WEBDAV ->
+                                getString(R.string.lbl_cloud_provider_webdav)
                         },
                     )
                 else -> getString(R.string.set_cloud_storage_desc)

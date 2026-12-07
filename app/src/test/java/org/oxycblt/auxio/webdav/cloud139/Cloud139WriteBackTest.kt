@@ -105,7 +105,7 @@ class Cloud139WriteBackTest {
     }
 
     @Test
-    fun `isCloud139Album isolates webdav mode from cloud139 write prompts`() {
+    fun `isCloud139Album identifies cloud139 albums regardless of backendMode`() {
         val settings = mockk<WebDavSettings>(relaxed = true)
         val loader =
             DoujinMetaLoader(
@@ -120,7 +120,7 @@ class Cloud139WriteBackTest {
         val webDavAlbum = albumWithUrl("https://alist.example.com/dav/RJ123456%20Work/01.mp3")
 
         every { settings.backendMode } returns RemoteBackendMode.WEBDAV
-        assertFalse(loader.isCloud139Album(cloudAlbum))
+        assertTrue(loader.isCloud139Album(cloudAlbum))
         assertFalse(loader.isCloud139Album(webDavAlbum))
 
         every { settings.backendMode } returns RemoteBackendMode.CLOUD139

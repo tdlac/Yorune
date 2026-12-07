@@ -207,20 +207,27 @@ class ImageViewerDialogFragment : DialogFragment() {
 
     private fun prefetchNeighborCloud139Images(position: Int) {
         if (items.isEmpty()) return
-        val urls = buildList {
-            for (offset in listOf(1, 2, 3, -1)) {
-                val idx = position + offset
-                if (idx in items.indices) {
-                    val raw = items[idx].uri.toString()
-                    if (org.oxycblt.auxio.webdav.cloud139.Cloud139Url.isCloud139Url(raw)) {
-                        add(raw)
-                    }
+        val cloudUrls = mutableListOf<String>()
+        val quarkUrls = mutableListOf<String>()
+        for (offset in listOf(1, 2, 3, -1)) {
+            val idx = position + offset
+            if (idx in items.indices) {
+                val raw = items[idx].uri.toString()
+                if (org.oxycblt.auxio.webdav.cloud139.Cloud139Url.isCloud139Url(raw)) {
+                    cloudUrls.add(raw)
+                } else if (org.oxycblt.auxio.webdav.quark.QuarkUrl.isQuarkUrl(raw)) {
+                    quarkUrls.add(raw)
                 }
             }
         }
-        if (urls.isNotEmpty()) {
+        if (cloudUrls.isNotEmpty() || quarkUrls.isNotEmpty()) {
             viewLifecycleOwner.lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-                org.oxycblt.auxio.webdav.cloud139.Cloud139Client.prefetchUrlsSuspend(urls)
+                if (cloudUrls.isNotEmpty()) {
+                    org.oxycblt.auxio.webdav.cloud139.Cloud139Client.prefetchUrlsSuspend(cloudUrls)
+                }
+                if (quarkUrls.isNotEmpty()) {
+                    org.oxycblt.auxio.webdav.quark.QuarkClient.prefetchUrlsSuspend(quarkUrls)
+                }
             }
         }
     }

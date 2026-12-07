@@ -28,6 +28,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.DialogCloud139FolderPickerBinding
+import org.oxycblt.auxio.ui.applyCenteredModalWindow
 import timber.log.Timber as L
 
 /**
@@ -161,16 +162,19 @@ object Cloud139FolderPickerDialog {
 
         val dialog =
             MaterialAlertDialogBuilder(context)
-                .setTitle(R.string.lbl_cloud139_pick_folder)
                 .setView(binding.root)
-                .setPositiveButton(R.string.lbl_cloud139_select_current_folder) { _, _ ->
-                    onSelected(navigator.currentPath)
-                }
-                .setNeutralButton(R.string.lbl_cloud139_manual_input) { _, _ ->
-                    showManualInputDialog(context, navigator.currentPath, onSelected)
-                }
-                .setNegativeButton(R.string.lbl_cancel, null)
                 .create()
+
+        binding.cloud139PickerCloseBtn.setOnClickListener { dialog.dismiss() }
+        binding.cloud139PickerCancelBtn.setOnClickListener { dialog.dismiss() }
+        binding.cloud139PickerManualBtn.setOnClickListener {
+            dialog.dismiss()
+            showManualInputDialog(context, navigator.currentPath, onSelected)
+        }
+        binding.cloud139PickerSelectBtn.setOnClickListener {
+            onSelected(navigator.currentPath)
+            dialog.dismiss()
+        }
 
         fun renderEntries(entries: List<Cloud139Item>) {
             binding.cloud139PickerPath.text = navigator.currentPath
@@ -234,6 +238,14 @@ object Cloud139FolderPickerDialog {
         binding.cloud139PickerRetryBtn.setOnClickListener { loadCurrentFolder() }
         dialog.setOnDismissListener { loadJob?.cancel() }
         dialog.show()
+        applyCenteredModalWindow(
+            dialog = dialog,
+            root = binding.root,
+            maxWidthDp = 440,
+            widthFraction = 0.92f,
+            maxHeightFraction = 0.84f,
+            isAlive = { dialog.isShowing },
+        )
 
         // 首次打开时尽量定位到已配置的 initialPath；若目录不存在则平滑回退到最近有效上级或根目录
         val normalizedInitial = Cloud139FolderNavigator.normalizePath(initialPath)
@@ -289,8 +301,11 @@ object Cloud139FolderPickerDialog {
         onSelected: (String) -> Unit,
     ) {
         val paddingPx = (24 * context.resources.displayMetrics.density).toInt()
+        val cornerPx = 14f * context.resources.displayMetrics.density
         val inputLayout =
             TextInputLayout(context).apply {
+                boxBackgroundMode = TextInputLayout.BOX_BACKGROUND_OUTLINE
+                setBoxCornerRadii(cornerPx, cornerPx, cornerPx, cornerPx)
                 hint = context.getString(R.string.lbl_cloud139_root_path)
                 setPadding(paddingPx, paddingPx / 2, paddingPx, 0)
             }

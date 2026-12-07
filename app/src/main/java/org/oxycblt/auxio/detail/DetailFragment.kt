@@ -99,6 +99,11 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
             // prevents duplicate titles
             // not needed for buttons since they are not in the dual-pane layout
             binding.detailNormalToolbar.titleContainer.alpha = 0f
+            pane.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+                val trigger = (binding.detailName.bottom * 0.72f).coerceAtLeast(1f)
+                val inRatio = ((scrollY - trigger) / (trigger * 0.35f).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                animateToolbarView(binding.detailNormalToolbar.titleContainer, inRatio)
+            }
             pane.setOnApplyWindowInsetsListener { view, insets ->
                 // todo: rtl awareness
                 view.updatePadding(bottom = insets.systemBarInsetsCompat.bottom)
@@ -184,7 +189,7 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
             detailHeader.alpha = 1 - outRatio
         }
 
-        val inRatio = max(ratio - 0.5f, 0f) * 2
+        val inRatio = ((ratio - 0.72f) / 0.28f).coerceIn(0f, 1f)
         animateToolbarView(binding.detailNormalToolbar.titleContainer, inRatio)
         animateToolbarActionButton(
             binding.detailNormalToolbar.getMenuButton(R.id.action_play),

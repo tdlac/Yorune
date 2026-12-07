@@ -18,16 +18,20 @@
  
 package org.oxycblt.auxio.settings
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.net.Uri
 import android.os.Bundle
 import android.text.format.Formatter
 import android.view.LayoutInflater
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.getSystemService
 import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.transition.MaterialFadeThrough
 import dagger.hilt.android.AndroidEntryPoint
 import java.text.SimpleDateFormat
@@ -50,7 +54,8 @@ import org.oxycblt.auxio.util.systemBarInsetsCompat
 import timber.log.Timber as L
 
 /**
- * A [ViewBindingFragment] that displays information about the app and the current music library.
+ * A [ViewBindingFragment] that displays information about Yorune, its GPLv3 attribution,
+ * and the current music library statistics.
  *
  * @author Alexander Capehart (OxygenCobalt)
  */
@@ -89,21 +94,44 @@ class AboutFragment : ViewBindingFragment<FragmentAboutBinding>() {
             view.applySafeReadingInsets(insets, includeBottom = true)
             insets
         }
-        binding.aboutVersion.text = BuildConfig.VERSION_NAME
-        binding.aboutCode.setOnClickListener { requireContext().openInBrowser(LINK_SOURCE) }
-        binding.aboutWiki.setOnClickListener { requireContext().openInBrowser(LINK_WIKI) }
-        binding.aboutLicenses.setOnClickListener { requireContext().openInBrowser(LINK_LICENSES) }
+
+        val fullVersion = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+        binding.aboutVersionBadge.text = "v${BuildConfig.VERSION_NAME}"
+        binding.aboutVersion.text = fullVersion
+        binding.aboutVersionRow.setOnClickListener { copyVersionInfo(fullVersion) }
+
         binding.aboutDiagnostics.setOnClickListener {
             val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
             requireNotNull(diagnosticsLauncher) { "Diagnostics launcher was not available" }
-                .launch("auxio_diagnostics_$stamp.zip")
+                .launch("yorune_diagnostics_$stamp.zip")
         }
-        binding.aboutFeedbackGithub.setOnClickListener {
-            requireContext().openInBrowser(LINK_NEW_ISSUE)
+
+        binding.aboutGplLicense.setOnClickListener {
+            requireContext().openInBrowser(LINK_GPL_V3)
         }
+        binding.aboutUpstreamCode.setOnClickListener {
+            requireContext().openInBrowser(LINK_UPSTREAM_SOURCE)
+        }
+        binding.aboutThirdPartyLicenses.setOnClickListener { showThirdPartyNotices() }
 
         // VIEWMODEL SETUP
         collectImmediately(musicModel.statistics, ::updateStatistics)
+    }
+
+    private fun copyVersionInfo(fullVersion: String) {
+        val context = requireContext()
+        val clipboard = context.getSystemService<ClipboardManager>() ?: return
+        val summary = "Yorune $fullVersion — ${BuildConfig.APPLICATION_ID}"
+        clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.lbl_version), summary))
+        context.showToast(R.string.lng_version_copied)
+    }
+
+    private fun showThirdPartyNotices() {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.lbl_third_party_licenses)
+            .setMessage(R.string.lng_third_party_notices)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 
     /** Pack the diagnostic logs into [uri], telling the user which way it went. */
@@ -133,18 +161,17 @@ class AboutFragment : ViewBindingFragment<FragmentAboutBinding>() {
     private fun updateStatistics(statistics: MusicViewModel.Statistics?) {
         val binding = requireBinding()
         binding.aboutSongCount.text = getString(R.string.fmt_lib_song_count, statistics?.songs ?: 0)
-        requireBinding().aboutAlbumCount.text =
+        binding.aboutAlbumCount.text =
             getString(R.string.fmt_lib_album_count, statistics?.albums ?: 0)
-        requireBinding().aboutArtistCount.text =
+        binding.aboutArtistCount.text =
             getString(R.string.fmt_lib_artist_count, statistics?.artists ?: 0)
-        requireBinding().aboutGenreCount.text =
+        binding.aboutGenreCount.text =
             getString(R.string.fmt_lib_genre_count, statistics?.genres ?: 0)
         binding.aboutTotalDuration.text =
             getString(
                 R.string.fmt_lib_total_duration,
                 (statistics?.durationMs ?: 0).formatDurationMs(false),
             )
-
         binding.aboutTotalSize.text =
             getString(
                 R.string.fmt_lib_total_size,
@@ -154,9 +181,7 @@ class AboutFragment : ViewBindingFragment<FragmentAboutBinding>() {
 
     private companion object {
         const val MIME_ZIP = "application/zip"
-        const val LINK_SOURCE = "https://github.com/OxygenCobalt/Auxio"
-        const val LINK_WIKI = "$LINK_SOURCE/wiki"
-        const val LINK_LICENSES = "$LINK_WIKI/Licenses"
-        const val LINK_NEW_ISSUE = "$LINK_SOURCE/issues/new"
+        const val LINK_UPSTREAM_SOURCE = "https://github.com/OxygenCobalt/Auxio"
+        const val LINK_GPL_V3 = "https://www.gnu.org/licenses/gpl-3.0.html"
     }
 }

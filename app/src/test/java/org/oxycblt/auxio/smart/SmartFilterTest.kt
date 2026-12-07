@@ -140,9 +140,21 @@ class SmartFilterTest {
         assertTrue(SmartFilterEngine.matches(SmartFilter(circle = "lilith"), s, now))
         assertFalse(SmartFilterEngine.matches(SmartFilter(circle = "lilith"), subject(), now))
         assertTrue(SmartFilterEngine.matches(SmartFilter(cv = "三橋"), s, now))
+        assertTrue(SmartFilterEngine.matches(SmartFilter(cv = "三桥"), s, now))
         assertFalse(SmartFilterEngine.matches(SmartFilter(cv = "三橋"), subject(), now))
         assertTrue(SmartFilterEngine.matches(SmartFilter(series = "シリーズ"), s, now))
         assertFalse(SmartFilterEngine.matches(SmartFilter(series = "シリーズ"), subject(), now))
+    }
+
+    @Test
+    fun `single character cv requires exact match and does not swallow longer names`() {
+        assertTrue(SmartFilterEngine.matches(SmartFilter(cv = "蓮"), subject(cvs = listOf("蓮")), now))
+        assertFalse(
+            SmartFilterEngine.matches(SmartFilter(cv = "蓮"), subject(cvs = listOf("不知火蓮")), now)
+        )
+        assertFalse(
+            SmartFilterEngine.matches(SmartFilter(cv = "蓮"), subject(cvs = listOf("恋津田蓮也")), now)
+        )
     }
 
     @Test

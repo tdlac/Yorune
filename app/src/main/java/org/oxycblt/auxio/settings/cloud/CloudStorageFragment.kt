@@ -36,9 +36,12 @@ import kotlinx.coroutines.launch
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.FragmentCloudStorageBinding
 import org.oxycblt.auxio.databinding.ItemCloudSourceBinding
+import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.settings.RemoteBackendMode
 import org.oxycblt.auxio.settings.WebDavConfigDialog
 import org.oxycblt.auxio.settings.WebDavSettings
+import org.oxycblt.auxio.settings.quark.QuarkConfigDialog
+import org.oxycblt.auxio.settings.smb.SmbConfigDialog
 import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.util.applySafeReadingInsets
 import org.oxycblt.auxio.util.showToast
@@ -48,12 +51,13 @@ import org.oxycblt.auxio.util.systemBarInsetsCompat
  * 独立「云端存储」多源并行管理页面。
  *
  * 将 WebDAV/AList 与中国移动云盘直连从原先的 2-Tab 互斥弹窗拆分为独立卡片列表，
- * 支持多源并行启用，并为未来接入阿里云盘、夸克、115、SMB 等直连网盘预留统一扩展点。
+ * 支持多源并行启用，并为未来接入夸克、SMB 等直连源预留统一扩展点。
  */
 @AndroidEntryPoint
 class CloudStorageFragment : ViewBindingFragment<FragmentCloudStorageBinding>() {
 
     @Inject lateinit var webDavSettings: WebDavSettings
+    @Inject lateinit var musicRepository: MusicRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -87,33 +91,21 @@ class CloudStorageFragment : ViewBindingFragment<FragmentCloudStorageBinding>() 
             supported = true,
             backendMode = RemoteBackendMode.WEBDAV,
         ),
-        ALIYUN(
-            key = "aliyun",
-            titleRes = R.string.lbl_cloud_provider_aliyun,
-            protocolRes = R.string.lbl_cloud_protocol_direct,
-            iconRes = R.drawable.ic_folder_special_24,
-            supported = false,
-        ),
         QUARK(
-            key = "quark",
+            key = RemoteBackendMode.QUARK.key,
             titleRes = R.string.lbl_cloud_provider_quark,
             protocolRes = R.string.lbl_cloud_protocol_direct,
             iconRes = R.drawable.ic_folder_special_24,
-            supported = false,
-        ),
-        CLOUD115(
-            key = "cloud115",
-            titleRes = R.string.lbl_cloud_provider_115,
-            protocolRes = R.string.lbl_cloud_protocol_direct,
-            iconRes = R.drawable.ic_folder_special_24,
-            supported = false,
+            supported = true,
+            backendMode = RemoteBackendMode.QUARK,
         ),
         SMB(
-            key = "smb",
+            key = RemoteBackendMode.SMB.key,
             titleRes = R.string.lbl_cloud_provider_smb,
             protocolRes = R.string.lbl_cloud_protocol_smb,
             iconRes = R.drawable.ic_folder_special_24,
-            supported = false,
+            supported = true,
+            backendMode = RemoteBackendMode.SMB,
         ),
     }
 
@@ -158,7 +150,13 @@ class CloudStorageFragment : ViewBindingFragment<FragmentCloudStorageBinding>() 
         val enabled = webDavSettings.enabledCloudProviders
         val activeMode = webDavSettings.backendMode
 
-        val configuredProviders = listOf(CloudProvider.CLOUD139, CloudProvider.WEBDAV)
+        val configuredProviders =
+            listOf(
+                CloudProvider.CLOUD139,
+                CloudProvider.QUARK,
+                CloudProvider.WEBDAV,
+                CloudProvider.SMB,
+            )
         val enabledCount =
             configuredProviders.count { provider ->
                 provider.key in enabled && isProviderConfigured(provider)
@@ -206,18 +204,21 @@ class CloudStorageFragment : ViewBindingFragment<FragmentCloudStorageBinding>() 
                 return@setOnCheckedChangeListener
             }
             webDavSettings.setCloudProviderEnabled(provider.key, checked)
+            musicRepository.onCloudSourcesChanged(
+                newlyEnabledMode = if (checked) provider.backendMode else null
+            )
             renderSources()
         }
 
         card.cloudSourceStatus.text =
             when {
                 !configured -> getString(R.string.lbl_cloud_status_unconfigured)
-                isActive -> getString(R.string.lbl_cloud_status_active)
+                isActive && isEnabled -> getString(R.string.lbl_cloud_status_active)
                 isEnabled -> getString(R.string.lbl_cloud_status_parallel_enabled)
                 else -> getString(R.string.lbl_cloud_status_paused)
             }
 
-        card.cloudSourcePrimaryBtn.isVisible = configured && !isActive
+        card.cloudSourcePrimaryBtn.isVisible = isEnabled && !isActive
         card.cloudSourcePrimaryBtn.setOnClickListener {
             provider.backendMode?.let { mode ->
                 webDavSettings.setCloudProviderEnabled(provider.key, true)
@@ -238,8 +239,9 @@ class CloudStorageFragment : ViewBindingFragment<FragmentCloudStorageBinding>() 
     private fun isProviderConfigured(provider: CloudProvider): Boolean =
         when (provider) {
             CloudProvider.CLOUD139 -> webDavSettings.isCloud139Authorized
+            CloudProvider.QUARK -> webDavSettings.isQuarkAuthorized
             CloudProvider.WEBDAV -> webDavSettings.isWebDavConfigured
-            else -> false
+            CloudProvider.SMB -> webDavSettings.isSmbConfigured
         }
 
     private fun buildProviderSubtitle(provider: CloudProvider, configured: Boolean): String =
@@ -251,18 +253,46 @@ class CloudStorageFragment : ViewBindingFragment<FragmentCloudStorageBinding>() 
                 } else {
                     getString(R.string.desc_cloud_139_unconfigured)
                 }
+            CloudProvider.QUARK ->
+                if (configured) {
+                    val nick = webDavSettings.quarkNickname.ifBlank { "夸克用户" }
+                    val vip = webDavSettings.quarkVipLabel.ifBlank { "已登录" }
+                    val root = webDavSettings.quarkRootPath.ifBlank { "/" }
+                    getString(R.string.fmt_cloud_quark_summary, nick, vip, root)
+                } else {
+                    getString(R.string.desc_cloud_quark_unconfigured)
+                }
             CloudProvider.WEBDAV ->
                 if (configured) {
                     webDavSettings.serverUrl.trim()
                 } else {
                     getString(R.string.desc_cloud_webdav_unconfigured)
                 }
-            else -> getString(R.string.lbl_cloud_coming_soon)
+            CloudProvider.SMB ->
+                if (configured) {
+                    val root = webDavSettings.smbRootPath.ifBlank { "/" }
+                    getString(
+                        R.string.fmt_cloud_smb_summary,
+                        webDavSettings.smbHost.trim(),
+                        webDavSettings.smbShare.trim(),
+                        root,
+                    )
+                } else {
+                    getString(R.string.desc_cloud_smb_unconfigured)
+                }
         }
 
     private fun openProviderConfig(provider: CloudProvider) {
         val mode = provider.backendMode ?: return
-        WebDavConfigDialog.newInstance(mode).show(parentFragmentManager, "cloud_source_config")
+        when (mode) {
+            RemoteBackendMode.SMB ->
+                SmbConfigDialog.newInstance().show(parentFragmentManager, "smb_source_config")
+            RemoteBackendMode.QUARK ->
+                QuarkConfigDialog.newInstance().show(parentFragmentManager, "quark_source_config")
+            else ->
+                WebDavConfigDialog.newInstance(mode)
+                    .show(parentFragmentManager, "cloud_source_config")
+        }
     }
 
     private fun showAddProviderDialog() {

@@ -16,7 +16,7 @@
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:ellipsize="middle"
-        android:fontFamily="@font/inter_semibold"
+        android:fontFamily="@font/misans_semibold"
         android:maxLines="1"
         android:textColor="?attr/colorOutline"
         android:textSize="12sp"

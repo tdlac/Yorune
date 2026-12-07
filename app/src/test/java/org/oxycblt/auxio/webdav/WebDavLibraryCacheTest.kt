@@ -42,6 +42,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.oxycblt.auxio.detail.extra.ExtraMediaItem
+import org.oxycblt.auxio.settings.RemoteBackendMode
 import org.oxycblt.auxio.settings.WebDavSettings
 import org.oxycblt.auxio.webdav.doujin.DoujinMeta
 import org.oxycblt.auxio.webdav.doujin.DoujinSection
@@ -1382,5 +1383,119 @@ class WebDavLibraryCacheTest {
         assertNotNull(legacyParsed)
         assertNull(legacyParsed!!.single().first.coverStamp)
         assertNull(legacyParsed.single().first.doujinStamp)
+    }
+
+    @Test
+    fun multiSourceCache_projectsAllowedModesAndPreservesUnreplacedSources() = runBlocking {
+        val dir = newTempDir()
+        val context = mockk<Context>(relaxed = true)
+        every { context.filesDir } returns dir
+        val settings = mockk<WebDavSettings>(relaxed = true)
+        every { settings.backendMode } returns RemoteBackendMode.CLOUD139
+        val cache = WebDavLibraryCache(context, settings)
+
+        val cloudSong =
+            mockSong(
+                url = "https://cmcloud139.internal/f/123/Circle/WorkA/01.mp3",
+                title = "Cloud Track",
+                artistName = "Artist A",
+                albumName = "Album A",
+                track = 1,
+                lyrics = "[00:01.00]cloud lyric",
+            )
+        val quarkSong =
+            mockSong(
+                url = "https://quarkdrive.internal/f/fid999/Circle/WorkB/01.flac",
+                title = "Quark Track",
+                artistName = "Artist B",
+                albumName = "Album B",
+                track = 1,
+                lyrics = "[00:02.00]quark lyric",
+            )
+        cache.saveLibrary(
+            WebDavLibrary(
+                songs = listOf(cloudSong, quarkSong),
+                albums = listOf(cloudSong.album as WebDavAlbum, quarkSong.album as WebDavAlbum),
+                artists = emptyList(),
+                genres = emptyList(),
+            )
+        )
+        assertNull(cache.cachedBackendMode())
+        assertFalse(cache.isCacheBackendMismatch())
+        assertTrue(cache.hasCachedLibrary(setOf(RemoteBackendMode.CLOUD139)))
+        assertTrue(cache.hasCachedLibrary(setOf(RemoteBackendMode.QUARK)))
+        assertFalse(cache.hasCachedLibrary(setOf(RemoteBackendMode.SMB)))
+
+        // 按源投影加载：仅选移动云盘时只出 1 首，且不抹除磁盘上的夸克缓存
+        val cloudOnly = cache.loadLibrary(allowedModes = setOf(RemoteBackendMode.CLOUD139)).library
+        assertNotNull(cloudOnly)
+        assertEquals(1, cloudOnly!!.songs.size)
+        assertEquals("https://cmcloud139.internal/f/123/Circle/WorkA/01.mp3", cloudOnly.songs.single().uri.toString())
+
+        // 仅替换保存 QUARK 时，磁盘上的 CLOUD139 歌曲与歌词必须完整保留
+        val quarkSong2 =
+            mockSong(
+                url = "https://quarkdrive.internal/f/fid888/Circle/WorkB/02.flac",
+                title = "Quark Track 2",
+                artistName = "Artist B",
+                albumName = "Album B",
+                track = 2,
+                lyrics = null,
+            )
+        cache.saveLibrary(
+            WebDavLibrary(
+                songs = listOf(quarkSong2),
+                albums = listOf(quarkSong2.album as WebDavAlbum),
+                artists = emptyList(),
+                genres = emptyList(),
+            ),
+            replacedModes = setOf(RemoteBackendMode.QUARK),
+        )
+
+        val bothMap = cache.loadCachedMap()
+        assertEquals(2, bothMap.size)
+        assertTrue(bothMap.containsKey("https://cmcloud139.internal/f/123/Circle/WorkA/01.mp3"))
+        assertTrue(bothMap.containsKey("https://quarkdrive.internal/f/fid888/Circle/WorkB/02.flac"))
+        assertEquals("[00:01.00]cloud lyric", cache.readLyrics(cloudSong))
+
+        // 仅清除 QUARK 缓存，CLOUD139 依然完好
+        cache.clearCacheForMode(RemoteBackendMode.QUARK)
+        assertFalse(cache.hasCachedLibrary(setOf(RemoteBackendMode.QUARK)))
+        assertTrue(cache.hasCachedLibrary(setOf(RemoteBackendMode.CLOUD139)))
+        assertEquals(
+            "https://cmcloud139.internal/f/123/Circle/WorkA/01.mp3",
+            cache.loadCachedMap().keys.single(),
+        )
+    }
+
+    @Test
+    fun quarkBackendMode_singleSourceMetadataWorks() = runBlocking {
+        val dir = newTempDir()
+        val context = mockk<Context>(relaxed = true)
+        every { context.filesDir } returns dir
+        val settings = mockk<WebDavSettings>(relaxed = true)
+        every { settings.backendMode } returns RemoteBackendMode.QUARK
+        val cache = WebDavLibraryCache(context, settings)
+
+        val quarkSong =
+            mockSong(
+                url = "https://quarkdrive.internal/f/fid999/Circle/Work/01.flac",
+                title = "Track 1",
+                artistName = "Artist",
+                albumName = "Album",
+                track = 1,
+                lyrics = "[00:01.00]quark lyric",
+            )
+        cache.saveLibrary(
+            WebDavLibrary(
+                songs = listOf(quarkSong),
+                albums = listOf(quarkSong.album as WebDavAlbum),
+                artists = emptyList(),
+                genres = emptyList(),
+            )
+        )
+        assertEquals(RemoteBackendMode.QUARK, cache.cachedBackendMode())
+        assertFalse(cache.isCacheBackendMismatch())
+        assertTrue(cache.hasCachedLibrary())
     }
 }

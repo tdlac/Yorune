@@ -318,6 +318,8 @@ class Cloud139Scanner(
                 attachDoujinSidecars(doujinByDir, results)
             }
 
+            client.flushDirectoryCache()
+
             WebDavScanner.ScanResult(files = results.toList(), truncated = dirQueue.isTruncated)
         }
 

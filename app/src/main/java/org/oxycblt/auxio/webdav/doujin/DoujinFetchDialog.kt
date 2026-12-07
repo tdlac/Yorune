@@ -19,7 +19,6 @@
 package org.oxycblt.auxio.webdav.doujin
 
 import android.view.LayoutInflater
-import androidx.appcompat.app.AlertDialog
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -27,6 +26,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.launch
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.DialogDoujinFetchBinding
+import org.oxycblt.auxio.ui.applyCenteredModalWindow
 import org.oxycblt.musikr.Album
 
 /**
@@ -47,20 +47,19 @@ object DoujinFetchDialog {
         val context = host.context ?: return
         val binding = DialogDoujinFetchBinding.inflate(LayoutInflater.from(context))
         binding.doujinFetchCode.setText(initialCode)
-        val dialog =
-            MaterialAlertDialogBuilder(context)
-                .setTitle(R.string.lbl_doujin_fetch_title)
-                .setView(binding.root)
-                .setPositiveButton(R.string.lbl_doujin_fetch_start, null)
-                .setNegativeButton(R.string.lbl_cancel, null)
-                .show()
-        val start = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        val dialog = MaterialAlertDialogBuilder(context).setView(binding.root).create()
+        dialog.show()
+        applyCenteredModalWindow(dialog, binding.root, maxWidthDp = 420, widthFraction = 0.90f)
+
+        binding.doujinFetchClose.setOnClickListener { dialog.dismiss() }
+        binding.doujinFetchCancel.setOnClickListener { dialog.dismiss() }
+        val start = binding.doujinFetchStart
 
         start.setOnClickListener {
             val code = binding.doujinFetchCode.text?.toString().orEmpty().trim()
             if (code.isEmpty()) {
                 binding.doujinFetchStatus.isVisible = true
-                binding.doujinFetchStatus.text = "先填一个作品号"
+                binding.doujinFetchStatus.setText(R.string.msg_doujin_fetch_empty_code)
                 return@setOnClickListener
             }
 

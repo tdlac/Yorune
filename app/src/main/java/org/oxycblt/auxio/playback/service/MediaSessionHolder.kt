@@ -25,7 +25,6 @@ import android.os.Build
 import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
-import androidx.car.app.mediaextensions.MetadataExtras
 import androidx.media.session.MediaButtonReceiver
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
@@ -266,11 +265,11 @@ private constructor(
                     parent?.name?.resolve(context) ?: context.getString(R.string.lbl_all_songs),
                 )
                 .putText(
-                    MetadataExtras.KEY_SUBTITLE_LINK_MEDIA_ID,
+                    CAR_KEY_SUBTITLE_LINK_MEDIA_ID,
                     MediaSessionUID.SingleItem(song.artists[0].uid).toString(),
                 )
                 .putText(
-                    MetadataExtras.KEY_DESCRIPTION_LINK_MEDIA_ID,
+                    CAR_KEY_DESCRIPTION_LINK_MEDIA_ID,
                     MediaSessionUID.SingleItem(song.album.uid).toString(),
                 )
         // These fields are nullable and so we must check first before adding them to the fields.
@@ -399,6 +398,10 @@ private constructor(
     }
 
     companion object {
+        private const val CAR_KEY_SUBTITLE_LINK_MEDIA_ID =
+            "androidx.car.app.mediaextensions.KEY_SUBTITLE_LINK_MEDIA_ID"
+        private const val CAR_KEY_DESCRIPTION_LINK_MEDIA_ID =
+            "androidx.car.app.mediaextensions.KEY_DESCRIPTION_LINK_MEDIA_ID"
         private val emptyMetadata = MediaMetadataCompat.Builder().build()
     }
 }

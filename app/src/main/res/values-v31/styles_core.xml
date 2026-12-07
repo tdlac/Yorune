@@ -2,8 +2,9 @@
 <resources>
 
     <style name="Theme.Auxio.V31" parent="Theme.Auxio.V29">
+        <item name="android:windowSplashScreenBackground">@color/splash_bg</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_anim</item>
-        <item name="android:windowSplashScreenAnimationDuration">1000</item>
+        <item name="android:windowSplashScreenAnimationDuration">700</item>
     </style>
 
     <!-- Use dynamic colors since that's assumed to be the setting used. -->

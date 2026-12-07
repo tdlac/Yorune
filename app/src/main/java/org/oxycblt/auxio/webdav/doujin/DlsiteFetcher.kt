@@ -157,13 +157,9 @@ internal class DlsiteFetcher(private val client: DlsiteClient = DlsiteClient()) 
                 origCircleOf(dirName, circleNow).first.isEmpty()
 
         var original: Map<String, Any?>? = null
-        if (
-            originalWorkno.isNotEmpty() &&
-                viaFallback.isEmpty() &&
-                (seriesId.isEmpty() || needCircle)
-        ) {
-            // 翻译版的 API 记录把系列字段留空，但 translation_info 指向日文原作；系列与人物都挂在
-            // 原作上。原社团反查搭同一个请求：原版的 maker_name/maker_id 就是原社团。
+        if (originalWorkno.isNotEmpty() && viaFallback.isEmpty()) {
+            // 翻译版的 API 记录常把系列、原社团、日文原版发售日或官方分类留空，而 translation_info /
+            // language_editions 指向日文原作；统一反查一次原作，系列/原社团/日文发售日/分类共用这份结果。
             original =
                 try {
                     client.apiProduct(originalWorkno, log).first
@@ -176,15 +172,24 @@ internal class DlsiteFetcher(private val client: DlsiteClient = DlsiteClient()) 
         if (seriesId.isNotEmpty()) {
             seriesSource = "self"
         }
-        if (original != null && seriesId.isEmpty()) {
-            seriesId = jsonText(original["series_id"]).ifEmpty { jsonText(original["title_id"]) }
-            seriesName =
+        if (original != null && (seriesId.isEmpty() || seriesName.isEmpty())) {
+            val origSeriesId =
+                jsonText(original["series_id"]).ifEmpty { jsonText(original["title_id"]) }
+            val origSeriesName =
                 jsonText(original["title_name"]).ifEmpty { jsonText(original["series_name"]) }
-            if (seriesId.isNotEmpty()) {
-                seriesSource = "original:$originalWorkno"
-                log("翻译版无系列字段，已从原作 $originalWorkno 继承")
-            } else {
-                seriesSource = "none"
+            if (seriesId.isEmpty() && origSeriesId.isNotEmpty()) {
+                seriesId = origSeriesId
+            }
+            if (seriesName.isEmpty() && origSeriesName.isNotEmpty()) {
+                seriesName = origSeriesName
+            }
+            if (seriesSource.isEmpty()) {
+                if (seriesId.isNotEmpty()) {
+                    seriesSource = "original:$originalWorkno"
+                    log("翻译版无系列字段，已从原作 $originalWorkno 继承")
+                } else {
+                    seriesSource = "none"
+                }
             }
         } else if (
             original == null &&
@@ -318,6 +323,19 @@ internal class DlsiteFetcher(private val client: DlsiteClient = DlsiteClient()) 
         }
         record["intro_s"] = jsonText(product["intro_s"])
         record["cast_names"] = DlsiteCast.derive(sections)
+        if (seriesName.isEmpty()) {
+            val seriesPage = pageFor(realSite) ?: pages.values.firstNotNullOfOrNull { it.second }
+            if (seriesPage != null) {
+                val pageSeries = DlsitePage.productInfoSeries(seriesPage)
+                if (pageSeries.isNotEmpty()) {
+                    seriesName = pageSeries
+                    if (seriesSource.isEmpty() || seriesSource == "none") {
+                        seriesSource = "self"
+                    }
+                    log("API 未给系列名，已从作品页补抓：$pageSeries")
+                }
+            }
+        }
         record["series_name"] = seriesName.ifEmpty { null }
         record["work_type"] = jsonText(product["work_type_string"])
         record["on_sale"] = status
@@ -332,6 +350,11 @@ internal class DlsiteFetcher(private val client: DlsiteClient = DlsiteClient()) 
         record["series_id"] = seriesId.ifEmpty { null }
         if (originalWorkno.isNotEmpty() && originalWorkno != productId) {
             record["orig_product_id"] = originalWorkno
+        }
+        val origReleaseDate =
+            original?.let { jsonText(it["regist_date"]).take(10) }.orEmpty()
+        if (origReleaseDate.isNotEmpty()) {
+            record["orig_release_date"] = origReleaseDate
         }
         if (seriesSource.isNotEmpty()) {
             record["series_source"] = seriesSource

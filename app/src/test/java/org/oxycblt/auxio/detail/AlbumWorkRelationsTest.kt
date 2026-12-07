@@ -808,4 +808,129 @@ class AlbumWorkRelationsTest {
             )
         assertTrue(albumWorkRelations(first, listOf(first, second)).otherCharacterIds.isEmpty())
     }
+
+    @Test
+    fun differentCharactersSharingSingleKanjiOrSurnameOnlyDoNotMerge() {
+        // 1. 仅共享单字「月」（ぷQ + 三橋渡：观月 阳 vs 籠守 葉月）
+        val mizuki =
+            castWork(
+                "RJ01780624",
+                listOf("观月 阳"),
+                listOf("三橋渡"),
+                DoujinSectionKind.CAST to "■观月 阳　CV: 三橋渡",
+            )
+        val hazuki =
+            castWork(
+                "RJ01515512",
+                listOf("籠守 葉月"),
+                listOf("三橋渡"),
+                DoujinSectionKind.CAST to "■籠守 葉月　CV: 三橋渡",
+            )
+        assertTrue(
+            albumWorkRelations(mizuki, listOf(mizuki, hazuki)).otherCharacterIds.isEmpty()
+        )
+
+        // 2. 仅共享单字「山」（達山尚哉 vs 若山知晃）
+        val tatsuyama =
+            castWork(
+                "RJ01542979",
+                listOf("達山尚哉"),
+                listOf("二回戦中"),
+                DoujinSectionKind.CAST to "■達山尚哉　CV: 二回戦中",
+            )
+        val wakayama =
+            castWork(
+                "RJ01169414",
+                listOf("若山知晃"),
+                listOf("二回戦中"),
+                DoujinSectionKind.CAST to "■若山知晃　CV: 二回戦中",
+            )
+        assertTrue(
+            albumWorkRelations(tatsuyama, listOf(tatsuyama, wakayama)).otherCharacterIds.isEmpty()
+        )
+
+        // 3. 仅同姓不同名（藤村瑠衣 vs 藤村彩人）
+        val rui =
+            castWork(
+                "RJ01182943",
+                listOf("藤村瑠衣"),
+                listOf("三橋渡"),
+                DoujinSectionKind.CAST to "■藤村瑠衣　CV: 三橋渡",
+            )
+        val ayato =
+            castWork(
+                "RJ01386005",
+                listOf("藤村彩人"),
+                listOf("三橋渡"),
+                DoujinSectionKind.CAST to "■藤村彩人　CV: 三橋渡",
+            )
+        assertTrue(albumWorkRelations(rui, listOf(rui, ayato)).otherCharacterIds.isEmpty())
+    }
+
+    @Test
+    fun hardenedCharacterAndRelationBoundaries() {
+        // 1. 泛称人物（女主人公/先輩/彼氏）即使来自 supplied cast_names 也不连成同人物
+        val roleA = work("RJ100010", "").copy(castNames = listOf("女主人公", "先輩"))
+        val roleB = work("RJ100011", "").copy(castNames = listOf("女主人公", "先輩"))
+        assertTrue(albumWorkRelations(roleA, listOf(roleA, roleB)).otherCharacterIds.isEmpty())
+
+        // 2. 同社团不同 CV 或不同官方系列的同名角色不误连
+        val diffCvA =
+            castWork("RJ100012", listOf("瑞希"), listOf("三橋渡"), DoujinSectionKind.CAST to "■瑞希 CV: 三橋渡")
+        val diffCvB =
+            castWork("RJ100013", listOf("瑞希"), listOf("六条銀"), DoujinSectionKind.CAST to "■瑞希 CV: 六条銀")
+        assertTrue(albumWorkRelations(diffCvA, listOf(diffCvA, diffCvB)).otherCharacterIds.isEmpty())
+
+        val diffSeriesA =
+            castWork("RJ100014", listOf("瑞希"), listOf("三橋渡"), DoujinSectionKind.CAST to "■瑞希 CV: 三橋渡")
+                .copy(seriesId = "SRI_A", seriesName = "系列A")
+        val diffSeriesB =
+            castWork("RJ100015", listOf("瑞希"), listOf("三橋渡"), DoujinSectionKind.CAST to "■瑞希 CV: 三橋渡")
+                .copy(seriesId = "SRI_B", seriesName = "系列B")
+        assertTrue(
+            albumWorkRelations(diffSeriesA, listOf(diffSeriesA, diffSeriesB)).otherCharacterIds.isEmpty()
+        )
+
+        // 3. 2字姓氏简称不误连（佐藤 vs 佐藤健太），但简化字 CV（六条銀 vs 六条银）仍能正常合并
+        val satoA =
+            castWork("RJ100016", listOf("佐藤"), listOf("六条銀"), DoujinSectionKind.CAST to "■佐藤 CV: 六条銀")
+        val satoB =
+            castWork("RJ100017", listOf("佐藤健太"), listOf("六条银"), DoujinSectionKind.CAST to "■佐藤健太 CV: 六条银")
+        assertTrue(albumWorkRelations(satoA, listOf(satoA, satoB)).otherCharacterIds.isEmpty())
+
+        val variantCvA =
+            castWork("RJ100018", listOf("小宫 郁"), listOf("六条銀"), DoujinSectionKind.CAST to "■小宫 郁 CV: 六条銀")
+        val variantCvB =
+            castWork("RJ100019", listOf("小宮 郁"), listOf("六条银"), DoujinSectionKind.CAST to "■小宮 郁 CV: 六条银")
+        assertEquals(
+            setOf("RJ100019"),
+            albumWorkRelations(variantCvA, listOf(variantCvA, variantCvB)).otherCharacterIds,
+        )
+
+        // 4. seriesOverride 与跨社团同 seriesId 在 albumWorkRelations 中生效
+        val ovA = work("RJ100020", "").copy(seriesOverride = "手改系列")
+        val ovB = work("RJ100021", "").copy(seriesOverride = "手改系列")
+        assertEquals(setOf("RJ100020", "RJ100021"), albumWorkRelations(ovA, listOf(ovA, ovB)).seriesIds)
+
+        val sidA = work("RJ100022", "").copy(origCircle = "Circle1", origCircleNormkey = "circle1", seriesId = "SRI_X")
+        val sidB = work("RJ100023", "").copy(origCircle = "Circle2", origCircleNormkey = "circle2", seriesId = "SRI_X")
+        assertEquals(setOf("RJ100022", "RJ100023"), albumWorkRelations(sidA, listOf(sidA, sidB)).seriesIds)
+
+        // 5. 「大家一起来翻译」不作为共享社团触发人物关联
+        val transA =
+            work("RJ100024", "").copy(
+                sellerCircle = "大家一起来翻译",
+                origCircle = "",
+                origCircleNormkey = "",
+                castNames = listOf("小宫 郁"),
+            )
+        val transB =
+            work("RJ100025", "").copy(
+                sellerCircle = "大家一起来翻译",
+                origCircle = "",
+                origCircleNormkey = "",
+                castNames = listOf("小宫 郁"),
+            )
+        assertTrue(albumWorkRelations(transA, listOf(transA, transB)).otherCharacterIds.isEmpty())
+    }
 }

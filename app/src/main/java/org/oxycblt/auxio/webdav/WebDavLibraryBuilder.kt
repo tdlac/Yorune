@@ -19,6 +19,7 @@
 package org.oxycblt.auxio.webdav
 
 import android.net.Uri
+import org.oxycblt.auxio.settings.RemoteBackendMode
 import org.oxycblt.auxio.webdav.doujin.normalizeCircleKey
 import org.oxycblt.musikr.Music
 import org.oxycblt.musikr.covers.CoverCollection
@@ -284,9 +285,19 @@ object WebDavLibraryBuilder {
                                 Components.parseUnix(uri?.path ?: "/${c.file.name}"),
                             )
                         val songCover =
-                            c.file.coverUrl?.let {
-                                coverByUrl.getOrPut(it to c.file.coverStamp) {
-                                    WebDavCover(it, authHeader, c.file.coverStamp)
+                            c.file.coverUrl?.let { coverUrl ->
+                                coverByUrl.getOrPut(coverUrl to c.file.coverStamp) {
+                                    val effectiveAuth =
+                                        if (
+                                            authHeader != null &&
+                                                RemoteBackendMode.fromUrl(coverUrl) ==
+                                                    RemoteBackendMode.WEBDAV
+                                        ) {
+                                            authHeader
+                                        } else {
+                                            null
+                                        }
+                                    WebDavCover(coverUrl, effectiveAuth, c.file.coverStamp)
                                 }
                             }
                         val effTrack = if (c.meta.trackNo > 0) c.meta.trackNo else c.meta.track
@@ -358,7 +369,17 @@ object WebDavLibraryBuilder {
                                 if (albumCoverPairs.isNotEmpty()) {
                                     albumCoverPairs.map { (url, stamp) ->
                                         coverByUrl.getOrPut(url to stamp) {
-                                            WebDavCover(url, authHeader, stamp)
+                                            val effectiveAuth =
+                                                if (
+                                                    authHeader != null &&
+                                                        RemoteBackendMode.fromUrl(url) ==
+                                                            RemoteBackendMode.WEBDAV
+                                                ) {
+                                                    authHeader
+                                                } else {
+                                                    null
+                                                }
+                                            WebDavCover(url, effectiveAuth, stamp)
                                         }
                                     }
                                 } else {
@@ -371,9 +392,16 @@ object WebDavLibraryBuilder {
                                 .flatMap { it.file.extraMedia }
                                 .distinctBy { it.uri.toString() }
                                 .map {
-                                    if (authHeader != null && it.authHeader == null)
+                                    if (
+                                        authHeader != null &&
+                                            it.authHeader == null &&
+                                            RemoteBackendMode.fromUrl(it.uri.toString()) ==
+                                                RemoteBackendMode.WEBDAV
+                                    ) {
                                         it.copy(authHeader = authHeader)
-                                    else it
+                                    } else {
+                                        it
+                                    }
                                 }
                         val album =
                             WebDavAlbum(

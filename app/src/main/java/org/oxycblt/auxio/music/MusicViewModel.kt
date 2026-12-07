@@ -144,10 +144,15 @@ constructor(
     val webDavSyncState: StateFlow<WebDavSyncState?>
         get() = musicRepository.webDavSyncState
 
-    /** Requests that the WebDAV library should be synchronized. */
-    fun requestWebDavSync(forceRescan: Boolean) {
-        L.d("Requesting WebDAV sync from ViewModel [forceRescan=$forceRescan]")
-        musicRepository.requestWebDavSync(forceRescan)
+    /** Requests that the WebDAV/cloud library should be synchronized. */
+    fun requestWebDavSync(
+        forceRescan: Boolean,
+        targetMode: org.oxycblt.auxio.settings.RemoteBackendMode? = null,
+    ) {
+        L.d(
+            "Requesting WebDAV sync from ViewModel [forceRescan=$forceRescan, targetMode=${targetMode?.key}]"
+        )
+        musicRepository.requestWebDavSync(forceRescan, targetMode)
     }
 
     /** 从磁盘上的曲库缓存重建内存曲库。恢复备份后用：曲库文件刚写到盘上，内存里还握着旧的那份， 不重建的话界面仍然是空的。 */

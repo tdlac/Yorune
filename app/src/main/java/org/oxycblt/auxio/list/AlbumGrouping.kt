@@ -21,6 +21,8 @@ package org.oxycblt.auxio.list
 import java.util.Locale
 import org.oxycblt.auxio.list.sort.SortBasis
 import org.oxycblt.auxio.webdav.doujin.DoujinAggregator
+import org.oxycblt.auxio.webdav.doujin.SeriesIndex
+import org.oxycblt.auxio.webdav.doujin.SeriesResolver
 import org.oxycblt.auxio.webdav.doujin.normalizeCircleKey
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.tag.Name
@@ -75,10 +77,12 @@ data class AlbumGroupedResult(
  * Android resources or global singletons.
  */
 data class AlbumGroupExtractors(
-    val seriesOf: (Album) -> String? = ::defaultSeriesOf,
+    val seriesOf: ((Album) -> String?)? = null,
+    val seriesIndexOf: (List<Album>) -> SeriesIndex = { SeriesResolver.resolveIndex(it) },
     val circleOf: (Album) -> Pair<String, String>? = ::defaultCircleOf,
     val cvsOf: (Album) -> List<String> = ::defaultCvsOf,
     val releaseYearOf: (Album) -> Int? = ::defaultReleaseYearOf,
+    val releaseDateOf: (Album) -> String? = { null },
 )
 
 object AlbumGrouping {
@@ -89,6 +93,7 @@ object AlbumGrouping {
         val title: String,
         val isUncategorized: Boolean,
         val sortYear: Int? = null,
+        var sortDate: String = "",
         val albums: MutableList<Album> = mutableListOf(),
     )
 
@@ -115,6 +120,7 @@ object AlbumGrouping {
             isUncategorized: Boolean,
             album: Album,
             sortYear: Int? = null,
+            sortDate: String = "",
         ) {
             val bucket =
                 buckets.getOrPut(key) {
@@ -123,21 +129,54 @@ object AlbumGrouping {
                         title = title,
                         isUncategorized = isUncategorized,
                         sortYear = sortYear,
+                        sortDate = sortDate,
                     )
                 }
             bucket.albums.add(album)
+            if (sortDate > bucket.sortDate) {
+                bucket.sortDate = sortDate
+            }
         }
+
+        val seriesIndex =
+            if (groupBy == AlbumGroupBy.SERIES && extractors.seriesOf == null) {
+                extractors.seriesIndexOf(albums)
+            } else {
+                null
+            }
 
         for (album in albums) {
             when (groupBy) {
                 AlbumGroupBy.NONE -> Unit
                 AlbumGroupBy.SERIES -> {
-                    val series = extractors.seriesOf(album)?.trim()?.takeIf { it.isNotEmpty() }
-                    val key = series?.let(::normalizeCircleKey)?.takeIf { it.isNotEmpty() }
-                    if (series != null && key != null) {
-                        addToBucket(key, series, isUncategorized = false, album = album)
+                    if (seriesIndex != null) {
+                        val resolved = seriesIndex.seriesOf(album)
+                        if (resolved != null) {
+                            addToBucket(
+                                key = resolved.key,
+                                title = resolved.name,
+                                isUncategorized = false,
+                                album = album,
+                                sortDate = resolved.latestJapaneseReleaseDate,
+                            )
+                        } else {
+                            addToBucket(KEY_UNCATEGORIZED, "", isUncategorized = true, album = album)
+                        }
                     } else {
-                        addToBucket(KEY_UNCATEGORIZED, "", isUncategorized = true, album = album)
+                        val series = extractors.seriesOf?.invoke(album)?.trim()?.takeIf { it.isNotEmpty() }
+                        val key = series?.let(::normalizeCircleKey)?.takeIf { it.isNotEmpty() }
+                        val date = extractors.releaseDateOf(album).orEmpty()
+                        if (series != null && key != null) {
+                            addToBucket(
+                                key = key,
+                                title = series,
+                                isUncategorized = false,
+                                album = album,
+                                sortDate = date,
+                            )
+                        } else {
+                            addToBucket(KEY_UNCATEGORIZED, "", isUncategorized = true, album = album)
+                        }
                     }
                 }
                 AlbumGroupBy.CIRCLE -> {
@@ -199,6 +238,14 @@ object AlbumGrouping {
                     buckets.values.sortedWith(
                         compareBy<Bucket> { it.isUncategorized }
                             .thenByDescending { it.sortYear ?: Int.MIN_VALUE }
+                    )
+                AlbumGroupBy.SERIES ->
+                    buckets.values.sortedWith(
+                        compareBy<Bucket> { it.isUncategorized }
+                            .thenByDescending { it.albums.size }
+                            .thenByDescending { it.sortDate }
+                            .thenBy { sortKeyFor(it.title) }
+                            .thenBy { it.key }
                     )
                 else ->
                     buckets.values.sortedWith(
@@ -277,9 +324,6 @@ object AlbumGrouping {
     private val LEADING_DECORATION_CHARS =
         setOf('【', '】', '[', ']', '「', '」', '『', '』', '(', ')', '（', '）', '《', '》', '〈', '〉', '"', '\'', '・', '-', '_', '～', '~', '★', '☆', '◆', '◇', '●', '○', '※')
 }
-
-private fun defaultSeriesOf(album: Album): String? =
-    DoujinAggregator.metaOf(album)?.seriesName?.trim()?.takeIf { it.isNotEmpty() }
 
 private fun defaultCircleOf(album: Album): Pair<String, String>? {
     val meta = DoujinAggregator.metaOf(album)

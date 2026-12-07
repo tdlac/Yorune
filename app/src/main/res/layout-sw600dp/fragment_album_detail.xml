@@ -65,7 +65,7 @@
                     android:layout_width="0dp"
                     android:layout_height="0dp"
                     android:clipToPadding="false"
-                    android:paddingBottom="88dp"
+                    android:paddingBottom="@dimen/token_playback_bar_clearance"
                     app:layout_constraintBottom_toBottomOf="parent"
                     app:layout_constraintEnd_toEndOf="parent"
                     app:layout_constraintStart_toStartOf="parent"
@@ -82,7 +82,7 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:clipToPadding="false"
-                android:paddingBottom="88dp" />
+                android:paddingBottom="@dimen/token_playback_bar_clearance" />
         </LinearLayout>
     </LinearLayout>
 

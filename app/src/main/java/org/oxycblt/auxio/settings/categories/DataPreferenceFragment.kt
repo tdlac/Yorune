@@ -249,7 +249,7 @@ class DataPreferenceFragment : BasePreferenceFragment(R.xml.preferences_data) {
             }
             .setPositiveButton(R.string.lbl_export) { _, _ ->
                 val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
-                backupLauncher?.launch("auxio_backup_$stamp.zip")
+                backupLauncher?.launch("yorune_backup_$stamp.zip")
             }
             .setNegativeButton(R.string.lbl_cancel, null)
             .show()

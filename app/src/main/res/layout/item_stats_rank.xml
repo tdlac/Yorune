@@ -12,7 +12,23 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="top"
         android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/stats_rank_index"
+            android:layout_width="24dp"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/token_space_sm"
+            android:fontFamily="@font/misans_semibold"
+            android:fontFeatureSettings="tnum"
+            android:gravity="end"
+            android:maxLines="1"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="@dimen/token_text_caption"
+            android:visibility="gone"
+            tools:text="1"
+            tools:visibility="visible" />
 
         <TextView
             android:id="@+id/stats_rank_title"
@@ -30,7 +46,9 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/spacing_small"
-            android:fontFamily="monospace"
+            android:fontFamily="@font/misans_semibold"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1"
             android:textAppearance="?attr/textAppearanceBodyMediumEmphasized"
             android:textColor="?attr/colorOnSurface"
             tools:text="4 h 12 m" />
@@ -43,9 +61,10 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/spacing_tiny"
         android:ellipsize="end"
+        android:fontFeatureSettings="tnum"
         android:maxLines="1"
         android:textAppearance="?attr/textAppearanceBodySmall"
-        android:textColor="?attr/colorOutline"
+        android:textColor="?attr/colorOnSurfaceVariant"
         tools:text="×18 次 · 本区间 3 部" />
 
     <LinearLayout

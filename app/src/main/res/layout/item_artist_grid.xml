@@ -6,10 +6,10 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_grid_card_item"
-    android:paddingStart="6dp"
-    android:paddingTop="6dp"
-    android:paddingEnd="6dp"
-    android:paddingBottom="8dp">
+    android:paddingStart="@dimen/token_space_xs"
+    android:paddingTop="@dimen/token_space_xs"
+    android:paddingEnd="@dimen/token_space_xs"
+    android:paddingBottom="@dimen/token_space_sm">
 
     <!-- 1:1 正方形封面卡片（微圆角 12dp） -->
     <org.oxycblt.auxio.ui.RoundModeMaterialCardView
@@ -17,7 +17,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         app:cardBackgroundColor="@android:color/transparent"
-        app:cardCornerRadius="12dp"
+        app:cardCornerRadius="@dimen/token_radius_sm"
         app:cardElevation="0dp"
         app:strokeWidth="0dp"
         app:cardPreventCornerOverlap="false"
@@ -42,8 +42,9 @@
             android:background="@drawable/bg_album_badge"
             android:paddingHorizontal="4dp"
             android:paddingVertical="1dp"
+            android:fontFeatureSettings="tnum"
             android:textColor="#FFFFFF"
-            android:textSize="9sp"
+            android:textSize="@dimen/token_text_overline"
             android:visibility="gone"
             tools:text="3 专辑"
             tools:visibility="visible" />
@@ -58,8 +59,9 @@
             android:background="@drawable/bg_album_badge"
             android:paddingHorizontal="4dp"
             android:paddingVertical="1dp"
+            android:fontFeatureSettings="tnum"
             android:textColor="#FFFFFF"
-            android:textSize="9sp"
+            android:textSize="@dimen/token_text_overline"
             android:visibility="gone"
             tools:text="25 歌曲"
             tools:visibility="visible" />
@@ -89,9 +91,9 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:ellipsize="end"
-        android:maxLines="2"
+        android:maxLines="1"
         android:textColor="?attr/colorOnSurfaceVariant"
-        android:textSize="11sp"
+        android:textSize="@dimen/token_text_overline"
         app:layout_constraintTop_toBottomOf="@id/artist_name"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"

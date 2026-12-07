@@ -58,7 +58,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:ellipsize="end"
-                        android:fontFamily="@font/inter_semibold"
+                        android:fontFamily="@font/misans_semibold"
                         android:maxLines="1"
                         android:textColor="?attr/colorOnSurface"
                         android:textSize="@dimen/token_text_title_sm"

@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import org.oxycblt.auxio.detail.extra.ExtraMediaItem
 import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.webdav.cloud139.Cloud139Url
+import org.oxycblt.auxio.webdav.quark.QuarkUrl
 import org.oxycblt.auxio.webdav.doujin.DoujinMetaLoader
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Music
@@ -62,6 +63,11 @@ constructor(
         if (!sourceUrl.startsWith("http")) {
             log("这张图不是云盘文件，取不到字节")
             return false
+        }
+        if (QuarkUrl.isQuarkUrl(sourceUrl)) {
+            applyCover(album, WebDavCover(sourceUrl))
+            L.i("Manual cover set for %s from Quark %s", album.uid, sourceUrl)
+            return true
         }
         val raw =
             doujinMetaLoader.downloadImage(sourceUrl, item.authHeader ?: sourceCover?.authHeader)

@@ -63,7 +63,8 @@ object Backup {
     private const val FORMAT = 2
 
     /** Preference keys matching one of these never leave the device. */
-    private val SECRET_KEY_PARTS = listOf("password", "token", "secret", "write_auth", "auth_uuid")
+    private val SECRET_KEY_PARTS =
+        listOf("password", "token", "secret", "write_auth", "auth_uuid", "cookie")
 
     /**
      * 这些设置**跟着设备走**，备份到另一台设备上会让那边出问题，所以既不导出也不导入。

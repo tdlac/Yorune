@@ -4,6 +4,21 @@
 
     <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
         app:icon="@drawable/ic_lyrics_24"
+        app:summary="@string/set_group_lyric_display_desc"
+        app:title="@string/set_group_lyric_display">
+
+        <org.oxycblt.auxio.settings.ui.IntListPreference
+            app:defaultValue="0"
+            app:entries="@array/entries_lyric_display_mode"
+            app:entryValues="@array/values_lyric_display_mode"
+            app:key="@string/set_key_lyric_display_mode"
+            app:title="@string/set_lyric_display_mode"
+            app:useSimpleSummaryProvider="true" />
+
+    </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
+
+    <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
+        app:icon="@drawable/ic_lyrics_24"
         app:summary="@string/set_group_floating_desc"
         app:title="@string/set_group_floating">
 

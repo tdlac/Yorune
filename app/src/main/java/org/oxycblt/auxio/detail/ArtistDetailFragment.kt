@@ -24,12 +24,14 @@ import androidx.core.view.isVisible
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.FragmentDetailBinding
 import org.oxycblt.auxio.detail.list.ArtistDetailListAdapter
 import org.oxycblt.auxio.list.Item
 import org.oxycblt.auxio.list.ListFragment
 import org.oxycblt.auxio.list.menu.Menu
+import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.music.PlaylistDecision
 import org.oxycblt.auxio.music.PlaylistMessage
 import org.oxycblt.auxio.music.formatArtistDuration
@@ -45,6 +47,7 @@ import org.oxycblt.auxio.util.showToast
 import org.oxycblt.auxio.webdav.WebDavAlbum
 import org.oxycblt.auxio.webdav.doujin.CV_NAME_SPLIT
 import org.oxycblt.auxio.webdav.doujin.DoujinAggregator
+import org.oxycblt.auxio.webdav.doujin.SeriesResolver
 import org.oxycblt.auxio.webdav.doujin.cvNamesLooselyMatch
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Artist
@@ -64,6 +67,7 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
     // Information about what artist to display is initially within the navigation arguments
     // as a UID, as that is the only safe way to parcel an artist.
     private val args: ArtistDetailFragmentArgs by navArgs()
+    @Inject lateinit var musicRepository: MusicRepository
     private val artistListAdapter =
         ArtistDetailListAdapter(this, sortMode = { detailModel.artistSongSort.mode })
     private var tabBar: DetailTabBar? = null
@@ -348,9 +352,14 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
                 ?.flatMap { it.items } ?: emptyList()
         val ownName = artist.name.resolve(context).trim()
         val chronological = albums.sortedByProfileRelease()
+        val seriesIndex =
+            SeriesResolver.resolveIndex(
+                albums = albums,
+                referenceAlbums = musicRepository.library?.albums ?: albums,
+            )
 
         val circles = LinkedHashMap<String, CircleStat>()
-        val series = LinkedHashMap<String, MutableList<Album>>()
+        val series = LinkedHashMap<String, ArtistSeriesStat>()
         val castGroups = mutableListOf<Pair<Album, List<String>>>()
         val years = LinkedHashMap<String, Int>()
         val inSeriesBlock = mutableSetOf<Music.UID>()
@@ -378,16 +387,30 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
                         circleStat = stat
                     }
                 }
-            val meta = DoujinAggregator.metaOf(album) ?: continue
-            val seriesName = meta.seriesName.trim()
-            if (seriesName.isNotBlank()) {
-                series.getOrPut(seriesName) { mutableListOf() }.add(album)
+            val resolvedSeries = seriesIndex.seriesOf(album)
+            if (resolvedSeries != null) {
+                val topStat =
+                    series.getOrPut(resolvedSeries.key) {
+                        ArtistSeriesStat(
+                            resolvedSeries.name,
+                            resolvedSeries.latestJapaneseReleaseDate,
+                        )
+                    }
+                topStat.works += album
                 // 系列挂在它所属的社团组里聚色展示；记下 uid，顶层只兜底没社团归属的那部分
                 circleStat?.let { stat ->
-                    stat.seriesWorks.getOrPut(seriesName) { mutableListOf() }.add(album)
+                    val circleSeries =
+                        stat.seriesWorks.getOrPut(resolvedSeries.key) {
+                            ArtistSeriesStat(
+                                resolvedSeries.name,
+                                resolvedSeries.latestJapaneseReleaseDate,
+                            )
+                        }
+                    circleSeries.works += album
                     inSeriesBlock += album.uid
                 }
             }
+            val meta = DoujinAggregator.metaOf(album) ?: continue
             // 一张专辑的 CV 栏可能写了多人，人物表也是整张专辑的，不能算这位艺术家独占
             val appears =
                 ownName.isNotBlank() &&
@@ -443,15 +466,22 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
         }
 
         if (circles.isNotEmpty() || series.isNotEmpty()) {
-            container.addHeading(
-                getString(R.string.lbl_artist_profile_groups),
-                (circles.size + series.size).toString(),
-            )
             val groups = mutableListOf<DetailProfile.CollapsibleGroup>()
             fun workEntry(album: Album) =
                 DetailProfile.GroupEntry(album.name.resolve(context), album.profileDetailLine()) {
                     detailModel.showAlbum(album)
                 }
+            fun sortSeriesAlbums(items: List<Album>): List<Album> =
+                items.sortedWith(
+                    compareBy<Album> {
+                            val title =
+                                DoujinAggregator.metaOf(it)?.title?.ifBlank { null }
+                                    ?: it.name.resolve(context)
+                            val jpDate = seriesIndex.japaneseReleaseDateOf(it).orEmpty()
+                            SeriesResolver.seriesOrderKey(title, jpDate)
+                        }
+                        .thenBy { seriesIndex.japaneseReleaseDateOf(it).orEmpty().ifBlank { "9999" } }
+                )
             for ((name, stat) in circles) {
                 val entries = mutableListOf<DetailProfile.GroupEntry>()
                 // 组头只管展开/收起，社团页入口放在第一条明细，保住原标签云承担的跳转
@@ -461,10 +491,17 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
                             .navigateSafe(ArtistDetailFragmentDirections.showAlbumArtist(stat.uid))
                     }
                 val blocks =
-                    stat.seriesWorks.entries
-                        .sortedByDescending { it.value.size }
-                        .map { (seriesName, works) ->
-                            DetailProfile.SeriesBlock(seriesName, works.map(::workEntry))
+                    stat.seriesWorks.values
+                        .sortedWith(
+                            compareByDescending<ArtistSeriesStat> { it.works.size }
+                                .thenByDescending { it.latestJapaneseDate }
+                                .thenBy { it.name }
+                        )
+                        .map { sStat ->
+                            DetailProfile.SeriesBlock(
+                                sStat.name,
+                                sortSeriesAlbums(sStat.works).map(::workEntry),
+                            )
                         }
                 entries += stat.works.filter { it.uid !in inSeriesBlock }.map(::workEntry)
                 groups +=
@@ -478,9 +515,9 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
                         blocks,
                     )
             }
-            for ((seriesName, works) in series) {
+            for (sStat in series.values) {
                 // 系列正常都挂在社团组内；只有没社团归属的作品才在顶层兜底成组
-                val uncovered = works.filter { it.uid !in inSeriesBlock }
+                val uncovered = sStat.works.filter { it.uid !in inSeriesBlock }
                 if (uncovered.isEmpty()) {
                     continue
                 }
@@ -493,13 +530,17 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
                         .eachCount()
                 groups +=
                     DetailProfile.CollapsibleGroup(
-                        seriesName,
+                        sStat.name,
                         getString(R.string.lbl_profile_badge_series),
                         seriesYears.yearSpan(context),
                         uncovered.size,
-                        entries = uncovered.map(::workEntry),
+                        entries = sortSeriesAlbums(uncovered).map(::workEntry),
                     )
             }
+            container.addHeading(
+                getString(R.string.lbl_artist_profile_groups),
+                groups.size.toString(),
+            )
             container.addCollapsibleGroups(groups.sortedByDescending { it.count })
         }
 
@@ -639,13 +680,19 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
         artistListAdapter.setPlaying(playingItem, isPlaying)
     }
 
+    private data class ArtistSeriesStat(
+        val name: String,
+        val latestJapaneseDate: String,
+        val works: MutableList<Album> = mutableListOf(),
+    )
+
     /** 一个出演社团的累计：总行数与逐年部数，热力图和标签云共用同一份。 */
     private data class CircleStat(
         val uid: Music.UID,
         var total: Int = 0,
         val years: MutableMap<String, Int> = mutableMapOf(),
         val works: MutableList<Album> = mutableListOf(),
-        val seriesWorks: LinkedHashMap<String, MutableList<Album>> = LinkedHashMap(),
+        val seriesWorks: LinkedHashMap<String, ArtistSeriesStat> = LinkedHashMap(),
     )
 
     private companion object {

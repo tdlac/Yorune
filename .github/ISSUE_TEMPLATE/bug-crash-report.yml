@@ -1,14 +1,12 @@
 name: Bug/Crash Report
-description: Report a problem
+description: Report a bug or crash in Yorune
 labels: ["bug"]
-assignees:
-  - OxygenCobalt
 body:
   - type: markdown
     attributes:
       value: |
-        Welcome to Auxio's bug report form.
-        Please note that not every reported issue can be fixed. Well-written bug reports are more likely to be resolved.
+        Thank you for reporting an issue in **Yorune**.
+        Please provide clear reproduction steps and attach diagnostic logs if possible.
   - type: textarea
     id: desc
     attributes:
@@ -16,7 +14,7 @@ body:
       description: Provide a clear and concise description of the issue alongside steps to reproduce it.
       placeholder: |
         1. Go to X
-        2. Click on Y
+        2. Tap Y
         3. Scroll down to Z
         4. See error
     validations:
@@ -24,68 +22,41 @@ body:
   - type: textarea
     id: intended
     attributes:
-      label: Describe the intended behavior
-      description: Provide a clear and concise descripton of the correct behavior. Include examples from other music players if applicable.
+      label: Expected behavior
+      description: Describe what you expected to happen.
       placeholder: Should do X.
     validations:
       required: true
-  - type: dropdown
+  - type: input
+    id: app-version
+    attributes:
+      label: Yorune version
+      description: Check About -> Version (e.g. 1.0.0 (10000)).
+      placeholder: 1.0.0 (10000)
+    validations:
+      required: true
+  - type: input
     id: android-version
     attributes:
-      label: What Android version do you use?
-      options:
-        - Android 17
-        - Android 16
-        - Android 15
-        - Android 14
-        - Android 13
-        - Android 12L
-        - Android 12
-        - Android 11
-        - Android 10
-        - Android 9 (Pie)
-        - Android 8.1 (Oreo)
-        - Android 8 (Oreo)
-        - Android 7 (Nougat)
-        - Android 6 (Marshmallow)
-        - Android 5.1 (Lollipop)
-        - Android 5 (Lollipop)
-    validations:
-      required: true
-  - type: textarea
-    id: devide-model
-    attributes:
-      label: What device model do you use?
-      description: Include details on OEM Skin or Custom ROM if possible.
-      placeholder: OnePlus 7T (LineageOS)
-    validations:
-      required: true
-  - type: textarea
-    id: sample-file
-    attributes:
-      label: Provide a sample file
-      description: Upload a sample file the error is related to the loading or playback of music files. **IF YOU DO NOT DO THIS, I WILL BE UNABLE TO SOLVE YOUR ISSUE.** Music loading errors may indicate what file is causing the issue. Upload that file. If the audio is copyrighted, you should cut it out in an audio error while still making sure the edited file reproduces the issue. *Upload a ZIP file containing the files or share a link to a file hosted on the cloud.*
+      label: Android version & device model
+      description: Include OS version and OEM skin if applicable.
+      placeholder: Android 16 / OnePlus 13
     validations:
       required: true
   - type: textarea
     id: logs
     attributes:
-      label: Bug report
+      label: Diagnostic logs
       description: |
-        If possible, provide a "bug report" ZIP file to make it easier to identify the issue. Go to [here](https://developer.android.com/studio/debug/bug-report) for guidance on how to take one.
+        You can export logs via **About -> Export diagnostic logs** (`yorune_diagnostics_*.zip`) and attach relevant crash traces here.
     validations:
-      required: true
+      required: false
   - type: checkboxes
     id: terms
     attributes:
-      label: Duplicates
-      description: By submitting this issue, you aknowledge the following
+      label: Checklist
       options:
-        - label: I have checked the [Troubleshooting](https://github.com/OxygenCobalt/Auxio/wiki/Troubleshooting) page.
+        - label: I have checked existing issues for duplicates.
           required: true
-        - label: I have checked this issue for duplicates.
+        - label: I have confirmed this issue occurs on the latest release.
           required: true
-        - label: I have checked that this issue occurs on the [lastest version](https://github.com/OxygenCobalt/Auxio/releases).
-          required: true
-        - label: I agree to the [Contribution Guidelines](https://github.com/OxygenCobalt/Auxio/blob/dev/.github/CONTRIBUTING.md).
-          required: true          

@@ -72,10 +72,11 @@ class AlbumGroupingTest {
 
         assertEquals(3, result.groupCount)
         val headers = result.entries.filterIsInstance<AlbumListEntry.GroupHeader>()
-        assertEquals(listOf("【Alpha】Series", "Beta Series", ""), headers.map { it.title })
+        // 系列分组按「作品数降序 → 最新发售日降序 → 标题升序」，未分类在最后
+        assertEquals(listOf("Beta Series", "【Alpha】Series", ""), headers.map { it.title })
         assertEquals(listOf(false, false, true), headers.map { it.isUncategorized })
-        assertEquals(listOf(1, 2, 1), headers.map { it.count })
-        assertEquals(listOf("A", "B", "?"), headers.map { it.fastScrollLabel })
+        assertEquals(listOf(2, 1, 1), headers.map { it.count })
+        assertEquals(listOf("B", "A", "?"), headers.map { it.fastScrollLabel })
 
         // Intra-group order for Beta Series preserves input order [a1, a4].
         val betaKey = normalizeCircleKey("Beta Series")

@@ -40,3 +40,16 @@
 -dontwarn org.openjsse.javax.net.ssl.SSLParameters
 -dontwarn org.openjsse.javax.net.ssl.SSLSocket
 -dontwarn org.openjsse.net.ssl.OpenJSSE
+
+# SMBJ optional desktop Kerberos/GSSAPI & excluded BouncyCastle provider classes
+-dontwarn org.ietf.jgss.**
+-dontwarn org.bouncycastle.**
+-dontwarn com.hierynomus.security.bc.**
+
+# MBassador optional Java EE EL filter
+-dontwarn javax.el.**
+
+# Preserve SMBJ MBassador @Handler event callbacks invoked reflectively
+-keepclassmembers class com.hierynomus.** {
+    @net.engio.mbassy.listener.Handler <methods>;
+}

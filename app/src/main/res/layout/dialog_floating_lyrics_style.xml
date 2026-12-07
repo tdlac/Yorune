@@ -13,7 +13,7 @@
     android:layout_height="wrap_content"
     app:cardBackgroundColor="?attr/colorSurfaceContainer"
     app:cardCornerRadius="@dimen/token_radius_modal"
-    app:cardElevation="8dp"
+    app:cardElevation="0dp"
     app:strokeColor="?attr/colorOutlineVariant"
     app:strokeWidth="@dimen/token_divider_height">
 
@@ -37,7 +37,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:fontFamily="@font/inter_semibold"
+                android:fontFamily="@font/misans_semibold"
                 android:text="@string/set_floating_lyrics_style"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="@dimen/token_text_title_md" />
@@ -313,8 +313,10 @@
                             android:orientation="horizontal">
 
                             <TextView
-                                android:layout_width="56dp"
+                                android:layout_width="72dp"
                                 android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:maxLines="1"
                                 android:text="@string/set_floating_lyrics_opacity"
                                 android:textColor="?attr/colorOnSurfaceVariant"
                                 android:textSize="@dimen/token_text_caption" />
@@ -347,8 +349,10 @@
                             android:orientation="horizontal">
 
                             <TextView
-                                android:layout_width="56dp"
+                                android:layout_width="72dp"
                                 android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:maxLines="1"
                                 android:text="@string/set_floating_lyrics_shadow"
                                 android:textColor="?attr/colorOnSurfaceVariant"
                                 android:textSize="@dimen/token_text_caption" />
@@ -381,8 +385,10 @@
                             android:orientation="horizontal">
 
                             <TextView
-                                android:layout_width="56dp"
+                                android:layout_width="72dp"
                                 android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:maxLines="1"
                                 android:text="@string/set_floating_lyrics_font_size"
                                 android:textColor="?attr/colorOnSurfaceVariant"
                                 android:textSize="@dimen/token_text_caption" />
@@ -677,12 +683,15 @@
                                 android:id="@+id/floating_reset_position"
                                 style="@style/Widget.Material3.Button.OutlinedButton"
                                 android:layout_width="0dp"
-                                android:layout_height="36dp"
+                                android:layout_height="38dp"
                                 android:layout_marginEnd="@dimen/token_space_sm"
                                 android:layout_weight="1"
+                                android:ellipsize="end"
                                 android:insetTop="0dp"
                                 android:insetBottom="0dp"
+                                android:maxLines="1"
                                 android:paddingHorizontal="@dimen/token_space_sm"
+                                android:singleLine="true"
                                 android:text="@string/set_floating_lyrics_reset_position"
                                 android:textSize="@dimen/token_text_caption"
                                 app:cornerRadius="@dimen/token_radius_pill" />
@@ -691,11 +700,14 @@
                                 android:id="@+id/floating_reset_style"
                                 style="@style/Widget.Material3.Button.OutlinedButton"
                                 android:layout_width="0dp"
-                                android:layout_height="36dp"
+                                android:layout_height="38dp"
                                 android:layout_weight="1"
+                                android:ellipsize="end"
                                 android:insetTop="0dp"
                                 android:insetBottom="0dp"
+                                android:maxLines="1"
                                 android:paddingHorizontal="@dimen/token_space_sm"
+                                android:singleLine="true"
                                 android:text="@string/set_floating_lyrics_reset_style"
                                 android:textSize="@dimen/token_text_caption"
                                 app:cornerRadius="@dimen/token_radius_pill" />

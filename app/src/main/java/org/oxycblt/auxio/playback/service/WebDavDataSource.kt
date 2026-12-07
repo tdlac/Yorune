@@ -28,6 +28,7 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSourceException
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
+import java.io.Closeable
 import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
@@ -35,6 +36,7 @@ import java.util.concurrent.TimeUnit
 import okhttp3.Call
 import okhttp3.ConnectionPool
 import okhttp3.Credentials
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -42,6 +44,10 @@ import org.oxycblt.auxio.settings.RemoteBackendMode
 import org.oxycblt.auxio.settings.WebDavSettings
 import org.oxycblt.auxio.webdav.cloud139.Cloud139Client
 import org.oxycblt.auxio.webdav.cloud139.Cloud139Url
+import org.oxycblt.auxio.webdav.quark.QuarkClient
+import org.oxycblt.auxio.webdav.quark.QuarkUrl
+import org.oxycblt.auxio.webdav.smb.SmbClient
+import org.oxycblt.auxio.webdav.smb.SmbUrl
 
 /**
  * A [DataSource] supporting HTTP/HTTPS WebDAV audio stream playback as well as China Mobile Cloud
@@ -66,6 +72,7 @@ class WebDavDataSource(
     private var dataSpec: DataSpec? = null
     private var response: Response? = null
     private var inputStream: InputStream? = null
+    private var smbCloseable: Closeable? = null
     private var opened = false
     private var bytesRemaining: Long = 0L
 
@@ -73,10 +80,14 @@ class WebDavDataSource(
         targetUrl: String,
         credentials: String?,
         dataSpec: DataSpec,
+        extraHeaders: Map<String, String> = emptyMap(),
     ): Request {
         val requestBuilder = Request.Builder().url(targetUrl)
         if (credentials != null) {
             requestBuilder.header("Authorization", credentials)
+        }
+        for ((k, v) in extraHeaders) {
+            requestBuilder.header(k, v)
         }
         // 根据 DataSpec flags 处理压缩：默认显式要求 identity，避免服务端 gzip 压缩破坏 Range Seek 与总长度
         if (dataSpec.flags and DataSpec.FLAG_ALLOW_GZIP == 0) {
@@ -103,10 +114,43 @@ class WebDavDataSource(
 
         val uri = dataSpec.uri
         val originalUrl = uri.toString()
+        if (SmbUrl.isSmbUrl(originalUrl)) {
+            val share =
+                SmbUrl.extractShare(originalUrl)
+                    ?: throw DataSourceException(
+                        IOException("无效的 SMB 共享路径: $originalUrl"),
+                        PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE,
+                    )
+            val relPath = SmbUrl.extractRelativePath(originalUrl)
+            val smb =
+                SmbClient.instance
+                    ?: throw DataSourceException(
+                        IOException("SMB 客户端尚未初始化"),
+                        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                    )
+            val openStream =
+                try {
+                    smb.openSeekableStream(share, relPath, dataSpec.position, dataSpec.length)
+                } catch (e: Exception) {
+                    throw DataSourceException(
+                        e as? IOException ?: IOException(e),
+                        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                    )
+                }
+            this.inputStream = openStream.stream
+            this.smbCloseable = openStream.closeable
+            this.bytesRemaining = openStream.contentLength
+            opened = true
+            transferStarted(dataSpec)
+            return bytesRemaining
+        }
+
         val isCloud139 = Cloud139Url.isCloud139Url(originalUrl)
+        val isQuark = QuarkUrl.isQuarkUrl(originalUrl)
 
         val credentials: String?
         val targetUrl: String
+        var extraHeaders: Map<String, String> = emptyMap()
 
         if (isCloud139) {
             // 移动云盘直连模式：把稳定的虚拟 URL 解析为预签名 CDN 直链，且不附带 WebDAV Basic Auth 头
@@ -117,6 +161,16 @@ class WebDavDataSource(
                         IOException("无法解析中国移动云盘下载直链: $originalUrl"),
                         PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
                     )
+        } else if (isQuark) {
+            // 夸克网盘直连模式：解析短期 download_url 并附带桌面 UA / Referer / Cookie
+            credentials = null
+            targetUrl =
+                QuarkClient.resolveUrlBlocking(originalUrl, forceRefresh = false)
+                    ?: throw DataSourceException(
+                        IOException("无法解析夸克网盘下载直链: $originalUrl"),
+                        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                    )
+            extraHeaders = QuarkClient.currentDownloadHeaders()
         } else {
             targetUrl = originalUrl
             // 1. Basic Auth 鉴权参数处理：优先使用构造凭据，其次使用 WebDavSettings，最后降级到 uri.userInfo
@@ -143,7 +197,7 @@ class WebDavDataSource(
                 }
         }
 
-        val request = buildStreamRequest(targetUrl, credentials, dataSpec)
+        val request = buildStreamRequest(targetUrl, credentials, dataSpec, extraHeaders)
         var response: Response
         try {
             response = callFactory.newCall(request).execute()
@@ -173,7 +227,30 @@ class WebDavDataSource(
                     responseCode = retryResp.code
                 }
             }
-        } else if (!isCloud139 && responseCode == 404) {
+        } else if (isQuark && (responseCode == 401 || responseCode == 403)) {
+            timber.log.Timber.i(
+                "WebDavDataSource: Quark CDN returned $responseCode, refreshing download URL"
+            )
+            QuarkClient.invalidateVirtualUrl(originalUrl)
+            val refreshedUrl = QuarkClient.resolveUrlBlocking(originalUrl, forceRefresh = true)
+            if (!refreshedUrl.isNullOrBlank()) {
+                response.close()
+                this.response = null
+                val retryReq =
+                    buildStreamRequest(
+                        refreshedUrl,
+                        null,
+                        dataSpec,
+                        QuarkClient.currentDownloadHeaders(),
+                    )
+                val retryResp = runCatching { callFactory.newCall(retryReq).execute() }.getOrNull()
+                if (retryResp != null) {
+                    response = retryResp
+                    this.response = retryResp
+                    responseCode = retryResp.code
+                }
+            }
+        } else if (!isCloud139 && !isQuark && responseCode == 404) {
             val resolvedUrl: String? =
                 try {
                     kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.IO) {
@@ -336,6 +413,13 @@ class WebDavDataSource(
         } finally {
             inputStream = null
             try {
+                smbCloseable?.close()
+            } catch (e: IOException) {
+                // Ignored
+            } finally {
+                smbCloseable = null
+            }
+            try {
                 response?.close()
             } finally {
                 response = null
@@ -392,12 +476,19 @@ class WebDavDataSource(
                 .readTimeout(15, TimeUnit.SECONDS)
                 .authenticator { _, response ->
                     val settings = globalSettings
-                    // 移动云盘直连模式使用预签名 CDN 链接，不向 CDN 发送 WebDAV Basic Auth 凭据
-                    if (settings?.backendMode == RemoteBackendMode.CLOUD139) {
+                    // 多源共存下按请求 URL 是否与已配置的 WebDAV 服务严格同源来决定是否附带 Basic Auth，
+                    // 避免向移动云盘/夸克 CDN 等第三方主机泄漏 WebDAV 凭据。
+                    val configuredUrl = settings?.serverUrl?.trim()?.toHttpUrlOrNull()
+                    val requestUrl = response.request.url
+                    if (
+                        configuredUrl == null ||
+                            !requestUrl.host.equals(configuredUrl.host, ignoreCase = true) ||
+                            requestUrl.port != configuredUrl.port
+                    ) {
                         return@authenticator null
                     }
-                    val effUser = settings?.username?.takeIf { it.isNotEmpty() }
-                    val effPass = settings?.password ?: ""
+                    val effUser = settings.username.takeIf { it.isNotEmpty() }
+                    val effPass = settings.password
                     if (!effUser.isNullOrEmpty()) {
                         val credential = Credentials.basic(effUser, effPass)
                         if (credential != response.request.header("Authorization")) {

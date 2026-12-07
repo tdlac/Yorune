@@ -2,20 +2,20 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="122dp"
+    android:layout_width="118dp"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="2dp"
+    android:layout_marginHorizontal="@dimen/token_space_xs"
     android:background="@drawable/bg_grid_card_item"
     android:clickable="true"
     android:focusable="true"
     android:orientation="vertical"
-    android:padding="6dp">
+    android:padding="@dimen/token_space_xs">
 
     <org.oxycblt.auxio.ui.RoundModeMaterialCardView
         android:layout_width="110dp"
         android:layout_height="110dp"
         app:cardBackgroundColor="@android:color/transparent"
-        app:cardCornerRadius="12dp"
+        app:cardCornerRadius="@dimen/token_radius_sm"
         app:cardElevation="0dp"
         app:strokeWidth="0dp">
 
@@ -37,8 +37,9 @@
             android:background="@drawable/bg_album_badge"
             android:paddingHorizontal="4dp"
             android:paddingVertical="1dp"
+            android:fontFeatureSettings="tnum"
             android:textColor="#FFFFFF"
-            android:textSize="9sp"
+            android:textSize="@dimen/token_text_overline"
             android:textStyle="bold"
             android:visibility="gone"
             tools:ignore="SmallSp"
@@ -66,7 +67,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:ellipsize="end"
-        android:maxLines="2"
+        android:maxLines="1"
         android:textAppearance="?attr/textAppearanceLabelSmall"
         android:textColor="?attr/colorOnSurfaceVariant"
         tools:text="社团名称 / 艺术家" />

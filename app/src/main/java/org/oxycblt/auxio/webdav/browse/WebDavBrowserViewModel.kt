@@ -51,6 +51,10 @@ import org.oxycblt.auxio.settings.WebDavSettings
 import org.oxycblt.auxio.webdav.NetworkMonitor
 import org.oxycblt.auxio.webdav.cloud139.Cloud139Client
 import org.oxycblt.auxio.webdav.cloud139.Cloud139Url
+import org.oxycblt.auxio.webdav.quark.QuarkClient
+import org.oxycblt.auxio.webdav.quark.QuarkUrl
+import org.oxycblt.auxio.webdav.smb.SmbClient
+import org.oxycblt.auxio.webdav.smb.SmbUrl
 import org.oxycblt.musikr.Song
 import timber.log.Timber as L
 
@@ -81,6 +85,8 @@ constructor(
     private val networkMonitor: NetworkMonitor,
     private val musicRepository: MusicRepository,
     private val cloud139Client: Cloud139Client,
+    private val quarkClient: QuarkClient,
+    private val smbClient: SmbClient,
 ) : ViewModel() {
     private val _path = MutableStateFlow<List<String>>(emptyList())
 
@@ -128,12 +134,30 @@ constructor(
         load()
     }
 
+    private fun activeBrowserMode(): RemoteBackendMode {
+        val preferred = webDavSettings.backendMode
+        if (
+            preferred.key in webDavSettings.enabledCloudProviders &&
+                webDavSettings.isModeConfigured(preferred)
+        ) {
+            return preferred
+        }
+        return webDavSettings.activeCloudModes.firstOrNull() ?: preferred
+    }
+
     fun open(entry: BrowseEntry) {
         if (!entry.isDirectory) {
             return
         }
-        if (webDavSettings.backendMode == RemoteBackendMode.CLOUD139) {
+        val mode = activeBrowserMode()
+        if (mode == RemoteBackendMode.CLOUD139) {
             val folderId = Cloud139Url.extractFileId(entry.url) ?: return
+            for (parentId in entry.parentFolderIds) {
+                cloud139FolderIdStack.add(parentId)
+            }
+            cloud139FolderIdStack.add(folderId)
+        } else if (mode == RemoteBackendMode.QUARK) {
+            val folderId = QuarkUrl.extractFileId(entry.url) ?: return
             for (parentId in entry.parentFolderIds) {
                 cloud139FolderIdStack.add(parentId)
             }
@@ -224,9 +248,13 @@ constructor(
         val querySnapshot = _searchQuery.value.trim()
         val basePathSnapshot = _path.value
         val baseEntriesSnapshot = rawEntries
-        val isCloud139 = webDavSettings.backendMode == RemoteBackendMode.CLOUD139
+        val mode = activeBrowserMode()
+        val isCloud139 = mode == RemoteBackendMode.CLOUD139
+        val isQuark = mode == RemoteBackendMode.QUARK
+        val isSmb = mode == RemoteBackendMode.SMB
+        val smbShare = webDavSettings.smbShare.trim()
         val authHeader =
-            if (!isCloud139) {
+            if (!isCloud139 && !isQuark && !isSmb) {
                 WebDavBrowser.authHeader(webDavSettings.username, webDavSettings.password)
             } else {
                 null
@@ -245,13 +273,14 @@ constructor(
                 for (entry in baseEntriesSnapshot) {
                     if (entry.isDirectory) {
                         val target =
-                            if (isCloud139) {
-                                Cloud139Url.extractFileId(entry.url) ?: continue
-                            } else {
-                                entry.url
+                            when {
+                                isCloud139 -> Cloud139Url.extractFileId(entry.url) ?: continue
+                                isQuark -> QuarkUrl.extractFileId(entry.url) ?: continue
+                                isSmb -> SmbUrl.extractRelativePath(entry.url).trim('/')
+                                else -> entry.url
                             }
                         val folderIds =
-                            if (isCloud139) listOf(target) else emptyList()
+                            if (isCloud139 || isQuark) listOf(target) else emptyList()
                         queue.add(
                             BfsDirNode(
                                 subPath = listOf(entry.name),
@@ -313,20 +342,31 @@ constructor(
                                             semaphore.withPermit {
                                                 val children =
                                                     runCatching {
-                                                            if (isCloud139) {
-                                                                listCloud139Children(
-                                                                    node = node,
-                                                                    basePath = basePathSnapshot,
-                                                                )
-                                                            } else {
-                                                                WebDavBrowser.list(
-                                                                    node.target,
-                                                                    authHeader,
-                                                                ).map { child ->
-                                                                    child.copy(
-                                                                        parentSubPath = node.subPath
+                                                            when {
+                                                                isCloud139 ->
+                                                                    listCloud139Children(
+                                                                        node = node,
+                                                                        basePath = basePathSnapshot,
                                                                     )
-                                                                }
+                                                                isQuark ->
+                                                                    listQuarkChildren(
+                                                                        node = node,
+                                                                        basePath = basePathSnapshot,
+                                                                    )
+                                                                isSmb ->
+                                                                    listSmbChildren(
+                                                                        node = node,
+                                                                        share = smbShare,
+                                                                    )
+                                                                else ->
+                                                                    WebDavBrowser.list(
+                                                                        node.target,
+                                                                        authHeader,
+                                                                    ).map { child ->
+                                                                        child.copy(
+                                                                            parentSubPath = node.subPath
+                                                                        )
+                                                                    }
                                                             }
                                                         }
                                                         .getOrElse { emptyList() }
@@ -348,13 +388,17 @@ constructor(
                                     }
                                     if (child.isDirectory && scannedDirs + queue.size < MAX_SEARCH_DIRS) {
                                         val nextTarget =
-                                            if (isCloud139) {
-                                                Cloud139Url.extractFileId(child.url) ?: continue
-                                            } else {
-                                                child.url
+                                            when {
+                                                isCloud139 ->
+                                                    Cloud139Url.extractFileId(child.url) ?: continue
+                                                isQuark ->
+                                                    QuarkUrl.extractFileId(child.url) ?: continue
+                                                isSmb ->
+                                                    SmbUrl.extractRelativePath(child.url).trim('/')
+                                                else -> child.url
                                             }
                                         val nextFolderIds =
-                                            if (isCloud139) {
+                                            if (isCloud139 || isQuark) {
                                                 node.folderIds + nextTarget
                                             } else {
                                                 emptyList()
@@ -407,6 +451,30 @@ constructor(
             }
     }
 
+    private fun listSmbChildren(
+        node: BfsDirNode,
+        share: String,
+    ): List<BrowseEntry> {
+        val cfg = smbClient.currentConfig(share)
+        return smbClient.listDirectory(node.target, cfg).map { item ->
+            val relPath = if (node.target.isEmpty()) item.name else "${node.target}/${item.name}"
+            val virtualUrl =
+                if (item.isFolder) {
+                    SmbUrl.buildDirUrl(share, relPath)
+                } else {
+                    SmbUrl.buildFileUrl(share, relPath)
+                }
+            BrowseEntry(
+                name = item.name,
+                url = virtualUrl,
+                isDirectory = item.isFolder,
+                size = item.size,
+                modifiedMs = item.modifiedMs,
+                parentSubPath = node.subPath,
+            )
+        }
+    }
+
     private suspend fun listCloud139Children(
         node: BfsDirNode,
         basePath: List<String>,
@@ -434,6 +502,33 @@ constructor(
             }
     }
 
+    private suspend fun listQuarkChildren(
+        node: BfsDirNode,
+        basePath: List<String>,
+    ): List<BrowseEntry> {
+        val fullPrefix = (basePath + node.subPath).joinToString("/")
+        return quarkClient
+            .listAllEntries(node.target, forceRefresh = false)
+            .map { item ->
+                val relPath = if (fullPrefix.isEmpty()) item.name else "$fullPrefix/${item.name}"
+                val virtualUrl =
+                    if (item.isFolder) {
+                        QuarkUrl.buildDirUrl(item.fid, relPath)
+                    } else {
+                        QuarkUrl.buildFileUrl(item.fid, relPath)
+                    }
+                BrowseEntry(
+                    name = item.name,
+                    url = virtualUrl,
+                    isDirectory = item.isFolder,
+                    size = item.size,
+                    modifiedMs = item.modifiedMs,
+                    parentSubPath = node.subPath,
+                    parentFolderIds = node.folderIds,
+                )
+            }
+    }
+
     private fun sortEntries(list: List<BrowseEntry>): List<BrowseEntry> =
         list.sortedWith(
             compareBy<BrowseEntry> { !it.isDirectory }
@@ -447,7 +542,7 @@ constructor(
 
     /** Basic authorization header for WebDAV viewers, or null in Cloud139 / anonymous mode. */
     fun authHeader(): String? =
-        if (webDavSettings.backendMode == RemoteBackendMode.CLOUD139) {
+        if (activeBrowserMode() != RemoteBackendMode.WEBDAV) {
             null
         } else {
             WebDavBrowser.authHeader(webDavSettings.username, webDavSettings.password)
@@ -468,24 +563,42 @@ constructor(
                 val destFile = File(targetDir, "${System.currentTimeMillis()}_$safeName")
 
                 val rawUrl = entry.url
+                if (SmbUrl.isSmbUrl(rawUrl)) {
+                    val share =
+                        SmbUrl.extractShare(rawUrl) ?: throw IOException("Invalid SMB share")
+                    val relPath = SmbUrl.extractRelativePath(rawUrl)
+                    smbClient.copyToFile(share, relPath, destFile)
+                    return@runCatching destFile
+                }
                 val isCloud139 = Cloud139Url.isCloud139Url(rawUrl)
-                val auth = if (isCloud139) null else authHeader()
+                val isQuark = QuarkUrl.isQuarkUrl(rawUrl)
+                val isVirtualRemote = isCloud139 || isQuark
+                val auth = if (isVirtualRemote) null else authHeader()
                 val client = WebDavDataSource.defaultOkHttpClient
 
                 var downloaded = false
                 try {
                     for (attempt in 0..1) {
                         val targetUrl =
-                            if (isCloud139) {
-                                Cloud139Client.resolveUrlSuspend(
-                                    rawUrl,
-                                    forceRefresh = attempt > 0,
-                                ) ?: throw IOException("Failed to resolve Cloud139 URL")
-                            } else {
-                                rawUrl
+                            when {
+                                isCloud139 ->
+                                    Cloud139Client.resolveUrlSuspend(
+                                        rawUrl,
+                                        forceRefresh = attempt > 0,
+                                    ) ?: throw IOException("Failed to resolve Cloud139 URL")
+                                isQuark ->
+                                    QuarkClient.resolveUrlSuspend(
+                                        rawUrl,
+                                        forceRefresh = attempt > 0,
+                                    ) ?: throw IOException("Failed to resolve Quark URL")
+                                else -> rawUrl
                             }
                         val reqBuilder = Request.Builder().url(targetUrl)
-                        if (!auth.isNullOrBlank()) {
+                        if (isQuark) {
+                            for ((k, v) in QuarkClient.currentDownloadHeaders()) {
+                                reqBuilder.header(k, v)
+                            }
+                        } else if (!auth.isNullOrBlank()) {
                             reqBuilder.header("Authorization", auth)
                         }
                         client.newCall(reqBuilder.build()).execute().use { resp ->
@@ -497,16 +610,20 @@ constructor(
                                 }
                                 downloaded = true
                             } else if (
-                                isCloud139 &&
+                                isVirtualRemote &&
                                     attempt == 0 &&
                                     (resp.code == 401 || resp.code == 403)
                             ) {
-                                Cloud139Client.invalidateVirtualUrl(rawUrl)
+                                if (isCloud139) {
+                                    Cloud139Client.invalidateVirtualUrl(rawUrl)
+                                } else {
+                                    QuarkClient.invalidateVirtualUrl(rawUrl)
+                                }
                             } else {
                                 throw IOException("HTTP ${resp.code}")
                             }
                         }
-                        if (downloaded || !isCloud139) break
+                        if (downloaded || !isVirtualRemote) break
                     }
                     if (!downloaded || !destFile.exists()) {
                         throw IOException("Failed to download file")
@@ -540,24 +657,35 @@ constructor(
                 }
 
                 val result =
-                    if (webDavSettings.backendMode == RemoteBackendMode.CLOUD139) {
-                        withContext(Dispatchers.IO) {
-                            runCatching { loadCloud139Directory(forceRefresh) }
-                        }
-                    } else {
-                        val dirUrl = WebDavBrowser.buildDirUrl(webDavSettings.serverUrl, _path.value)
-                        if (dirUrl == null) {
-                            _error.value = R.string.msg_webdav_browser_not_configured
-                            _loading.value = false
-                            return@launch
-                        }
-                        val auth =
-                            WebDavBrowser.authHeader(
-                                webDavSettings.username,
-                                webDavSettings.password,
-                            )
-                        withContext(Dispatchers.IO) {
-                            runCatching { WebDavBrowser.list(dirUrl.toString(), auth) }
+                    when (activeBrowserMode()) {
+                        RemoteBackendMode.CLOUD139 ->
+                            withContext(Dispatchers.IO) {
+                                runCatching { loadCloud139Directory(forceRefresh) }
+                            }
+                        RemoteBackendMode.QUARK ->
+                            withContext(Dispatchers.IO) {
+                                runCatching { loadQuarkDirectory(forceRefresh) }
+                            }
+                        RemoteBackendMode.SMB ->
+                            withContext(Dispatchers.IO) {
+                                runCatching { loadSmbDirectory() }
+                            }
+                        RemoteBackendMode.WEBDAV -> {
+                            val dirUrl =
+                                WebDavBrowser.buildDirUrl(webDavSettings.serverUrl, _path.value)
+                            if (dirUrl == null) {
+                                _error.value = R.string.msg_webdav_browser_not_configured
+                                _loading.value = false
+                                return@launch
+                            }
+                            val auth =
+                                WebDavBrowser.authHeader(
+                                    webDavSettings.username,
+                                    webDavSettings.password,
+                                )
+                            withContext(Dispatchers.IO) {
+                                runCatching { WebDavBrowser.list(dirUrl.toString(), auth) }
+                            }
                         }
                     }
 
@@ -579,6 +707,38 @@ constructor(
             }
     }
 
+    private fun loadSmbDirectory(): List<BrowseEntry> {
+        val share = webDavSettings.smbShare.trim()
+        val rootPrefix = webDavSettings.smbRootPath.trim().trim('/')
+        val subPrefix = _path.value.joinToString("/")
+        val fullRelDir =
+            listOf(rootPrefix, subPrefix).filter { it.isNotEmpty() }.joinToString("/")
+        val cfg = smbClient.currentConfig(share)
+        return smbClient
+            .listDirectory(fullRelDir, cfg)
+            .map { item ->
+                val childRelPath =
+                    if (fullRelDir.isEmpty()) item.name else "$fullRelDir/${item.name}"
+                val virtualUrl =
+                    if (item.isFolder) {
+                        SmbUrl.buildDirUrl(share, childRelPath)
+                    } else {
+                        SmbUrl.buildFileUrl(share, childRelPath)
+                    }
+                BrowseEntry(
+                    name = item.name,
+                    url = virtualUrl,
+                    isDirectory = item.isFolder,
+                    size = item.size,
+                    modifiedMs = item.modifiedMs,
+                )
+            }
+            .sortedWith(
+                compareBy<BrowseEntry> { !it.isDirectory }
+                    .thenBy { it.name.lowercase(Locale.ROOT) }
+            )
+    }
+
     private suspend fun loadCloud139Directory(forceRefresh: Boolean): List<BrowseEntry> {
         val currentFolderId =
             cloud139FolderIdStack.lastOrNull()
@@ -596,6 +756,38 @@ constructor(
                         Cloud139Url.buildDirUrl(item.fileId, relPath)
                     } else {
                         Cloud139Url.buildFileUrl(item.fileId, relPath)
+                    }
+                BrowseEntry(
+                    name = item.name,
+                    url = virtualUrl,
+                    isDirectory = item.isFolder,
+                    size = item.size,
+                    modifiedMs = item.modifiedMs,
+                )
+            }
+            .sortedWith(
+                compareBy<BrowseEntry> { !it.isDirectory }
+                    .thenBy { it.name.lowercase(Locale.ROOT) }
+            )
+    }
+
+    private suspend fun loadQuarkDirectory(forceRefresh: Boolean): List<BrowseEntry> {
+        val currentFolderId =
+            cloud139FolderIdStack.lastOrNull()
+                ?: quarkClient.resolvePathToFolderId(
+                    webDavSettings.quarkRootPath,
+                    forceRefresh = forceRefresh,
+                )
+        val relPrefix = _path.value.joinToString("/")
+        return quarkClient
+            .listAllEntries(currentFolderId, forceRefresh = forceRefresh)
+            .map { item ->
+                val relPath = if (relPrefix.isEmpty()) item.name else "$relPrefix/${item.name}"
+                val virtualUrl =
+                    if (item.isFolder) {
+                        QuarkUrl.buildDirUrl(item.fid, relPath)
+                    } else {
+                        QuarkUrl.buildFileUrl(item.fid, relPath)
                     }
                 BrowseEntry(
                     name = item.name,

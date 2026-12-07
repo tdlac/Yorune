@@ -539,6 +539,10 @@ class WebDavSyncAndCoverTest {
         val mockCover = mockk<WebDavCoverCache>(relaxed = true)
         val mockScanner = mockk<WebDavScanner>()
 
+        every { mockSettings.activeCloudModes } returns
+            listOf(org.oxycblt.auxio.settings.RemoteBackendMode.WEBDAV)
+        every { mockSettings.backendMode } returns
+            org.oxycblt.auxio.settings.RemoteBackendMode.WEBDAV
         every { mockSettings.serverUrl } returns "http://127.0.0.1:8080/dav/"
         every { mockSettings.username } returns "user"
         every { mockSettings.password } returns "pass"
@@ -549,7 +553,7 @@ class WebDavSyncAndCoverTest {
             WebDavScanner.ScanResult(files = emptyList(), truncated = false)
 
         // 1. 普通增量同步：本地 cachedMap 非空，远端返回 0 首 -> 必须抛出 IllegalStateException
-        coEvery { mockCache.loadCachedMap() } returns
+        coEvery { mockCache.loadCachedMap(any()) } returns
             mapOf(
                 "http://127.0.0.1:8080/dav/1.mp3" to
                     (mockk<WebDavFileInfo>() to mockk<WebDavParsedMetadata>())
@@ -573,7 +577,7 @@ class WebDavSyncAndCoverTest {
         // 2. forceRescan = true（T21 核心场景）：
         // cachedMap 为 emptyMap()，但磁盘存在有效缓存 hasCachedLibrary() == true
         // 远端返回 0 首 -> 依然必须抛出 IllegalStateException，成功保护已有缓存！
-        every { mockCache.hasCachedLibrary() } returns true
+        every { mockCache.hasCachedLibrary(any()) } returns true
         try {
             syncer.sync(forceRescan = true)
             fail("forceRescan 遇到空扫描结果且磁盘有缓存时，必须抛出 IllegalStateException 中止！")
@@ -582,8 +586,8 @@ class WebDavSyncAndCoverTest {
         }
 
         // 3. 全新环境：既无 cachedMap 也无磁盘缓存 hasCachedLibrary() == false，扫描 0 首正常返回空曲库
-        every { mockCache.hasCachedLibrary() } returns false
-        coEvery { mockCache.loadCachedMap() } returns emptyMap()
+        every { mockCache.hasCachedLibrary(any()) } returns false
+        coEvery { mockCache.loadCachedMap(any()) } returns emptyMap()
         val emptyResult = syncer.sync(forceRescan = true)
         assertEquals(0, emptyResult.library.songs.size)
     }
@@ -638,7 +642,11 @@ class WebDavSyncAndCoverTest {
             val mockScanner = mockk<WebDavScanner>()
             val mockParser = mockk<WebDavMetadataParser>()
 
-            every { mockSettings.serverUrl } returns "http://127.0.0.1:8080/dav/"
+            every { mockSettings.activeCloudModes } returns
+            listOf(org.oxycblt.auxio.settings.RemoteBackendMode.WEBDAV)
+        every { mockSettings.backendMode } returns
+            org.oxycblt.auxio.settings.RemoteBackendMode.WEBDAV
+        every { mockSettings.serverUrl } returns "http://127.0.0.1:8080/dav/"
             every { mockSettings.username } returns "user"
             every { mockSettings.password } returns "pass"
 
@@ -661,7 +669,7 @@ class WebDavSyncAndCoverTest {
 
             coEvery { mockScanner.scan(any(), any(), any(), any()) } returns
                 WebDavScanner.ScanResult(files = listOf(file), truncated = false)
-            coEvery { mockCache.loadCachedMap() } returns mapOf(file.url to (file to cachedMeta))
+            coEvery { mockCache.loadCachedMap(any()) } returns mapOf(file.url to (file to cachedMeta))
             // 老缓存（无 rev）即便 etag 没变也必须重解析
             every { mockCache.isMetadataOutdated() } returns true
             coEvery { mockParser.parseAt(any(), any(), any()) } returns
@@ -709,7 +717,11 @@ class WebDavSyncAndCoverTest {
             val mockScanner = mockk<WebDavScanner>()
             val mockParser = mockk<WebDavMetadataParser>()
 
-            every { mockSettings.serverUrl } returns "http://127.0.0.1:8080/dav/"
+            every { mockSettings.activeCloudModes } returns
+            listOf(org.oxycblt.auxio.settings.RemoteBackendMode.WEBDAV)
+        every { mockSettings.backendMode } returns
+            org.oxycblt.auxio.settings.RemoteBackendMode.WEBDAV
+        every { mockSettings.serverUrl } returns "http://127.0.0.1:8080/dav/"
             every { mockSettings.username } returns "user"
             every { mockSettings.password } returns "pass"
 
@@ -760,7 +772,7 @@ class WebDavSyncAndCoverTest {
                     files = listOf(scannedKept, scannedChanged),
                     truncated = false,
                 )
-            coEvery { mockCache.loadCachedMap() } returns
+            coEvery { mockCache.loadCachedMap(any()) } returns
                 mapOf(
                     keptUrl to
                         (keptCached to
@@ -964,7 +976,11 @@ class WebDavSyncAndCoverTest {
             val mockScanner = mockk<WebDavScanner>()
             val mockParser = mockk<WebDavMetadataParser>()
 
-            every { mockSettings.serverUrl } returns "http://127.0.0.1:8080/dav/"
+            every { mockSettings.activeCloudModes } returns
+            listOf(org.oxycblt.auxio.settings.RemoteBackendMode.WEBDAV)
+        every { mockSettings.backendMode } returns
+            org.oxycblt.auxio.settings.RemoteBackendMode.WEBDAV
+        every { mockSettings.serverUrl } returns "http://127.0.0.1:8080/dav/"
             every { mockSettings.username } returns "user"
             every { mockSettings.password } returns "pass"
 
@@ -985,7 +1001,7 @@ class WebDavSyncAndCoverTest {
 
             coEvery { mockScanner.scan(any(), any(), any(), any()) } returns
                 WebDavScanner.ScanResult(files = listOf(scanned), truncated = false)
-            coEvery { mockCache.loadCachedMap() } returns
+            coEvery { mockCache.loadCachedMap(any()) } returns
                 mapOf(
                     url to
                         (cached to
@@ -1042,7 +1058,11 @@ class WebDavSyncAndCoverTest {
             val mockScanner = mockk<WebDavScanner>()
             val mockParser = mockk<WebDavMetadataParser>()
 
-            every { mockSettings.serverUrl } returns "http://127.0.0.1:8080/dav/"
+            every { mockSettings.activeCloudModes } returns
+            listOf(org.oxycblt.auxio.settings.RemoteBackendMode.WEBDAV)
+        every { mockSettings.backendMode } returns
+            org.oxycblt.auxio.settings.RemoteBackendMode.WEBDAV
+        every { mockSettings.serverUrl } returns "http://127.0.0.1:8080/dav/"
             every { mockSettings.username } returns "user"
             every { mockSettings.password } returns "pass"
 
@@ -1079,7 +1099,7 @@ class WebDavSyncAndCoverTest {
 
             coEvery { mockScanner.scan(any(), any(), any(), any()) } returns
                 WebDavScanner.ScanResult(files = listOf(scanned1, scanned2), truncated = false)
-            coEvery { mockCache.loadCachedMap() } returns
+            coEvery { mockCache.loadCachedMap(any()) } returns
                 mapOf(
                     url1 to
                         (cached1 to
@@ -1148,6 +1168,280 @@ class WebDavSyncAndCoverTest {
         )
         assertEquals(sidecarUrl, results[0].scannedDoujinUrl)
         assertEquals("etag-d1", results[0].scannedDoujinStamp)
+    }
+
+    @Test
+    fun multiSourceGlobalSync_scansBothCloud139AndQuarkAndMerges() = runBlocking {
+        mockkStatic(Uri::class)
+        try {
+            every { Uri.parse(any()) } answers
+                {
+                    val raw = firstArg<String>()
+                    mockk<Uri>(relaxed = true).also { every { it.toString() } returns raw }
+                }
+            val mockContext = mockk<Context>(relaxed = true)
+            val mockSettings = mockk<WebDavSettings>(relaxed = true)
+            val mockCache = mockk<WebDavLibraryCache>(relaxed = true)
+            val mockCover = mockk<WebDavCoverCache>(relaxed = true)
+            val mockCloud139 = mockk<org.oxycblt.auxio.webdav.cloud139.Cloud139Client>(relaxed = true)
+            val mockQuark = mockk<org.oxycblt.auxio.webdav.quark.QuarkClient>(relaxed = true)
+            val mockParser = mockk<WebDavMetadataParser>()
+
+            every { mockSettings.activeCloudModes } returns
+                listOf(
+                    org.oxycblt.auxio.settings.RemoteBackendMode.CLOUD139,
+                    org.oxycblt.auxio.settings.RemoteBackendMode.QUARK,
+                )
+            every { mockSettings.isCloud139Authorized } returns true
+            every { mockSettings.isQuarkAuthorized } returns true
+            every { mockSettings.cloud139RootPath } returns "/"
+            every { mockSettings.quarkRootPath } returns "/"
+
+            every { mockCloud139.usesPersonalNew } returns true
+            coEvery { mockCloud139.resolvePathToFolderId(any(), any()) } returns "root139"
+            coEvery { mockCloud139.listAllEntries("root139", any()) } returns
+                listOf(
+                    org.oxycblt.auxio.webdav.cloud139.Cloud139Item(
+                        fileId = "c1",
+                        parentFileId = "root139",
+                        name = "01.mp3",
+                        isFolder = false,
+                        size = 1024L,
+                        modifiedMs = 1000L,
+                    )
+                )
+            coEvery { mockQuark.resolvePathToFolderId(any(), any()) } returns "0"
+            coEvery { mockQuark.listAllEntries("0", any()) } returns
+                listOf(
+                    org.oxycblt.auxio.webdav.quark.QuarkItem(
+                        fid = "q1",
+                        parentFid = "0",
+                        name = "02.flac",
+                        isFolder = false,
+                        size = 2048L,
+                        modifiedMs = 2000L,
+                    )
+                )
+
+            coEvery { mockParser.parseAt(any(), any(), any()) } answers
+                {
+                    val info = thirdArg<WebDavFileInfo>()
+                    WebDavParsedMetadata(
+                        title = info.name,
+                        artist = "CV",
+                        album = info.parentDirName.ifEmpty { "Album" },
+                        durationMs = 60_000L,
+                    )
+                }
+
+            val syncer =
+                WebDavSyncer(
+                    context = mockContext,
+                    webDavSettings = mockSettings,
+                    webDavLibraryCache = mockCache,
+                    webDavCoverCache = mockCover,
+                    cloud139Client = mockCloud139,
+                    quarkClient = mockQuark,
+                    parser = mockParser,
+                )
+            val result = syncer.sync(forceRescan = true)
+            val urls = result.library.songs.map { it.uri.toString() }.toSet()
+            assertEquals(2, urls.size)
+            assertTrue(urls.any { org.oxycblt.auxio.webdav.cloud139.Cloud139Url.isCloud139Url(it) })
+            assertTrue(urls.any { org.oxycblt.auxio.webdav.quark.QuarkUrl.isQuarkUrl(it) })
+            assertTrue(result.failedModes.isEmpty())
+        } finally {
+            unmockkStatic(Uri::class)
+        }
+    }
+
+    @Test
+    fun singleSourceSync_preservesOtherEnabledSourceAndCovers() = runBlocking {
+        mockkStatic(Uri::class)
+        try {
+            every { Uri.parse(any()) } answers
+                {
+                    val raw = firstArg<String>()
+                    mockk<Uri>(relaxed = true).also { every { it.toString() } returns raw }
+                }
+            val mockContext = mockk<Context>(relaxed = true)
+            val mockSettings = mockk<WebDavSettings>(relaxed = true)
+            val mockCache = mockk<WebDavLibraryCache>(relaxed = true)
+            val mockCover = mockk<WebDavCoverCache>(relaxed = true)
+            val mockQuark = mockk<org.oxycblt.auxio.webdav.quark.QuarkClient>(relaxed = true)
+            val mockParser = mockk<WebDavMetadataParser>()
+
+            every { mockSettings.activeCloudModes } returns
+                listOf(
+                    org.oxycblt.auxio.settings.RemoteBackendMode.CLOUD139,
+                    org.oxycblt.auxio.settings.RemoteBackendMode.QUARK,
+                )
+            every { mockSettings.isQuarkAuthorized } returns true
+            every { mockSettings.quarkRootPath } returns "/"
+
+            val cachedCloudUrl = "https://cmcloud139.internal/f/c1/Circle/WorkA/01.mp3"
+            val cachedCloudInfo =
+                WebDavFileInfo(
+                    url = cachedCloudUrl,
+                    name = "01.mp3",
+                    size = 1024L,
+                    parentDirName = "WorkA",
+                    coverUrl = "https://cmcloud139.internal/f/cov1/Circle/WorkA/cover.jpg",
+                )
+            val cachedCloudMeta =
+                WebDavParsedMetadata(
+                    title = "Cloud Track",
+                    artist = "CV",
+                    album = "WorkA",
+                    durationMs = 50_000L,
+                )
+            coEvery {
+                mockCache.loadCachedMap(
+                    setOf(org.oxycblt.auxio.settings.RemoteBackendMode.CLOUD139)
+                )
+            } returns mapOf(cachedCloudUrl to (cachedCloudInfo to cachedCloudMeta))
+
+            coEvery { mockQuark.resolvePathToFolderId(any(), any()) } returns "0"
+            coEvery { mockQuark.listAllEntries("0", any()) } returns
+                listOf(
+                    org.oxycblt.auxio.webdav.quark.QuarkItem(
+                        fid = "q1",
+                        parentFid = "0",
+                        name = "02.flac",
+                        isFolder = false,
+                        size = 2048L,
+                        modifiedMs = 2000L,
+                    )
+                )
+            coEvery { mockParser.parseAt(any(), any(), any()) } returns
+                WebDavParsedMetadata(
+                    title = "Quark Track",
+                    artist = "CV",
+                    album = "WorkB",
+                    durationMs = 60_000L,
+                )
+
+            val syncer =
+                WebDavSyncer(
+                    context = mockContext,
+                    webDavSettings = mockSettings,
+                    webDavLibraryCache = mockCache,
+                    webDavCoverCache = mockCover,
+                    quarkClient = mockQuark,
+                    parser = mockParser,
+                )
+            val result =
+                syncer.sync(
+                    forceRescan = true,
+                    targetModes = setOf(org.oxycblt.auxio.settings.RemoteBackendMode.QUARK),
+                )
+
+            val urls = result.library.songs.map { it.uri.toString() }.toSet()
+            assertEquals(2, urls.size)
+            assertTrue(cachedCloudUrl in urls)
+            assertTrue(urls.any { org.oxycblt.auxio.webdav.quark.QuarkUrl.isQuarkUrl(it) })
+            io.mockk.verify(exactly = 0) { mockCover.clearCache() }
+        } finally {
+            unmockkStatic(Uri::class)
+        }
+    }
+
+    @Test
+    fun multiSourceGlobalSync_keepsFailedSourceCacheWhenOneSourceFails() = runBlocking {
+        mockkStatic(Uri::class)
+        try {
+            every { Uri.parse(any()) } answers
+                {
+                    val raw = firstArg<String>()
+                    mockk<Uri>(relaxed = true).also { every { it.toString() } returns raw }
+                }
+            val mockContext = mockk<Context>(relaxed = true)
+            val mockSettings = mockk<WebDavSettings>(relaxed = true)
+            val mockCache = mockk<WebDavLibraryCache>(relaxed = true)
+            val mockCover = mockk<WebDavCoverCache>(relaxed = true)
+            val mockCloud139 = mockk<org.oxycblt.auxio.webdav.cloud139.Cloud139Client>(relaxed = true)
+            val mockQuark = mockk<org.oxycblt.auxio.webdav.quark.QuarkClient>(relaxed = true)
+            val mockParser = mockk<WebDavMetadataParser>()
+
+            every { mockSettings.activeCloudModes } returns
+                listOf(
+                    org.oxycblt.auxio.settings.RemoteBackendMode.CLOUD139,
+                    org.oxycblt.auxio.settings.RemoteBackendMode.QUARK,
+                )
+            every { mockSettings.isCloud139Authorized } returns true
+            every { mockSettings.isQuarkAuthorized } returns true
+            every { mockSettings.cloud139RootPath } returns "/"
+            every { mockSettings.quarkRootPath } returns "/"
+
+            val cachedCloudUrl = "https://cmcloud139.internal/f/c1/Circle/WorkA/01.mp3"
+            val cachedCloudInfo =
+                WebDavFileInfo(
+                    url = cachedCloudUrl,
+                    name = "01.mp3",
+                    size = 1024L,
+                    parentDirName = "WorkA",
+                )
+            val cachedCloudMeta =
+                WebDavParsedMetadata(
+                    title = "Cloud Track",
+                    artist = "CV",
+                    album = "WorkA",
+                    durationMs = 50_000L,
+                )
+            coEvery {
+                mockCache.loadCachedMap(
+                    setOf(
+                        org.oxycblt.auxio.settings.RemoteBackendMode.CLOUD139,
+                        org.oxycblt.auxio.settings.RemoteBackendMode.QUARK,
+                    )
+                )
+            } returns mapOf(cachedCloudUrl to (cachedCloudInfo to cachedCloudMeta))
+
+            coEvery { mockCloud139.resolvePathToFolderId(any(), any()) } throws
+                IOException("139 network timeout")
+            coEvery { mockQuark.resolvePathToFolderId(any(), any()) } returns "0"
+            coEvery { mockQuark.listAllEntries("0", any()) } returns
+                listOf(
+                    org.oxycblt.auxio.webdav.quark.QuarkItem(
+                        fid = "q1",
+                        parentFid = "0",
+                        name = "02.flac",
+                        isFolder = false,
+                        size = 2048L,
+                        modifiedMs = 2000L,
+                    )
+                )
+            coEvery { mockParser.parseAt(any(), any(), any()) } returns
+                WebDavParsedMetadata(
+                    title = "Quark Track",
+                    artist = "CV",
+                    album = "WorkB",
+                    durationMs = 60_000L,
+                )
+
+            val syncer =
+                WebDavSyncer(
+                    context = mockContext,
+                    webDavSettings = mockSettings,
+                    webDavLibraryCache = mockCache,
+                    webDavCoverCache = mockCover,
+                    cloud139Client = mockCloud139,
+                    quarkClient = mockQuark,
+                    parser = mockParser,
+                )
+            val result = syncer.sync(forceRescan = false)
+            val urls = result.library.songs.map { it.uri.toString() }.toSet()
+            assertEquals(2, urls.size)
+            assertTrue(cachedCloudUrl in urls)
+            assertTrue(
+                org.oxycblt.auxio.settings.RemoteBackendMode.CLOUD139 in result.failedModes
+            )
+            assertTrue(
+                org.oxycblt.auxio.settings.RemoteBackendMode.QUARK in result.syncedModes
+            )
+        } finally {
+            unmockkStatic(Uri::class)
+        }
     }
 
     private fun isUnchanged(file: WebDavFileInfo, cached: WebDavFileInfo): Boolean {

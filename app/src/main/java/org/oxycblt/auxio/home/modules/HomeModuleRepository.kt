@@ -35,6 +35,7 @@ import org.oxycblt.auxio.review.ReviewStore
 import org.oxycblt.auxio.stats.ListenStatsReader
 import org.oxycblt.auxio.stats.TrackPlayStats
 import org.oxycblt.auxio.webdav.doujin.DoujinAggregator
+import org.oxycblt.auxio.webdav.doujin.SeriesResolver
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Library
 import org.oxycblt.musikr.Music
@@ -207,9 +208,17 @@ object SeriesModuleProvider : HomeModuleProvider {
     ): List<Album> {
         val bound = config.params.value
         if (bound.isBlank()) return emptyList()
+        val boundKey = SeriesResolver.seriesKey(bound)
+        val index = SeriesResolver.resolveIndex(snapshot.albums)
         return snapshot.albums
-            .filter {
-                DoujinAggregator.metaOf(it)?.seriesName?.takeIf { s -> s.isNotBlank() } == bound
+            .filter { album ->
+                val resolved = index.seriesOf(album)
+                val metaName = DoujinAggregator.metaOf(album)?.effectiveSeriesName.orEmpty()
+                resolved?.name == bound ||
+                    (boundKey.isNotEmpty() &&
+                        resolved != null &&
+                        SeriesResolver.seriesKey(resolved.name) == boundKey) ||
+                    metaName == bound
             }
             .sortedByDescending { album -> album.songs.maxOfOrNull { it.addedMs } ?: album.addedMs }
             .limited(limit)
@@ -314,18 +323,18 @@ constructor(
         withContext(Dispatchers.IO) {
             if (!type.isParameterized) return@withContext emptyList()
             val library = musicRepository.library ?: return@withContext emptyList()
+            if (type == HomeModuleType.SERIES) {
+                return@withContext SeriesResolver.resolveIndex(library.albums)
+                    .groups
+                    .map { it.name }
+                    .distinct()
+            }
             library.albums
                 .flatMap { album ->
                     when (type) {
                         HomeModuleType.CIRCLE ->
                             DoujinAggregator.circleOf(album)?.let { listOf(it) }.orEmpty()
                         HomeModuleType.CV -> DoujinAggregator.cvsOf(album)
-                        HomeModuleType.SERIES ->
-                            DoujinAggregator.metaOf(album)
-                                ?.seriesName
-                                ?.takeIf { it.isNotBlank() }
-                                ?.let { listOf(it) }
-                                .orEmpty()
                         else -> emptyList()
                     }
                 }

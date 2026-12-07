@@ -17,6 +17,7 @@
             android:id="@+id/smart_filter_toolbar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            app:navigationContentDescription="@string/lbl_back"
             app:navigationIcon="@drawable/ic_back_24"
             app:title="@string/lbl_smart_filter" />
 
@@ -50,6 +51,7 @@
             style="@style/Widget.Auxio.TextView.Item.Secondary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginStart="0dp"
             android:paddingStart="@dimen/spacing_medium"
             android:paddingTop="@dimen/spacing_small"
             android:paddingEnd="@dimen/spacing_medium"
@@ -70,6 +72,9 @@
                 style="@style/Widget.Auxio.Button.Secondary"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:singleLine="true"
                 android:text="@string/lbl_smart_filter_edit"
                 app:icon="@drawable/ic_filter_24" />
 
@@ -83,6 +88,9 @@
                 style="@style/Widget.Auxio.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:singleLine="true"
                 android:text="@string/lbl_play_all"
                 app:icon="@drawable/ic_play_24" />
 
@@ -91,6 +99,9 @@
                 style="@style/Widget.Auxio.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:singleLine="true"
                 android:text="@string/lbl_shuffle_all"
                 app:icon="@drawable/ic_shuffle_24" />
 
@@ -101,12 +112,12 @@
             android:layout_height="0dp"
             android:layout_weight="1">
 
-            <androidx.recyclerview.widget.RecyclerView
+            <org.oxycblt.auxio.list.recycler.AuxioRecyclerView
                 android:id="@+id/smart_filter_list"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
-                android:paddingBottom="@dimen/spacing_medium" />
+                android:paddingBottom="@dimen/token_space_2xl" />
 
             <TextView
                 android:id="@+id/smart_filter_empty"
@@ -114,6 +125,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
+                android:layout_marginStart="0dp"
                 android:gravity="center"
                 android:padding="@dimen/spacing_large"
                 android:text="@string/msg_smart_filter_empty"

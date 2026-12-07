@@ -28,6 +28,8 @@ import org.oxycblt.auxio.detail.extra.AlbumExtraMediaResolver
 import org.oxycblt.auxio.webdav.NdJson
 import org.oxycblt.auxio.webdav.WebDavAlbum
 import org.oxycblt.auxio.webdav.cloud139.Cloud139Url
+import org.oxycblt.auxio.webdav.quark.QuarkUrl
+import org.oxycblt.auxio.webdav.smb.SmbUrl
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.fs.Volume
 import timber.log.Timber as L
@@ -71,6 +73,27 @@ class LocalDoujinStore @Inject constructor(@ApplicationContext context: Context)
                             rel
                         }
                     "cloud139|$normDir"
+                } else if (SmbUrl.isSmbUrl(uriStr)) {
+                    val share = SmbUrl.extractShare(uriStr).orEmpty()
+                    val rel = SmbUrl.extractRelativePath(uriStr).substringBeforeLast('/').trimEnd('/')
+                    val lastSeg = rel.substringAfterLast('/')
+                    val normDir =
+                        if (AlbumExtraMediaResolver.isDiscSubDir(lastSeg)) {
+                            rel.substringBeforeLast('/').trimEnd('/')
+                        } else {
+                            rel
+                        }
+                    "smb|$share|$normDir"
+                } else if (QuarkUrl.isQuarkUrl(uriStr)) {
+                    val rel = QuarkUrl.extractRelativePath(uriStr).substringBeforeLast('/').trimEnd('/')
+                    val lastSeg = rel.substringAfterLast('/')
+                    val normDir =
+                        if (AlbumExtraMediaResolver.isDiscSubDir(lastSeg)) {
+                            rel.substringBeforeLast('/').trimEnd('/')
+                        } else {
+                            rel
+                        }
+                    "quark|$normDir"
                 } else {
                     val parent = uriStr.substringBeforeLast('/').trimEnd('/')
                     val lastSeg = parent.substringAfterLast('/')

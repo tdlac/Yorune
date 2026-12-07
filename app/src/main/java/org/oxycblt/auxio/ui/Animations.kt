@@ -275,8 +275,14 @@ class Effect private constructor(@AttrRes val attr: Int, @StyleRes val defaultSt
             if (view == null) return
             (view.getTag(R.id.tag_alpha_spring) as? SpringAnimation)?.cancel()
             view.setTag(R.id.tag_alpha_spring, null)
+            (view.getTag(R.id.tag_scale_spring) as? SpringAnimation)?.cancel()
+            view.setTag(R.id.tag_scale_spring, null)
+            (view.getTag(R.id.tag_translate_x_spring) as? SpringAnimation)?.cancel()
+            view.setTag(R.id.tag_translate_x_spring, null)
             (view.getTag(R.id.tag_translate_y_spring) as? SpringAnimation)?.cancel()
             view.setTag(R.id.tag_translate_y_spring, null)
+            (view.getTag(R.id.tag_translate_z_spring) as? SpringAnimation)?.cancel()
+            view.setTag(R.id.tag_translate_z_spring, null)
         }
 
         val DEFAULT =

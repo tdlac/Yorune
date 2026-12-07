@@ -25,6 +25,7 @@ import android.view.inputmethod.InputMethodManager
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isInvisible
+import androidx.core.view.isVisible
 import androidx.core.view.postDelayed
 import androidx.core.view.updatePadding
 import androidx.core.widget.addTextChangedListener
@@ -138,8 +139,10 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
 
         binding.searchEditText.apply {
             addTextChangedListener { text ->
+                val raw = text?.toString()
+                binding.searchClearButton.isVisible = !raw.isNullOrEmpty()
                 // Run the search with the updated text as the query
-                searchModel.search(text?.toString()?.trim())
+                searchModel.search(raw?.trim())
             }
 
             if (!launchedKeyboard) {
@@ -148,6 +151,14 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
                 showKeyboard(this)
                 launchedKeyboard = true
             }
+        }
+
+        binding.searchClearButton.setOnClickListener {
+            binding.searchEditText.setText("")
+        }
+        binding.searchEmptyReset.setOnClickListener {
+            binding.searchEditText.setText("")
+            binding.searchFilters.clearCheck()
         }
 
         val filters = searchModel.filters
@@ -245,9 +256,24 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
 
     private fun updateSearchResults(results: List<Item>) {
         val binding = requireBinding()
+        val isEmpty = results.isEmpty()
         // Don't show the RecyclerView (and it's stray overscroll effects) when there
         // are no results.
-        binding.searchRecycler.isInvisible = results.isEmpty()
+        binding.searchRecycler.isInvisible = isEmpty
+        binding.searchEmpty.isVisible = isEmpty
+        if (isEmpty) {
+            val hasQuery = !binding.searchEditText.text?.toString()?.trim().isNullOrEmpty()
+            val hasFilters = searchModel.filters.isNotEmpty()
+            if (hasQuery || hasFilters) {
+                binding.searchEmptyTitle.setText(R.string.lbl_search_no_results)
+                binding.searchEmptySubtitle.setText(R.string.lng_search_no_results_desc)
+                binding.searchEmptyReset.isVisible = true
+            } else {
+                binding.searchEmptyTitle.setText(R.string.lbl_search_empty_hint)
+                binding.searchEmptySubtitle.setText(R.string.lng_search_empty_desc)
+                binding.searchEmptyReset.isVisible = false
+            }
+        }
         searchAdapter.update(results.toMutableList(), null) {
             // I would make it so that the position is only scrolled back to the top when
             // the query actually changes instead of once every re-creation event, but sadly

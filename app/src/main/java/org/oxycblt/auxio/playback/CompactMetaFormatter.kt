@@ -108,8 +108,7 @@ internal object CompactMetaFormatter {
                     }
                 }
                 CompactMetaField.SERIES -> {
-                    meta?.seriesName
-                        ?.trim()
+                    meta?.effectiveSeriesName
                         ?.takeIf { it.isNotEmpty() }
                         ?.let {
                             CompactMetaItem(

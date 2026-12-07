@@ -22,3 +22,17 @@ captures/
 *.apk
 *.aab
 .workbuddy/
+
+# Local release signing credentials
+keystore.properties
+*.jks
+*.keystore
+
+# Local agent workflows, release page & upstream leftovers
+.agents/
+release-page/
+auxio_cloud139_direct_patch/
+fastlane/
+PATCH_GUIDE.md
+.github/FUNDING.yml
+.gitmodules

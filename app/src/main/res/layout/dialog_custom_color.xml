@@ -30,7 +30,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:fontFamily="@font/inter_semibold"
+                android:fontFamily="@font/misans_semibold"
                 android:text="@string/set_custom_color"
                 android:textColor="?attr/colorOnSurface"
                 android:textSize="@dimen/token_text_title_md" />
@@ -283,7 +283,7 @@
                                 android:clickable="true"
                                 android:focusable="true"
                                 app:cardBackgroundColor="?attr/colorSurface"
-                                app:cardCornerRadius="14dp"
+                                app:cardCornerRadius="@dimen/token_radius_xs"
                                 app:cardElevation="0dp"
                                 app:strokeColor="?attr/colorOutlineVariant"
                                 app:strokeWidth="1dp">
@@ -322,7 +322,7 @@
                                 android:clickable="true"
                                 android:focusable="true"
                                 app:cardBackgroundColor="?attr/colorSurface"
-                                app:cardCornerRadius="14dp"
+                                app:cardCornerRadius="@dimen/token_radius_xs"
                                 app:cardElevation="0dp"
                                 app:strokeColor="?attr/colorOutlineVariant"
                                 app:strokeWidth="1dp">
@@ -361,7 +361,7 @@
                                 android:clickable="true"
                                 android:focusable="true"
                                 app:cardBackgroundColor="?attr/colorSurface"
-                                app:cardCornerRadius="14dp"
+                                app:cardCornerRadius="@dimen/token_radius_xs"
                                 app:cardElevation="0dp"
                                 app:strokeColor="?attr/colorOutlineVariant"
                                 app:strokeWidth="1dp">
@@ -399,7 +399,7 @@
                                 android:clickable="true"
                                 android:focusable="true"
                                 app:cardBackgroundColor="?attr/colorSurface"
-                                app:cardCornerRadius="14dp"
+                                app:cardCornerRadius="@dimen/token_radius_xs"
                                 app:cardElevation="0dp"
                                 app:strokeColor="?attr/colorOutlineVariant"
                                 app:strokeWidth="1dp">

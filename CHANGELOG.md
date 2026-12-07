@@ -1,3 +1,15 @@
+## Yorune v1.0.0
+
+### Highlights
+- **Independent Release Identity**: Switched application ID to `io.github.tdlac.yorune`, versioning to `1.0.0 (10000)`, and configured signed release APK builds.
+- **Brand Icon & Splash Screen**: Designed Yorune's Editorial MD3 launcher icon (adaptive, Material You monochrome, 24dp notification mark, and legacy WebP densities) paired with a 700ms Android 12+ SplashScreen vector animation.
+- **About & Compliance**: Rebuilt the About screen with Yorune branding, one-tap version copy, developer attribution (`tdlac`), GPLv3 source/license links, and offline third-party open-source notices.
+- **Backup Naming**: Updated exported backup archive names to `yorune_backup_*.zip` while keeping full compatibility with legacy backups.
+
+---
+
+### Upstream Auxio History
+
 ## v4.1.5
 
 ## What's Fixed

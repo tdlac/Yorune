@@ -28,6 +28,10 @@ import okhttp3.Request
 import okio.Buffer
 import org.oxycblt.auxio.webdav.cloud139.Cloud139Client
 import org.oxycblt.auxio.webdav.cloud139.Cloud139Url
+import org.oxycblt.auxio.webdav.quark.QuarkClient
+import org.oxycblt.auxio.webdav.quark.QuarkUrl
+import org.oxycblt.auxio.webdav.smb.SmbClient
+import org.oxycblt.auxio.webdav.smb.SmbUrl
 import timber.log.Timber as L
 
 class WebDavMetadataParser(
@@ -327,16 +331,34 @@ class WebDavMetadataParser(
         return synchsafe + 10
     }
 
-    private suspend fun resolveTarget(url: String, authHeader: String?): Pair<String, String?>? {
-        if (!Cloud139Url.isCloud139Url(url)) return url to authHeader
-        val resolved = Cloud139Client.resolveUrlSuspend(url) ?: return null
-        return resolved to null
+    private data class ResolvedRemoteTarget(
+        val url: String,
+        val authHeader: String?,
+        val extraHeaders: Map<String, String> = emptyMap(),
+    )
+
+    private suspend fun resolveTarget(url: String, authHeader: String?): ResolvedRemoteTarget? {
+        if (Cloud139Url.isCloud139Url(url)) {
+            val resolved = Cloud139Client.resolveUrlSuspend(url) ?: return null
+            return ResolvedRemoteTarget(resolved, null)
+        }
+        if (QuarkUrl.isQuarkUrl(url)) {
+            val resolved = QuarkClient.resolveUrlSuspend(url) ?: return null
+            return ResolvedRemoteTarget(resolved, null, QuarkClient.currentDownloadHeaders())
+        }
+        return ResolvedRemoteTarget(url, authHeader)
     }
 
-    private fun resolveTargetBlocking(url: String, authHeader: String?): Pair<String, String?>? {
-        if (!Cloud139Url.isCloud139Url(url)) return url to authHeader
-        val resolved = Cloud139Client.resolveUrlBlocking(url) ?: return null
-        return resolved to null
+    private fun resolveTargetBlocking(url: String, authHeader: String?): ResolvedRemoteTarget? {
+        if (Cloud139Url.isCloud139Url(url)) {
+            val resolved = Cloud139Client.resolveUrlBlocking(url) ?: return null
+            return ResolvedRemoteTarget(resolved, null)
+        }
+        if (QuarkUrl.isQuarkUrl(url)) {
+            val resolved = QuarkClient.resolveUrlBlocking(url) ?: return null
+            return ResolvedRemoteTarget(resolved, null, QuarkClient.currentDownloadHeaders())
+        }
+        return ResolvedRemoteTarget(url, authHeader)
     }
 
     suspend fun fetchHeader(
@@ -345,13 +367,19 @@ class WebDavMetadataParser(
         targetSize: Int = DEFAULT_HEADER_SIZE,
     ): ByteArray =
         withContext(Dispatchers.IO) {
-            val (targetUrl, targetAuth) = resolveTarget(url, authHeader) ?: return@withContext ByteArray(0)
+            if (SmbUrl.isSmbUrl(url)) {
+                return@withContext fetchSmbHeader(url, targetSize)
+            }
+            val target = resolveTarget(url, authHeader) ?: return@withContext ByteArray(0)
             try {
                 val req =
                     Request.Builder()
-                        .url(targetUrl)
+                        .url(target.url)
                         .header("Range", "bytes=0-${targetSize - 1}")
-                        .apply { if (targetAuth != null) header("Authorization", targetAuth) }
+                        .apply {
+                            if (target.authHeader != null) header("Authorization", target.authHeader)
+                            for ((k, v) in target.extraHeaders) header(k, v)
+                        }
                         .build()
                 client.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful && resp.code != 206) return@use ByteArray(0)
@@ -384,13 +412,24 @@ class WebDavMetadataParser(
     suspend fun fetchRange(url: String, authHeader: String?, start: Long, end: Long): ByteArray =
         withContext(Dispatchers.IO) {
             if (start < 0 || end < start) return@withContext ByteArray(0)
-            val (targetUrl, targetAuth) = resolveTarget(url, authHeader) ?: return@withContext ByteArray(0)
+            if (SmbUrl.isSmbUrl(url)) {
+                val share = SmbUrl.extractShare(url) ?: return@withContext ByteArray(0)
+                val relPath = SmbUrl.extractRelativePath(url)
+                val len = (end - start + 1L).coerceAtMost(4L * 1024 * 1024).toInt()
+                return@withContext runCatching {
+                    SmbClient.instance?.readRange(share, relPath, start, len) ?: ByteArray(0)
+                }.getOrDefault(ByteArray(0))
+            }
+            val target = resolveTarget(url, authHeader) ?: return@withContext ByteArray(0)
             runCatching {
                     val req =
                         Request.Builder()
-                            .url(targetUrl)
+                            .url(target.url)
                             .header("Range", "bytes=$start-$end")
-                            .apply { if (targetAuth != null) header("Authorization", targetAuth) }
+                            .apply {
+                                if (target.authHeader != null) header("Authorization", target.authHeader)
+                                for ((k, v) in target.extraHeaders) header(k, v)
+                            }
                             .build()
                     client.newCall(req).execute().use { resp ->
                         if (resp.code == 206 || resp.isSuccessful) {
@@ -425,7 +464,12 @@ class WebDavMetadataParser(
         var effectiveFile = file
         var head = fetchHeader(effectiveUrl, authHeader)
 
-        if (head.isEmpty() && !Cloud139Url.isCloud139Url(url)) {
+        if (
+            head.isEmpty() &&
+                !Cloud139Url.isCloud139Url(url) &&
+                !SmbUrl.isSmbUrl(url) &&
+                !QuarkUrl.isQuarkUrl(url)
+        ) {
             val liveUrl = resolveLiveUrl(url, authHeader)
             if (liveUrl != null && liveUrl != url) {
                 val newHead = fetchHeader(liveUrl, authHeader)
@@ -549,13 +593,41 @@ class WebDavMetadataParser(
         return parseTags(file, head, mp4HintOffset = base)
     }
 
+    private fun fetchSmbHeader(url: String, targetSize: Int): ByteArray {
+        val share = SmbUrl.extractShare(url) ?: return ByteArray(0)
+        val relPath = SmbUrl.extractRelativePath(url)
+        val smb = SmbClient.instance ?: return ByteArray(0)
+        return try {
+            val firstBatch = smb.readRange(share, relPath, 0L, targetSize)
+            val fullTagSize = id3v2Size(firstBatch)
+            if (fullTagSize > firstBatch.size && fullTagSize <= 2 * 1024 * 1024) {
+                smb.readRange(share, relPath, 0L, fullTagSize + 4096)
+            } else {
+                firstBatch
+            }
+        } catch (e: Exception) {
+            L.w(e, "Failed to fetch SMB header for $url")
+            ByteArray(0)
+        }
+    }
+
     private fun fetchRemainingBytes(url: String, authHeader: String?, fullSize: Int): ByteArray? {
-        val (targetUrl, targetAuth) = resolveTargetBlocking(url, authHeader) ?: return null
+        if (SmbUrl.isSmbUrl(url)) {
+            val share = SmbUrl.extractShare(url) ?: return null
+            val relPath = SmbUrl.extractRelativePath(url)
+            return runCatching {
+                SmbClient.instance?.readRange(share, relPath, 0L, fullSize)
+            }.getOrNull()
+        }
+        val target = resolveTargetBlocking(url, authHeader) ?: return null
         val req =
             Request.Builder()
-                .url(targetUrl)
+                .url(target.url)
                 .header("Range", "bytes=0-${fullSize - 1}")
-                .apply { if (targetAuth != null) header("Authorization", targetAuth) }
+                .apply {
+                    if (target.authHeader != null) header("Authorization", target.authHeader)
+                    for ((k, v) in target.extraHeaders) header(k, v)
+                }
                 .build()
         return try {
             client.newCall(req).execute().use { resp ->
@@ -585,14 +657,26 @@ class WebDavMetadataParser(
     ): ByteArray =
         withContext(Dispatchers.IO) {
             if (size <= 0 || fileSize <= 0L) return@withContext ByteArray(0)
-            val (targetUrl, targetAuth) = resolveTarget(url, authHeader) ?: return@withContext ByteArray(0)
+            if (SmbUrl.isSmbUrl(url)) {
+                val share = SmbUrl.extractShare(url) ?: return@withContext ByteArray(0)
+                val relPath = SmbUrl.extractRelativePath(url)
+                val start = (fileSize - size).coerceAtLeast(0L)
+                val len = (fileSize - start).coerceAtMost(4L * 1024 * 1024).toInt()
+                return@withContext runCatching {
+                    SmbClient.instance?.readRange(share, relPath, start, len) ?: ByteArray(0)
+                }.getOrDefault(ByteArray(0))
+            }
+            val target = resolveTarget(url, authHeader) ?: return@withContext ByteArray(0)
 
             // 优先 Range: bytes=-$size
             val firstReq =
                 Request.Builder()
-                    .url(targetUrl)
+                    .url(target.url)
                     .header("Range", "bytes=-$size")
-                    .apply { if (targetAuth != null) header("Authorization", targetAuth) }
+                    .apply {
+                        if (target.authHeader != null) header("Authorization", target.authHeader)
+                        for ((k, v) in target.extraHeaders) header(k, v)
+                    }
                     .build()
 
             val firstBytes =
@@ -618,9 +702,12 @@ class WebDavMetadataParser(
                 val end = fileSize - 1
                 val fallbackReq =
                     Request.Builder()
-                        .url(targetUrl)
+                        .url(target.url)
                         .header("Range", "bytes=$start-$end")
-                        .apply { if (targetAuth != null) header("Authorization", targetAuth) }
+                        .apply {
+                            if (target.authHeader != null) header("Authorization", target.authHeader)
+                            for ((k, v) in target.extraHeaders) header(k, v)
+                        }
                         .build()
 
                 val fallbackBytes =

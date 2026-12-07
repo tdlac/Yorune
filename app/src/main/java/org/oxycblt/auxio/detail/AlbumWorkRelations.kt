@@ -23,6 +23,8 @@ import org.oxycblt.auxio.webdav.doujin.CV_NAME_SPLIT
 import org.oxycblt.auxio.webdav.doujin.DoujinMeta
 import org.oxycblt.auxio.webdav.doujin.DoujinSection
 import org.oxycblt.auxio.webdav.doujin.DoujinSectionKind
+import org.oxycblt.auxio.webdav.doujin.SeriesResolver
+import org.oxycblt.auxio.webdav.doujin.foldCjkVariants
 
 internal val DoujinMeta.albumCharacterNames: List<String>
     get() {
@@ -300,45 +302,105 @@ internal fun albumWorkRelations(
     current: DoujinMeta,
     library: Collection<DoujinMeta>,
 ): AlbumWorkRelations {
-    if (current.groupKey.isBlank()) return AlbumWorkRelations(emptySet(), emptySet())
+    val currentGroupKey = current.relationGroupKey
+    val currentOfficialId = current.seriesId.trim().uppercase()
+    if (currentGroupKey.isBlank() && currentOfficialId.isBlank() && current.seriesOverride.isBlank()) {
+        return AlbumWorkRelations(emptySet(), emptySet())
+    }
     val works =
-        (listOf(current) + library.filter { it.groupKey == current.groupKey }).distinctBy {
-            it.productId
-        }
-    val evidence = works.associate { it.productId to it.seriesEvidence() }
+        (listOf(current) +
+                library.filter { cand ->
+                    (currentGroupKey.isNotEmpty() && cand.relationGroupKey == currentGroupKey) ||
+                        (currentOfficialId.isNotEmpty() &&
+                            cand.seriesId.trim().uppercase() == currentOfficialId)
+                })
+            .distinctBy { it.productId }
+
     val connected = mutableSetOf(current.productId)
-    val knownIds = evidence.getValue(current.productId).identities.toMutableSet()
-    val knownSeries = evidence.getValue(current.productId).seriesNames.toMutableSet()
-    var changed: Boolean
-    do {
-        changed = false
+    val currentOverride = current.seriesOverride.trim()
+    if (currentOverride.isNotEmpty()) {
+        val overrideKey = SeriesResolver.seriesKey(currentOverride)
         for (work in works) {
-            val candidate = evidence.getValue(work.productId)
-            val related =
-                candidate.identities.any { it in knownIds } ||
-                    candidate.references.any { it in knownIds } ||
-                    candidate.seriesNames.any { it in knownSeries } ||
-                    connected.any { id ->
-                        evidence.getValue(id).references.any { it in candidate.identities }
-                    }
-            if (related && connected.add(work.productId)) {
-                knownIds.addAll(candidate.identities)
-                knownSeries.addAll(candidate.seriesNames)
-                changed = true
+            val wOverride = work.seriesOverride.trim()
+            if (
+                wOverride.isNotEmpty() &&
+                    SeriesResolver.seriesKey(wOverride) == overrideKey &&
+                    work.relationGroupKey == currentGroupKey
+            ) {
+                connected.add(work.productId)
             }
         }
-    } while (changed)
-    val identities = current.characterIdentities()
-    val others =
-        works
-            .filter { work ->
-                work.productId !in connected &&
-                    work.characterIdentities().any { other ->
-                        identities.any { sameCharacter(it, other) }
-                    }
+    } else {
+        val autoWorks = works.filter { it.seriesOverride.isBlank() }
+        val evidence =
+            autoWorks.associate { it.productId to SeriesResolver.extractSeriesEvidence(it) }
+        val currentEvidence = evidence.getValue(current.productId)
+        val knownIds = currentEvidence.identities.toMutableSet()
+        val knownSeries = currentEvidence.allSeriesKeys.toMutableSet()
+        val knownOfficialIds =
+            mutableSetOf<String>().apply {
+                if (currentEvidence.officialSeriesId.isNotEmpty()) {
+                    add(currentEvidence.officialSeriesId)
+                }
             }
-            .map { it.productId }
-            .toSet()
+        var changed: Boolean
+        do {
+            changed = false
+            for (work in autoWorks) {
+                val candidate = evidence.getValue(work.productId)
+                // 明确携带不同官方 series_id 的作品禁止连边
+                if (
+                    candidate.officialSeriesId.isNotEmpty() &&
+                        knownOfficialIds.isNotEmpty() &&
+                        candidate.officialSeriesId !in knownOfficialIds
+                ) {
+                    continue
+                }
+                val sameOfficialId =
+                    candidate.officialSeriesId.isNotEmpty() &&
+                        candidate.officialSeriesId in knownOfficialIds
+                val sameGroup =
+                    currentGroupKey.isNotEmpty() && work.relationGroupKey == currentGroupKey
+                val related =
+                    sameOfficialId ||
+                        (sameGroup &&
+                            (candidate.identities.any { it in knownIds } ||
+                                candidate.references.any { it in knownIds } ||
+                                candidate.rosterIds.any { it in knownIds } ||
+                                candidate.allSeriesKeys.any { it in knownSeries } ||
+                                connected.any { id ->
+                                    val conn = evidence.getValue(id)
+                                    conn.references.any { it in candidate.identities } ||
+                                        conn.rosterIds.any { it in candidate.identities }
+                                }))
+                if (related && connected.add(work.productId)) {
+                    knownIds.addAll(candidate.identities)
+                    knownSeries.addAll(candidate.allSeriesKeys)
+                    if (candidate.officialSeriesId.isNotEmpty()) {
+                        knownOfficialIds.add(candidate.officialSeriesId)
+                    }
+                    changed = true
+                }
+            }
+        } while (changed)
+    }
+
+    val others =
+        if (currentGroupKey.isBlank()) {
+            emptySet()
+        } else {
+            val identities = current.characterIdentities()
+            works
+                .filter { work ->
+                    work.productId !in connected &&
+                        work.relationGroupKey == currentGroupKey &&
+                        work.characterIdentities().any { other ->
+                            identities.any { sameCharacter(it, other) }
+                        }
+                }
+                .map { it.productId }
+                .toSet()
+        }
     return AlbumWorkRelations(connected.takeIf { it.size > 1 }.orEmpty(), others)
 }
 
@@ -355,29 +417,34 @@ private data class CharacterIdentity(
 )
 
 /**
- * A translated edition renames its characters instead of copying them: 小宫 郁 comes back as 小宮 郁, 瀬戸内
- * as 濑户内 凛太郎, and no folding of the name links those -- NFKC leaves CJK ideograph variants (宮/宫,
- * 瀬/濑) alone, and OpenCC would be a megabyte of dictionary for one shelf. The actor survives
- * translation, but 三橋渡 and 六条銀 voice most of a circle's catalogue, so sharing one proves nothing by
- * itself: measured over the 561 records of the material library, 21 groups of characters share both
- * a circle and an actor and at least 17 of them are different roles one actor plays. Same name, or
- * a visibly related one with no series declared on either side, is what separates the renames from
- * those; every looser gate floods.
+ * A translated edition renames its characters with variant glyphs instead of copying them: 小宫 郁
+ * comes back as 小宮 郁, 瀬戸内 as 濑户内 凛太郎. NFKC leaves CJK ideograph variants (宮/宫, 瀬/濑)
+ * alone, so [foldCjkVariants] maps common person-name variants to Simplified Chinese before
+ * comparing.
  *
- * The series guard is not a fourth opinion about relatedness: two works that name the same series
- * are joined by the closure above and never reach here, so arriving with a series means the two
- * works declared *different* ones -- two characters an actor plays in two stories.
+ * A shared single kanji (e.g. 「观月 阳」 vs 「籠守 葉月」 sharing 「月」, or same-surname characters
+ * 「藤村瑠衣」 vs 「藤村彩人」) must NEVER link two characters even under the same circle and CV:
+ * after CJK variant folding, either the full name matches or one is a ≥2-char prefix/suffix
+ * abbreviation of the other (such as 「瀬戸内」 vs 「濑户内凛太郎」).
  */
 private fun sameCharacter(a: CharacterIdentity, b: CharacterIdentity): Boolean {
-    if (a.nameKey == b.nameKey) return true
+    // 明确属于不同 CV 或不同官方系列的角色绝不判为同人
+    if (a.cvKey != null && b.cvKey != null && a.cvKey != b.cvKey) return false
+    if (a.seriesKey != null && b.seriesKey != null && a.seriesKey != b.seriesKey) return false
+    if (a.nameKey == b.nameKey) {
+        // 单字名必须有同 CV 佐证，防止高产社团单字角色撞名
+        return a.nameKey.length >= 2 || (a.cvKey != null && a.cvKey == b.cvKey)
+    }
     val cv = a.cvKey ?: return false
     if (cv != b.cvKey) return false
     if (a.seriesKey != null || b.seriesKey != null) return false
-    val shared = a.nameKey.toSet() intersect b.nameKey.toSet()
-    return shared.isNotEmpty() && (shared.any { it.code > CJK_LOW } || shared.size >= 2)
+    val fa = foldCjkVariants(a.nameKey)
+    val fb = foldCjkVariants(b.nameKey)
+    if (fa == fb) return true
+    val shorter = if (fa.length <= fb.length) fa else fb
+    val longer = if (fa.length <= fb.length) fb else fa
+    return shorter.length >= 3 && (longer.startsWith(shorter) || longer.endsWith(shorter))
 }
-
-private const val CJK_LOW = 0x2E80
 
 /**
  * This album's characters, each with the actor the page credits under her and its declared series.
@@ -392,7 +459,12 @@ private fun DoujinMeta.characterIdentities(): List<CharacterIdentity> {
                 characterKey(name).takeIf { it.isNotEmpty() }?.let { name to it }
             }
     if (names.isEmpty()) return emptyList()
-    val seriesKey = relationKey(seriesName).takeIf { it.isNotEmpty() }
+    val seriesKey =
+        seriesId
+            .trim()
+            .uppercase()
+            .ifEmpty { relationKey(effectiveSeriesName) }
+            .takeIf { it.isNotEmpty() }
     val credits =
         sections
             .filter { it.kind == DoujinSectionKind.CAST || it.kind == DoujinSectionKind.CREDIT }
@@ -452,7 +524,8 @@ private const val SPACES = "[\\s\\u3000]*"
 private fun cleanVoiceActor(value: String): String {
     val first =
         ACTOR_CUT.split(value.trim()).firstOrNull().orEmpty().replace(ACTOR_HONORIFIC, "").trim()
-    return if (first.lowercase() in ACTOR_STOP) "" else first
+    val folded = foldCjkVariants(first).lowercase()
+    return if (folded in ACTOR_STOP) "" else folded
 }
 
 private val ACTOR_CUT = Regex("[、,，。/／(（)）\\[\\s\\u3000]")
@@ -461,52 +534,70 @@ private val ACTOR_STOP = setOf("なし", "无", "無し", "未定", "none")
 private val CV_AFTER = Regex("(?i)CV$SPACES[:：]?$SPACES(.{1,12})${'$'}")
 private val CREDIT_TAIL = Regex("^[…]{1,3}$SPACES(.{2,12})${'$'}")
 
-private data class SeriesEvidence(
-    val identities: Set<String>,
-    val references: Set<String>,
-    val seriesNames: Set<String>,
-)
-
-private fun DoujinMeta.seriesEvidence(): SeriesEvidence {
-    val identities = mutableSetOf(productId)
-    val references = mutableSetOf<String>()
-    val series = mutableSetOf<String>()
-    if (seriesName.isNotBlank()) series.add(relationKey(seriesName))
-    for (section in sections) {
-        if (section.kind != DoujinSectionKind.STORY && section.kind != DoujinSectionKind.OTHER)
-            continue
-        if (RECOMMENDATION.containsMatchIn(section.heading)) continue
-        val lines = section.text.lines()
-        for ((index, line) in lines.withIndex()) {
-            val statement =
-                line.trim().trimStart('※', '*', '＊', '・', '●').trim().substringBefore('。')
-            val ids = PRODUCT_ID.findAll(statement).map { it.value.uppercase() }.toSet()
-            if (EDITION_STATEMENT.containsMatchIn(statement) && ids.size == 1) {
-                identities.addAll(ids)
-            }
-            val declaration = SERIES_DECLARATION.find(statement)
-            if (declaration != null) series.add(relationKey(declaration.groupValues[1]))
-            if (SEQUEL_STATEMENT.containsMatchIn(statement) || declaration != null) {
-                if (ids.size == 1) references.addAll(ids)
-                val next = lines.getOrNull(index + 1)?.trim().orEmpty()
-                if (WORK_LINK.matches(next)) {
-                    references.addAll(
-                        PRODUCT_ID.findAll(next).map { it.value.uppercase() }.toList()
-                    )
-                }
-            }
-        }
-    }
-    return SeriesEvidence(identities, references, series)
-}
-
 private fun relationKey(value: String): String =
     Normalizer.normalize(value, Normalizer.Form.NFKC).filter { it.isLetterOrDigit() }.lowercase()
 
 private fun characterKey(value: String): String =
-    relationKey(value)
-        .takeUnless { it in setOf("あなた", "アナタ", "ヒロイン", "主人公", "女主角", "男主角", "主人公のあなた", "你") }
-        .orEmpty()
+    relationKey(value).takeUnless { foldCjkVariants(it) in GENERIC_ROLE_KEYS }.orEmpty()
+
+private val GENERIC_ROLE_KEYS =
+    setOf(
+        "あなた",
+        "アナタ",
+        "貴女",
+        "貴方",
+        "你",
+        "ヒロイン",
+        "主人公",
+        "主人公のあなた",
+        "女主角",
+        "男主角",
+        "女主人公",
+        "男主人公",
+        "彼氏",
+        "彼女",
+        "男友",
+        "女友",
+        "恋人",
+        "先辈",
+        "前辈",
+        "后辈",
+        "先生",
+        "老师",
+        "兄",
+        "お兄ちゃん",
+        "お兄さん",
+        "哥哥",
+        "弟",
+        "弟弟",
+        "姉",
+        "姐",
+        "妹",
+        "幼驯染",
+        "青梅竹马",
+        "同级生",
+        "同学",
+        "上司",
+        "部下",
+        "社长",
+        "店长",
+        "会长",
+        "总裁",
+        "经理",
+        "秘书",
+        "老板",
+        "マスター",
+        "バーテンダー",
+        "バトラー",
+        "执事",
+        "案内人",
+        "语り部",
+        "车掌",
+        "依赖人",
+        "司机",
+        "男の子",
+        "女の子",
+    )
 
 private val NAME_FIELD = Regex("^[・●○◆◇■□\\-\\s]*(?:名字|姓名|名前|氏名)\\s*[:：/／]\\s*(.+)$")
 private val NAME_VALUE = Regex("[\\p{L}\\p{M} ・·'’\\-]+")
@@ -522,16 +613,8 @@ private val PROFILE_HEADING =
         "^[\\s\\-―─━=＝◆◇■□【】]*(?:人物简介|人物簡介|人物介绍|人物紹介|角色介绍|角色介紹|角色简介|角色簡介|キャラクター紹介|キャラクタープロフィール)[\\s\\-―─━=＝◆◇■□【】]*$"
     )
 private val PROFILE_END = Regex("^(?:[\\-―─━=＝]{3,}|.*(?:トラックリスト|曲目列表|菜单|選單|メニュー).*)$")
-private val PRODUCT_ID = Regex("(?i)(?<![a-z0-9])(?:RJ|BJ)[0-9]{6,}(?![a-z0-9])")
-private val RECOMMENDATION = Regex("推荐|推薦|おすすめ|オススメ|他の作品|其他作品")
 /** Headings that announce the block as a list of the circle's other works. */
 private val WORK_AD_HEADING = Regex("おすすめ|おススメ|オススメ|推荐|推薦|他の作品|其他作品|他作品|次回作|シリーズ情報|シリーズ作品|系列作品")
-private val EDITION_STATEMENT = Regex("^(?:本作品|本作|此作品).*(?:内容重复|內容重複|内容重複|同一内容|同じ内容)")
-private val SEQUEL_STATEMENT = Regex("^(?:(?:这是|這是).*(?:前作|续篇|續篇)|(?:本作は|本作品は|前作|前編).*(?:続編|続き))")
-private val SERIES_DECLARATION =
-    Regex(
-        "^(?:这是|這是|本作は|本作品は)?\\s*[「《『]([^」》』\\n]{2,120})[」》』]\\s*(?:シリーズ(?:の)?|系列(?:的)?)\\s*(?:第?[0-9０-９一二三四五六七八九十]+)(?:作目|作|部)(?:となります|になります|です)?$"
-    )
 private val WORK_LINK =
     Regex(
         "https://www\\.dlsite\\.com/[a-z-]+/work/=/product_id/(?:RJ|BJ)[0-9]{6,}\\.html(?:[?#].*)?",

@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Spacing Namespace | Dimens for padding/margin attributes -->
-    <dimen name="spacing_tiny">4dp</dimen>
-    <dimen name="spacing_small">8dp</dimen>
-    <dimen name="spacing_mid_medium">12dp</dimen>
-    <dimen name="spacing_medium">16dp</dimen>
-    <dimen name="spacing_mid_large">20dp</dimen>
-    <dimen name="spacing_large">24dp</dimen>
+    <dimen name="spacing_tiny">@dimen/token_space_xs</dimen>
+    <dimen name="spacing_small">@dimen/token_space_sm</dimen>
+    <dimen name="spacing_mid_medium">@dimen/token_space_md</dimen>
+    <dimen name="spacing_medium">@dimen/token_space_lg</dimen>
+    <dimen name="spacing_mid_large">@dimen/token_space_xl</dimen>
+    <dimen name="spacing_large">@dimen/token_space_2xl</dimen>
 
     <!-- Size Namespace | Width & Heights for UI elements -->
     <dimen name="size_touchable_small">48dp</dimen>
@@ -15,8 +15,8 @@
     <dimen name="size_touchable_huge">80dp</dimen>
     <dimen name="size_fast_scroll_popup">96dp</dimen>
 
-    <dimen name="size_stats_bar_height">3dp</dimen>
-    <dimen name="size_stats_heat_cell">11dp</dimen>
+    <dimen name="size_stats_bar_height">@dimen/token_space_xs</dimen>
+    <dimen name="size_stats_heat_cell">@dimen/token_space_md</dimen>
 
     <dimen name="size_hero_small">128dp</dimen>
     <dimen name="size_hero_medium">192dp</dimen>
@@ -30,10 +30,10 @@
     <!-- Misc -->
 
     <dimen name="m3_shape_corners_large">16dp</dimen>
-    <dimen name="m3_shape_corners_full">128dp</dimen>
+    <dimen name="m3_shape_corners_full">@dimen/token_radius_pill</dimen>
 
     <dimen name="text_size_track_number_min">14sp</dimen>
-    <dimen name="text_size_track_number_max">22sp</dimen>
+    <dimen name="text_size_track_number_max">@dimen/token_text_title_lg</dimen>
     <dimen name="text_size_track_number_step">2sp</dimen>
     <dimen name="text_size_fast_scroll_popup_min">1sp</dimen>
     <dimen name="text_size_fast_scroll_popup_max">32sp</dimen>
@@ -44,7 +44,7 @@
     <dimen name="slider_track_height">4dp</dimen>
     <dimen name="slider_thumb_height">24dp</dimen>
 <!--    <dimen name="progress_stable_height">10.5dp</dimen>-->
-    <dimen name="progress_amplitude">3dp</dimen>
+    <dimen name="progress_amplitude">@dimen/token_space_xs</dimen>
     <dimen name="progress_wavelength">40dp</dimen>
     <dimen name="progress_wave_speed">20dp</dimen>
 
@@ -66,19 +66,19 @@
     <!-- Cards in a detail page shelf; matches the 3-column album grid width it replaced. -->
 
     <!-- User Reviews -->
-    <dimen name="size_review_star">22dp</dimen>
+    <dimen name="size_review_star">24dp</dimen>
     <dimen name="review_star_gap">2dp</dimen>
 
     <!-- Settings | Each PreferenceCategory is a labelled tonal card. -->
-    <dimen name="settings_card_inset">14dp</dimen>
+    <dimen name="settings_card_inset">@dimen/token_space_lg</dimen>
     <dimen name="settings_card_radius">24dp</dimen>
-    <dimen name="settings_group_gap">9dp</dimen>
+    <dimen name="settings_group_gap">@dimen/token_space_sm</dimen>
     <dimen name="settings_header_gap">20dp</dimen>
     <!-- Rows are padded from the card edge, and the hairline between rows starts under the text. -->
     <dimen name="settings_row_padding_horizontal">20dp</dimen>
     <dimen name="settings_row_padding_vertical">20dp</dimen>
     <dimen name="settings_group_icon_size">20dp</dimen>
-    <dimen name="settings_nav_icon_size">22dp</dimen>
-    <dimen name="text_size_settings_row_title">18sp</dimen>
+    <dimen name="settings_nav_icon_size">20dp</dimen>
+    <dimen name="text_size_settings_row_title">@dimen/token_text_title_md</dimen>
 
 </resources>

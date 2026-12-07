@@ -35,6 +35,7 @@ import org.oxycblt.auxio.stats.ListenStatsReader
 import org.oxycblt.auxio.webdav.AlbumDownloadState
 import org.oxycblt.auxio.webdav.WebDavDownload
 import org.oxycblt.auxio.webdav.doujin.DoujinAggregator
+import org.oxycblt.auxio.webdav.doujin.SeriesResolver
 import org.oxycblt.auxio.webdav.doujin.splitCvNames
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Song
@@ -173,6 +174,8 @@ constructor(
                 }
             val reviews = reviewStore.reviews.value
             val now = System.currentTimeMillis()
+            val seriesIndex =
+                SeriesResolver.resolveIndex(library?.albums.orEmpty())
             val downloadedByAlbum = HashMap<String, Boolean>()
             val subjects =
                 library?.songs.orEmpty().map { song ->
@@ -194,7 +197,7 @@ constructor(
                             },
                         circle = meta?.origCircle?.ifBlank { meta.sellerCircle },
                         cvs = splitCvNames(meta?.cv.orEmpty()),
-                        series = meta?.seriesName,
+                        series = seriesIndex.seriesOf(album)?.name ?: meta?.effectiveSeriesName,
                         durationMs = song.durationMs,
                         addedMs = song.addedMs,
                         rating = effectiveRating(song, album, reviews),

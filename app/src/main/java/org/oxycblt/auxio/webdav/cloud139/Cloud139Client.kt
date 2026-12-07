@@ -10,7 +10,17 @@
 
 package org.oxycblt.auxio.webdav.cloud139
 
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.BufferedInputStream
+import java.io.BufferedOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.IOException
+import java.nio.charset.StandardCharsets
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -19,11 +29,15 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -69,14 +83,26 @@ class Cloud139AuthRequiredException(
  */
 @Singleton
 class Cloud139Client
-@Inject
-constructor(
+internal constructor(
     private val webDavSettings: WebDavSettings,
     private val personalNewWriter: Cloud139PersonalNewWriter,
+    private val dirCacheFile: File?,
 ) {
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        webDavSettings: WebDavSettings,
+        personalNewWriter: Cloud139PersonalNewWriter,
+    ) : this(webDavSettings, personalNewWriter, File(context.filesDir, DIR_CACHE_FILE_NAME))
+
     internal constructor(
         webDavSettings: WebDavSettings
-    ) : this(webDavSettings, Cloud139PersonalNewWriter(webDavSettings))
+    ) : this(webDavSettings, Cloud139PersonalNewWriter(webDavSettings), null)
+
+    internal constructor(
+        webDavSettings: WebDavSettings,
+        personalNewWriter: Cloud139PersonalNewWriter,
+    ) : this(webDavSettings, personalNewWriter, null)
 
     private val httpClient: OkHttpClient =
         OkHttpClient.Builder()
@@ -111,6 +137,11 @@ constructor(
     private val inFlightDirLists =
         ConcurrentHashMap<String, CompletableDeferred<List<Cloud139Item>>>()
 
+    private val dirCacheLock = Any()
+    @Volatile private var dirCacheLoaded = false
+    private val dirCacheSaveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var dirCacheSaveJob: Job? = null
+
     // 官方 open-ai-space 网关对单账号并发调用会报 16110030（有其他授权在处理中），必须串行闸门保护
     private val openAiApiSemaphore = Semaphore(1)
 
@@ -118,21 +149,133 @@ constructor(
         instance = this
     }
 
+    private fun ensureDirCacheLoaded() {
+        if (dirCacheLoaded) return
+        val file = dirCacheFile
+        if (file == null) {
+            dirCacheLoaded = true
+            return
+        }
+        synchronized(dirCacheLock) {
+            if (dirCacheLoaded) return
+            dirCacheLoaded = true
+            if (!file.exists() || !file.isFile) return
+            runCatching {
+                DataInputStream(BufferedInputStream(FileInputStream(file))).use { inp ->
+                    if (inp.readInt() != DIR_CACHE_MAGIC) return@use
+                    if (inp.readInt() != DIR_CACHE_VERSION) return@use
+                    val count = inp.readInt()
+                    if (count !in 0..MAX_DIR_CACHE_ENTRIES) return@use
+                    repeat(count) {
+                        val path = readUtf8String(inp)
+                        val id = readUtf8String(inp)
+                        if (path.isNotBlank() && id.isNotEmpty()) {
+                            val normalized = normalizeCloudPath(path)
+                            dirPathToIdCache.putIfAbsent(normalized, id)
+                            dirPathLowerToIdCache.putIfAbsent(normalized.lowercase(Locale.ROOT), id)
+                        }
+                    }
+                }
+                L.d("Loaded ${dirPathToIdCache.size} Cloud139 directory mappings from disk")
+            }.onFailure {
+                L.w(it, "Failed to load Cloud139 directory cache, ignoring")
+            }
+        }
+    }
+
+    private fun scheduleDirCacheSave() {
+        if (dirCacheFile == null) return
+        synchronized(dirCacheLock) {
+            dirCacheSaveJob?.cancel()
+            dirCacheSaveJob =
+                dirCacheSaveScope.launch {
+                    delay(DIR_CACHE_SAVE_DEBOUNCE_MS)
+                    writeDirCacheToDisk()
+                }
+        }
+    }
+
+    /** 立即将内存中的目录路径映射写入磁盘（供扫描结束时调用）。 */
+    fun flushDirectoryCache() {
+        if (dirCacheFile == null) return
+        synchronized(dirCacheLock) {
+            dirCacheSaveJob?.cancel()
+            dirCacheSaveJob = null
+        }
+        writeDirCacheToDisk()
+    }
+
+    private fun writeDirCacheToDisk() {
+        val file = dirCacheFile ?: return
+        val snapshot = HashMap(dirPathToIdCache)
+        synchronized(dirCacheLock) {
+            runCatching {
+                file.parentFile?.let { if (!it.exists()) it.mkdirs() }
+                val tmp = File(file.parentFile, "${file.name}.tmp")
+                DataOutputStream(BufferedOutputStream(FileOutputStream(tmp))).use { out ->
+                    out.writeInt(DIR_CACHE_MAGIC)
+                    out.writeInt(DIR_CACHE_VERSION)
+                    out.writeInt(snapshot.size)
+                    for ((path, id) in snapshot) {
+                        writeUtf8String(out, path)
+                        writeUtf8String(out, id)
+                    }
+                }
+                if (!tmp.renameTo(file)) {
+                    tmp.copyTo(file, overwrite = true)
+                    tmp.delete()
+                }
+            }.onFailure {
+                L.w(it, "Failed to persist Cloud139 directory cache")
+            }
+        }
+    }
+
+    private fun writeUtf8String(out: DataOutputStream, value: String) {
+        val bytes = value.toByteArray(StandardCharsets.UTF_8)
+        out.writeInt(bytes.size)
+        out.write(bytes)
+    }
+
+    private fun readUtf8String(inp: DataInputStream): String {
+        val len = inp.readInt()
+        if (len !in 0..MAX_DIR_CACHE_STR_BYTES) throw IOException("Invalid string length: $len")
+        val bytes = ByteArray(len)
+        inp.readFully(bytes)
+        return String(bytes, StandardCharsets.UTF_8)
+    }
+
     /** 登记已知云盘目录路径与 folderId 映射（供扫库与逐级解析共享，避免重复列父目录）。 */
     fun rememberFolderPath(path: String, folderId: String) {
         val cleanId = folderId.trim()
         if (cleanId.isEmpty()) return
+        ensureDirCacheLoaded()
         val normalized = normalizeCloudPath(path)
-        dirPathToIdCache[normalized] = cleanId
+        val prev = dirPathToIdCache.put(normalized, cleanId)
         dirPathLowerToIdCache[normalized.lowercase(Locale.ROOT)] = cleanId
+        if (prev != cleanId) {
+            scheduleDirCacheSave()
+        }
     }
 
     /** 查询本地缓存的目录 folderId（优先精确匹配，回退大小写不敏感匹配）。 */
     internal fun getCachedFolderId(path: String): String? {
+        ensureDirCacheLoaded()
         val normalized = normalizeCloudPath(path)
         if (normalized == "/") return "/"
         return dirPathToIdCache[normalized]
             ?: dirPathLowerToIdCache[normalized.lowercase(Locale.ROOT)]
+    }
+
+    /** 移除指定目录路径的缓存映射（用于目录变更或失效时自愈）。 */
+    fun invalidateFolderPath(path: String) {
+        ensureDirCacheLoaded()
+        val normalized = normalizeCloudPath(path)
+        val removed = dirPathToIdCache.remove(normalized)
+        val removedLower = dirPathLowerToIdCache.remove(normalized.lowercase(Locale.ROOT))
+        if (removed != null || removedLower != null) {
+            scheduleDirCacheSave()
+        }
     }
 
     /** 写入云端文件后失效目标目录的子项缓存，确保新写入的 dlsite.json / cover.jpg 立即可见。 */
@@ -142,6 +285,10 @@ constructor(
 
     /** 清空全部目录树与子项缓存（完整扫库或退出登录时调用）。 */
     fun clearDirectoryCaches() {
+        synchronized(dirCacheLock) {
+            dirCacheSaveJob?.cancel()
+            dirCacheSaveJob = null
+        }
         dirPathToIdCache.clear()
         dirPathLowerToIdCache.clear()
         dirEntriesCache.clear()
@@ -155,6 +302,11 @@ constructor(
     suspend fun logout(): Boolean {
         downloadUrlCache.clear()
         clearDirectoryCaches()
+        dirCacheFile?.let { file ->
+            synchronized(dirCacheLock) {
+                runCatching { if (file.exists()) file.delete() }
+            }
+        }
         return authClient.unbindAndLogout()
     }
 
@@ -653,6 +805,12 @@ constructor(
         private const val MAX_PAGES_PER_DIR = 500
         private const val MAX_BATCH_URL_SIZE = 100
         private const val PERSONAL_URL_CONCURRENCY = 6
+        private const val DIR_CACHE_FILE_NAME = "cloud139_dir_cache.bin"
+        private const val DIR_CACHE_SAVE_DEBOUNCE_MS = 1500L
+        private const val DIR_CACHE_MAGIC = 0x43313339 // "C139"
+        private const val DIR_CACHE_VERSION = 1
+        private const val MAX_DIR_CACHE_ENTRIES = 100_000
+        private const val MAX_DIR_CACHE_STR_BYTES = 64 * 1024
 
         internal fun normalizeCloudPath(path: String): String {
             val segments = path.trim().split('/').filter { it.isNotBlank() }

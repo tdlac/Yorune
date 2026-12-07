@@ -4,14 +4,15 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="16dp"
+    android:layout_marginBottom="@dimen/token_space_2xl"
     android:orientation="vertical">
 
     <RelativeLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingHorizontal="16dp"
-        android:paddingVertical="8dp">
+        android:paddingHorizontal="@dimen/token_space_lg"
+        android:paddingTop="@dimen/token_space_xs"
+        android:paddingBottom="@dimen/token_space_sm">
 
         <TextView
             android:id="@+id/module_title"
@@ -35,7 +36,7 @@
             android:layout_alignParentEnd="true"
             android:layout_centerVertical="true"
             android:minWidth="0dp"
-            android:minHeight="0dp"
+            android:minHeight="36dp"
             android:paddingHorizontal="@dimen/spacing_small"
             android:paddingVertical="@dimen/spacing_tiny"
             android:text="@string/lbl_more"

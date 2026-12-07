@@ -35,7 +35,7 @@
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:fontFamily="@font/inter_semibold"
+                    android:fontFamily="@font/misans_semibold"
                     android:text="@string/lbl_my_review"
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="@dimen/token_text_title_md" />

@@ -69,6 +69,7 @@ internal object DlsitePage {
         val date = DATE.find(rowValue(rows, listOf("販売日", "贩卖日", "发售日")))
         val price = PRICE.find(root.text(" "))
         val cv = rowValue(rows, listOf("声優", "声优", "CV", "出演者")).trim()
+        val seriesName = rowValue(rows, listOf("シリーズ名", "系列名", "系列名称", "シリーズ")).trim()
         val title = root.find { it.tag == "title" }?.text().orEmpty().substringBefore("|").trim()
         return mapOf(
             "product_id" to code.uppercase(),
@@ -81,6 +82,7 @@ internal object DlsitePage {
                 } else {
                     ""
                 },
+            "series_name" to seriesName.ifEmpty { null },
             "official_price" to jsonInt(price?.groupValues?.get(1)),
             "creaters" to
                 mapOf(
@@ -127,6 +129,29 @@ internal object DlsitePage {
             }
         }
         return emptyList()
+    }
+
+    /** 新版作品页（Nuxt）的系列名：`c-productInfo__item` 中键为「シリーズ名 / 系列名」的值。 */
+    fun productInfoSeries(root: HtmlNode): String {
+        val labels = listOf("シリーズ名", "系列名", "系列名称", "シリーズ")
+        for (item in root.findByClass("c-productInfo__item")) {
+            val key =
+                item.find { it.hasClass("c-productInfo__key") }?.text(" ", strip = true).orEmpty()
+            if (labels.none { it in key }) {
+                continue
+            }
+            val value = item.find { it.hasClass("c-productInfo__value") } ?: continue
+            val text =
+                value
+                    .findAll { it.tag == "a" }
+                    .map { it.text(" ", strip = true) }
+                    .firstOrNull { it.isNotEmpty() }
+                    ?: value.text(" ", strip = true)
+            if (text.isNotEmpty()) {
+                return text
+            }
+        }
+        return ""
     }
 
     /** 新模板壳页没有作品情報表，但 meta + schema.org 微数据是齐的（老版 Vue 壳页实测靠它救回）。 */

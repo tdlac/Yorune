@@ -7,7 +7,7 @@
     android:background="@drawable/ui_item_bg"
     android:paddingStart="@dimen/spacing_medium"
     android:paddingTop="@dimen/spacing_mid_medium"
-    android:paddingEnd="@dimen/spacing_mid_medium"
+    android:paddingEnd="@dimen/token_space_xs"
     android:paddingBottom="@dimen/spacing_mid_medium">
 
     <org.oxycblt.auxio.image.CoverView

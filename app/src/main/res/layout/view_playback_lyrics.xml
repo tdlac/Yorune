@@ -17,6 +17,39 @@
         android:overScrollMode="never"
         android:scrollbars="none" />
 
+    <LinearLayout
+        android:id="@+id/lyrics_loading_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="?attr/selectableItemBackground"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="@dimen/token_space_lg"
+        android:visibility="gone"
+        tools:visibility="gone">
+
+        <com.google.android.material.progressindicator.CircularProgressIndicator
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:indeterminate="true"
+            app:indicatorColor="?attr/colorPrimary"
+            app:indicatorSize="24dp"
+            app:trackThickness="2.5dp" />
+
+        <TextView
+            style="@style/Widget.Auxio.TextView.Secondary.Base"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/token_space_md"
+            android:alpha="0.75"
+            android:text="@string/lbl_loading_lyrics"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="@dimen/token_text_body" />
+
+    </LinearLayout>
+
     <TextView
         android:id="@+id/lyrics_empty_view"
         style="@style/Widget.Auxio.TextView.Secondary.Base"
@@ -44,5 +77,29 @@
         app:icon="@drawable/ic_album_24"
         app:iconTint="?attr/colorOnSurfaceVariant"
         android:alpha="0.7" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/lyrics_language_button"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_margin="10dp"
+        android:contentDescription="@string/desc_lyric_language_switch"
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:minWidth="0dp"
+        android:minHeight="30dp"
+        android:paddingHorizontal="12dp"
+        android:textAllCaps="false"
+        android:textColor="?attr/colorOnSurface"
+        android:textSize="@dimen/token_text_caption"
+        android:visibility="gone"
+        app:backgroundTint="?attr/colorSurfaceContainerHigh"
+        app:cornerRadius="@dimen/token_radius_pill"
+        app:strokeColor="?attr/colorOutlineVariant"
+        app:strokeWidth="1dp"
+        tools:text="双语"
+        tools:visibility="visible" />
 
 </FrameLayout>

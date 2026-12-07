@@ -238,11 +238,25 @@ interface MusicRepository {
     val webDavSyncState: StateFlow<WebDavSyncState?>
 
     /**
-     * Request that a WebDAV synchronization operation is started.
+     * Request that a WebDAV/cloud synchronization operation is started.
      *
      * @param forceRescan Whether to clear cached metadata/covers and perform a full rescan.
+     * @param targetMode Optional specific cloud mode to scan; null scans all enabled sources.
      */
-    fun requestWebDavSync(forceRescan: Boolean)
+    fun requestWebDavSync(
+        forceRescan: Boolean,
+        targetMode: org.oxycblt.auxio.settings.RemoteBackendMode? = null,
+    )
+
+    /**
+     * Called when enabled cloud storage sources or credentials change (without wiping other sources).
+     * Re-projects the in-memory library from disk cache for the active modes, optionally clearing
+     * a logged-out source or triggering a targeted scan for a newly enabled source with no cache.
+     */
+    fun onCloudSourcesChanged(
+        newlyEnabledMode: org.oxycblt.auxio.settings.RemoteBackendMode? = null,
+        clearedMode: org.oxycblt.auxio.settings.RemoteBackendMode? = null,
+    )
 
     /**
      * Request that a music loading operation is started by the current [IndexingWorker]. Does
@@ -339,6 +353,7 @@ constructor(
     private val webDavLibraryCache: WebDavLibraryCache,
     private val webDavCoverCache: WebDavCoverCache,
     private val webDavSyncer: WebDavSyncer,
+    private val webDavSettings: org.oxycblt.auxio.settings.WebDavSettings,
     private val doujinMetaLoader: DoujinMetaLoader,
     private val localDoujinStore: LocalDoujinStore,
     private val pendingPaidStore: PendingPaidStore,
@@ -383,8 +398,13 @@ constructor(
         webDavRestoreJob =
             CoroutineScope(Dispatchers.IO).launch {
                 try {
+                    val activeModes = webDavSettings.activeCloudModes.toSet()
+                    if (activeModes.isEmpty()) {
+                        L.d("No active cloud sources enabled on startup, skipping remote cache restore")
+                        return@launch
+                    }
                     val loadStart = System.currentTimeMillis()
-                    val loaded = webDavLibraryCache.loadLibrary()
+                    val loaded = webDavLibraryCache.loadLibrary(allowedModes = activeModes)
                     val cached = loaded.library
                     val loadDuration = System.currentTimeMillis() - loadStart
                     L.d("webDavLibraryCache.loadLibrary took ${loadDuration}ms")
@@ -407,11 +427,12 @@ constructor(
                             refreshProductIds = loaded.outdatedDoujinProductIds,
                             onSaved = { scheduleDebouncedSave() },
                         )
-                        // 移动云盘全盘直连冷启动后，另起独立后台协程预热首批未落盘封面的 CDN 直链，
+                        // 移动云盘 / 夸克直连冷启动后，另起独立后台协程预热首批未落盘封面的 CDN 直链，
                         // 绝不放到 webDavRestoreJob 里，避免阻塞手动触发的同步任务 join()。
                         if (
-                            org.oxycblt.auxio.webdav.cloud139.Cloud139Client.instance
-                                ?.usesPersonalNew == true
+                            org.oxycblt.auxio.settings.RemoteBackendMode.CLOUD139 in activeModes &&
+                                org.oxycblt.auxio.webdav.cloud139.Cloud139Client.instance
+                                    ?.usesPersonalNew == true
                         ) {
                             val uncachedCloudCovers =
                                 cached.albums
@@ -433,6 +454,28 @@ constructor(
                                 saveScope.launch {
                                     org.oxycblt.auxio.webdav.cloud139.Cloud139Client
                                         .prefetchUrlsSuspend(uncachedCloudCovers)
+                                }
+                            }
+                        }
+                        if (org.oxycblt.auxio.settings.RemoteBackendMode.QUARK in activeModes) {
+                            val uncachedQuarkCovers =
+                                cached.albums
+                                    .asSequence()
+                                    .flatMap { it.covers.covers.asSequence() }
+                                    .mapNotNull {
+                                        (it as? org.oxycblt.auxio.webdav.WebDavCover)?.url
+                                    }
+                                    .filter {
+                                        org.oxycblt.auxio.webdav.quark.QuarkUrl.isQuarkUrl(it)
+                                    }
+                                    .distinct()
+                                    .filterNot { webDavCoverCache.hasCachedCover(it) }
+                                    .take(60)
+                                    .toList()
+                            if (uncachedQuarkCovers.isNotEmpty()) {
+                                saveScope.launch {
+                                    org.oxycblt.auxio.webdav.quark.QuarkClient
+                                        .prefetchUrlsSuspend(uncachedQuarkCovers)
                                 }
                             }
                         }
@@ -569,9 +612,10 @@ constructor(
 
     override suspend fun reloadWebDavLibrary() {
         val current = webDavLibrary ?: return
+        val activeModes = webDavSettings.activeCloudModes.toSet()
         // 先把内存里刚挂上的 doujinMeta 同步写盘，重建读缓存时才能拿到新记录。
-        webDavLibraryCache.saveLibrary(current)
-        val loaded = webDavLibraryCache.loadLibrary()
+        webDavLibraryCache.saveLibrary(current, replacedModes = activeModes)
+        val loaded = webDavLibraryCache.loadLibrary(allowedModes = activeModes.ifEmpty { null })
         val rebuilt = loaded.library ?: return
         L.i("Rebuilt WebDAV library from cache after DLsite fetch (${rebuilt.songs.size} songs)")
         updateWebDavLibrary(rebuilt)
@@ -579,7 +623,8 @@ constructor(
 
     override suspend fun reloadWebDavLibraryFromDisk() {
         // 刻意不先写盘：此刻内存里那份是要被恢复结果取代的旧内容。
-        val loaded = webDavLibraryCache.loadLibrary()
+        val activeModes = webDavSettings.activeCloudModes.toSet()
+        val loaded = webDavLibraryCache.loadLibrary(allowedModes = activeModes.ifEmpty { null })
         val rebuilt = loaded.library ?: return
         L.i("Reloaded WebDAV library from disk (${rebuilt.songs.size} songs)")
         updateWebDavLibrary(rebuilt)
@@ -673,11 +718,12 @@ constructor(
 
     private fun scheduleDebouncedSave() {
         val currentWebDav = webDavLibrary ?: return
+        val activeModes = webDavSettings.activeCloudModes.toSet()
         pendingSaveJob?.cancel()
         pendingSaveJob =
             saveScope.launch {
                 delay(1000)
-                webDavLibraryCache.saveLibrary(currentWebDav)
+                webDavLibraryCache.saveLibrary(currentWebDav, replacedModes = activeModes)
             }
     }
 
@@ -730,28 +776,69 @@ constructor(
     }
 
     @Synchronized
-    override fun requestWebDavSync(forceRescan: Boolean) {
+    override fun onCloudSourcesChanged(
+        newlyEnabledMode: org.oxycblt.auxio.settings.RemoteBackendMode?,
+        clearedMode: org.oxycblt.auxio.settings.RemoteBackendMode?,
+    ) {
+        val activeModes = webDavSettings.activeCloudModes.toSet()
+        L.i(
+            "Cloud sources changed: active=${activeModes.map { it.key }}, newlyEnabled=${newlyEnabledMode?.key}, cleared=${clearedMode?.key}"
+        )
+        if (activeModes.isEmpty()) {
+            webDavSyncJob?.cancel()
+            webDavSyncJob = null
+            emitWebDavSyncState(null)
+        }
+        saveScope.launch {
+            webDavRestoreJob?.join()
+            if (clearedMode != null) {
+                webDavLibraryCache.clearCacheForMode(clearedMode)
+            }
+            if (activeModes.isEmpty()) {
+                updateWebDavLibrary(null)
+                return@launch
+            }
+            val loaded = webDavLibraryCache.loadLibrary(allowedModes = activeModes)
+            updateWebDavLibrary(loaded.library)
+            if (
+                newlyEnabledMode != null &&
+                    newlyEnabledMode in activeModes &&
+                    !webDavLibraryCache.hasCachedLibrary(setOf(newlyEnabledMode))
+            ) {
+                requestWebDavSync(forceRescan = false, targetMode = newlyEnabledMode)
+            }
+        }
+    }
+
+    @Synchronized
+    override fun requestWebDavSync(
+        forceRescan: Boolean,
+        targetMode: org.oxycblt.auxio.settings.RemoteBackendMode?,
+    ) {
         if (webDavSyncJob?.isActive == true) {
             L.w("WebDAV sync is already in progress, ignoring duplicate request")
             return
         }
-        L.i("Starting WebDAV sync [forceRescan=$forceRescan]")
+        L.i("Starting WebDAV sync [forceRescan=$forceRescan, targetMode=${targetMode?.key}]")
         webDavSyncJob =
             webDavSyncScope.launch {
                 try {
                     emitWebDavSyncState(
                         WebDavSyncState.Indexing(WebDavSyncProgress.Scanning(0, 0))
                     )
+                    val targetModes = targetMode?.let { setOf(it) }
                     val result =
-                        webDavSyncer.sync(forceRescan) { progress ->
+                        webDavSyncer.sync(forceRescan, targetModes = targetModes) { progress ->
                             emitWebDavSyncState(WebDavSyncState.Indexing(progress))
                         }
                     // 等待冷启动恢复任务结束，防止在 restore 窗口内误判旧曲库不存在
                     webDavRestoreJob?.join()
 
+                    val checkModes =
+                        targetModes ?: webDavSettings.activeCloudModes.toSet().takeIf { it.isNotEmpty() }
                     val existingLibraryPresent =
                         (webDavLibrary?.songs?.isNotEmpty() == true) ||
-                            webDavLibraryCache.hasCachedLibrary()
+                            webDavLibraryCache.hasCachedLibrary(checkModes)
                     val shouldSave =
                         MusicRepository.shouldSaveLibrary(
                             result.library.songs.size,
@@ -766,8 +853,11 @@ constructor(
                         val carried = carryOverDoujinMeta(result.library, webDavLibrary)
                         for (album in result.library.albums) {
                             val target = album as? WebDavAlbum ?: continue
+                            val firstUrl = target.songs.firstOrNull()?.uri?.toString()
+                            val albumMode = org.oxycblt.auxio.settings.RemoteBackendMode.fromUrl(firstUrl)
                             if (
-                                target.scannedDoujinUrl == null &&
+                                albumMode in result.syncedModes &&
+                                    target.scannedDoujinUrl == null &&
                                     target.doujinMeta != null &&
                                     target.doujinStamp != null
                             ) {
@@ -777,14 +867,26 @@ constructor(
                                 target.doujinStamp = null
                             }
                         }
+                        val replacedModes =
+                            (webDavSettings.activeCloudModes + listOfNotNull(targetMode)).toSet()
                         updateWebDavLibrary(result.library)
-                        webDavLibraryCache.saveLibrary(result.library)
+                        webDavLibraryCache.saveLibrary(result.library, replacedModes = replacedModes)
                         doujinMetaLoader.fillLibrary(
                             result.library,
                             refreshProductIds = carried,
                             fromSync = true,
                             onSaved = { saveScope.launch { reloadWebDavLibrary() } },
                         )
+                        val partialFailureError =
+                            if (result.failedModes.isNotEmpty()) {
+                                val detail =
+                                    result.failedModes.entries.joinToString("; ") { (m, e) ->
+                                        "${m.key}: ${e.localizedMessage ?: e.javaClass.simpleName}"
+                                    }
+                                IllegalStateException("部分云端源同步失败（已保留其余源）: $detail")
+                            } else {
+                                null
+                            }
                         emitWebDavSyncState(
                             WebDavSyncState.Completed(
                                 totalSongs = result.library.songs.size,
@@ -792,7 +894,7 @@ constructor(
                                 unchanged = result.unchangedCount,
                                 scanDurationSec = result.scanDurationSec,
                                 isTruncated = result.isTruncated,
-                                error = null,
+                                error = partialFailureError,
                             )
                         )
                     } else {

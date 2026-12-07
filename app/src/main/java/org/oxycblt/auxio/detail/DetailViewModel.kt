@@ -519,15 +519,28 @@ constructor(
                     ?.asSequence()
                     ?.map { it.uri.toString() }
                     .orEmpty()
-            val cloudUrls =
+            val allCandidateUrls =
                 (loadedAlbum.songs.asSequence().map { it.uri.toString() } + extraUrls)
-                    .filter { org.oxycblt.auxio.webdav.cloud139.Cloud139Url.isCloud139Url(it) }
                     .distinct()
-                    .take(60)
                     .toList()
-            if (cloudUrls.isNotEmpty()) {
+            val cloudUrls =
+                allCandidateUrls
+                    .filter { org.oxycblt.auxio.webdav.cloud139.Cloud139Url.isCloud139Url(it) }
+                    .take(60)
+            val quarkUrls =
+                allCandidateUrls
+                    .filter { org.oxycblt.auxio.webdav.quark.QuarkUrl.isQuarkUrl(it) }
+                    .take(60)
+            if (cloudUrls.isNotEmpty() || quarkUrls.isNotEmpty()) {
                 viewModelScope.launch(Dispatchers.IO) {
-                    org.oxycblt.auxio.webdav.cloud139.Cloud139Client.prefetchUrlsSuspend(cloudUrls)
+                    if (cloudUrls.isNotEmpty()) {
+                        org.oxycblt.auxio.webdav.cloud139.Cloud139Client.prefetchUrlsSuspend(
+                            cloudUrls
+                        )
+                    }
+                    if (quarkUrls.isNotEmpty()) {
+                        org.oxycblt.auxio.webdav.quark.QuarkClient.prefetchUrlsSuspend(quarkUrls)
+                    }
                 }
             }
         }

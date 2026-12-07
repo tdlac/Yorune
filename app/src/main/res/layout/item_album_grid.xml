@@ -6,10 +6,10 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/bg_grid_card_item"
-    android:paddingStart="6dp"
-    android:paddingTop="6dp"
-    android:paddingEnd="6dp"
-    android:paddingBottom="8dp">
+    android:paddingStart="@dimen/token_space_xs"
+    android:paddingTop="@dimen/token_space_xs"
+    android:paddingEnd="@dimen/token_space_xs"
+    android:paddingBottom="@dimen/token_space_sm">
 
     <!-- 1. 严格 1:1 正方形封面卡片（圆角裁切 12dp） -->
     <org.oxycblt.auxio.ui.RoundModeMaterialCardView
@@ -17,7 +17,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         app:cardBackgroundColor="@android:color/transparent"
-        app:cardCornerRadius="12dp"
+        app:cardCornerRadius="@dimen/token_radius_sm"
         app:cardElevation="0dp"
         app:strokeWidth="0dp"
         app:layout_constraintDimensionRatio="1:1"
@@ -42,8 +42,9 @@
             android:background="@drawable/bg_album_badge"
             android:paddingHorizontal="4dp"
             android:paddingVertical="1dp"
+            android:fontFeatureSettings="tnum"
             android:textColor="#FFFFFF"
-            android:textSize="9sp"
+            android:textSize="@dimen/token_text_overline"
             android:textStyle="bold"
             tools:text="2024" />
 
@@ -58,8 +59,9 @@
             android:background="@drawable/bg_album_badge"
             android:paddingHorizontal="4dp"
             android:paddingVertical="1dp"
+            android:fontFeatureSettings="tnum"
             android:textColor="#FFFFFF"
-            android:textSize="9sp"
+            android:textSize="@dimen/token_text_overline"
             tools:text="15首" />
 
         <!-- 左下角用户评分 Badge -->
@@ -73,8 +75,9 @@
             android:background="@drawable/bg_album_badge"
             android:paddingHorizontal="4dp"
             android:paddingVertical="1dp"
+            android:fontFeatureSettings="tnum"
             android:textColor="#FFFFFF"
-            android:textSize="9sp"
+            android:textSize="@dimen/token_text_overline"
             android:textStyle="bold"
             android:visibility="gone"
             tools:ignore="SmallSp"
@@ -107,9 +110,9 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
         android:ellipsize="end"
-        android:maxLines="2"
+        android:maxLines="1"
         android:textColor="?attr/colorOnSurfaceVariant"
-        android:textSize="11sp"
+        android:textSize="@dimen/token_text_overline"
         app:layout_constraintTop_toBottomOf="@id/album_title"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
@@ -121,10 +124,11 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="1dp"
+        android:alpha="0.80"
         android:ellipsize="end"
-        android:maxLines="2"
-        android:textColor="?attr/colorOutline"
-        android:textSize="11sp"
+        android:maxLines="1"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:textSize="@dimen/token_text_overline"
         app:layout_constraintTop_toBottomOf="@id/album_artist"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"

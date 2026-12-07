@@ -3,7 +3,7 @@
     <!-- Info namespace | App labels -->
     <eat-comment />
 
-    <string name="info_app_desc">A simple, rational music player for android.</string>
+    <string name="info_app_desc">A calm, editorial audio player crafted for voice works and album collections.</string>
 
     <!-- Label Namespace | Static Labels -->
     <eat-comment />
@@ -240,6 +240,12 @@
     <string name="lbl_report">Report</string>
 
     <string name="lbl_attribution">Based on Auxio</string>
+    <string name="lbl_maintainer">Developer</string>
+    <string name="lbl_about_open_source">Open source &amp; attribution</string>
+    <string name="lbl_gpl_license">GNU GPLv3 license</string>
+    <string name="lbl_upstream_auxio">Upstream Auxio source code</string>
+    <string name="lbl_third_party_licenses">Third-party open-source notices</string>
+    <string name="desc_copy_version">Copy version info</string>
     <string name="lbl_author">Author</string>
     <string name="lbl_author_name">Alexander Capehart</string>
     <string name="lbl_feedback">Feedback</string>
@@ -265,7 +271,9 @@
     <string name="lng_playlist_deleted">Playlist deleted</string>
     <string name="lng_playlist_added">Added to playlist</string>
     <string name="lng_supporters_promo">Donate to the project to get your name added here!</string>
-    <string name="lng_attribution">This app is an unofficial build based on Auxio by Alexander Capehart, redistributed under the GPLv3 license. The original author does not maintain or support it.</string>
+    <string name="lng_attribution">Yorune is developed by tdlac based on Auxio by Alexander Capehart and distributed under the GNU General Public License v3 (GPLv3). The original author does not maintain or support this release.</string>
+    <string name="lng_version_copied">Version info copied</string>
+    <string name="lng_third_party_notices">Yorune incorporates and builds upon the following open-source projects:\n\n• Auxio (Alexander Capehart) — GNU GPLv3\n• AndroidX Libraries &amp; Media3 (ExoPlayer) — Apache-2.0\n• Material Components for Android — Apache-2.0\n• Coil Image Loading — Apache-2.0\n• OkHttp — Apache-2.0\n• SMBJ — Apache-2.0\n• Dagger / Hilt — Apache-2.0\n• Timber — Apache-2.0</string>
     <string name="lng_feedback_upstream">Reports go to the upstream Auxio repository. Issues specific to this build may need to be raised there directly.</string>
     <!-- As in music library -->
     <string name="lng_search_library">Search your library…</string>
@@ -853,7 +861,24 @@
     </plurals>
 
     <string name="lbl_lyrics">Lyrics</string>
+    <string name="lbl_loading_lyrics">Loading lyrics…</string>
     <string name="lbl_no_lyrics">No lyrics</string>
+    <string name="set_group_lyric_display">Multilingual lyrics</string>
+    <string name="set_group_lyric_display_desc">Default display when multiple subtitle files exist in the same folder</string>
+    <string name="set_lyric_display_mode">Multilingual lyric display</string>
+    <string name="lbl_lyric_mode_bilingual">Bilingual</string>
+    <string name="lbl_lyric_mode_original">Original only</string>
+    <string name="lbl_lyric_mode_translation">Translation only</string>
+    <string name="lbl_lyric_badge_bilingual">Dual</string>
+    <string name="lbl_lyric_lang_ja">Japanese</string>
+    <string name="lbl_lyric_lang_zh">Chinese</string>
+    <string name="lbl_lyric_lang_en">English</string>
+    <string name="lbl_lyric_lang_unknown">Subtitle</string>
+    <string name="lbl_lyric_track_sheet_title">Lyrics language &amp; tracks</string>
+    <string name="lbl_lyric_track_sheet_subtitle">Multiple matching lyric files detected. Choose how to display them</string>
+    <string name="fmt_lyric_only_track">%1$s only</string>
+    <string name="fmt_lyric_bilingual_pair">%1$s + %2$s</string>
+    <string name="desc_lyric_language_switch">Switch lyric language</string>
     <string name="lbl_lyrics_resume">Back to current line</string>
     <string name="lbl_cover_swipe_down">Swipe down or tap to close</string>
     <string name="desc_toggle_lyrics">Toggle lyrics view</string>
@@ -1038,6 +1063,24 @@
     <string name="lbl_doujin_fetch">Fetch by work code</string>
     <string name="lbl_doujin_edit_paid">Record purchase info</string>
     <string name="lbl_doujin_edit_paid_change">Edit purchase info</string>
+    <string name="lbl_doujin_paid_status_recorded">Recorded</string>
+    <string name="lbl_doujin_paid_status_pending">Syncing</string>
+    <string name="lbl_doujin_paid_status_estimated">Estimated</string>
+    <string name="lbl_doujin_paid_status_unrecorded">Unrecorded</string>
+    <string name="lbl_doujin_paid_section_amount">Paid amount</string>
+    <string name="lbl_doujin_paid_section_date">Purchase date</string>
+    <string name="lbl_doujin_paid_quick_full">Full</string>
+    <string name="lbl_doujin_paid_quick_70">-30%</string>
+    <string name="lbl_doujin_paid_quick_50">-50%</string>
+    <string name="lbl_doujin_paid_quick_30">-70%</string>
+    <string name="msg_doujin_paid_helper_empty">Leave empty to estimate from list price</string>
+    <string name="msg_doujin_paid_helper_full">Matches list price</string>
+    <string name="fmt_doujin_paid_helper_discount">%1$s%% off · Save ¥%2$s</string>
+    <string name="fmt_doujin_paid_helper_above">¥%1$s above list price</string>
+    <string name="lbl_doujin_date_today">Today</string>
+    <string name="lbl_doujin_date_release">Release day</string>
+    <string name="lbl_doujin_date_clear">Clear date</string>
+    <string name="msg_doujin_paid_keep_note">Manual purchase records are preserved on DLsite re-fetch. Leaving amount empty restores list-price estimation.</string>
     <string name="lbl_doujin_paid_hint">Paid amount (JPY)</string>
     <string name="lbl_doujin_date_hint">Purchase date (yyyy-mm-dd)</string>
     <string name="lbl_doujin_date_pick">Pick a date</string>
@@ -1051,6 +1094,12 @@
     <string name="lbl_doujin_fetch_start">Fetch</string>
     <string name="lbl_doujin_code">Work code (RJ…)</string>
     <string name="msg_doujin_fetch_hint">Looked up on DLsite and saved with this album\'s record. Purchase details and hand-edited fields are kept as they are.</string>
+    <string name="msg_doujin_fetch_empty_code">Enter a work code first</string>
+    <string name="lbl_search_empty_hint">Search your library</string>
+    <string name="lng_search_empty_desc">Find tracks, albums, circles, voice actors, or RJ codes.</string>
+    <string name="lbl_search_no_results">No matching results</string>
+    <string name="lng_search_no_results_desc">Try another keyword or clear active category filters.</string>
+    <string name="lbl_reset_filters">Reset filters</string>
     <string name="lbl_album_characters">Characters</string>
     <string name="lbl_album_character_intro">Character introduction</string>
     <string name="lbl_album_description">Work introduction</string>
@@ -1373,26 +1422,83 @@
     <string name="desc_cloud_multi_source">Manage multiple cloud drives and WebDAV servers side by side. Each source can be configured independently.</string>
     <string name="lbl_cloud_configured_sources">Cloud Sources</string>
     <string name="lbl_cloud_add_source">Add Cloud Storage</string>
-    <string name="desc_cloud_extensible_note">Direct cloud drive adapters are separated from WebDAV so additional drives (Aliyun, Quark, 115, SMB) can be added cleanly.</string>
+    <string name="desc_cloud_extensible_note">Direct cloud drive (China Mobile, Quark) and LAN SMB / NAS adapters are separated from WebDAV for clean multi-source playback.</string>
     <string name="lbl_cloud_provider_139">China Mobile Cloud</string>
     <string name="lbl_cloud_provider_webdav">WebDAV / AList</string>
-    <string name="lbl_cloud_provider_aliyun">Aliyun Drive</string>
     <string name="lbl_cloud_provider_quark">Quark Drive</string>
-    <string name="lbl_cloud_provider_115">115 Drive</string>
     <string name="lbl_cloud_provider_smb">LAN SMB / NAS</string>
     <string name="lbl_cloud_protocol_direct">Direct</string>
     <string name="lbl_cloud_protocol_webdav">WebDAV</string>
     <string name="lbl_cloud_protocol_smb">SMB</string>
     <string name="lbl_cloud_configure">Configure</string>
     <string name="lbl_cloud_connect">Connect</string>
-    <string name="lbl_cloud_set_active">Set Active</string>
+    <string name="lbl_cloud_set_active">Default Browser</string>
     <string name="lbl_cloud_status_unconfigured">Not configured</string>
-    <string name="lbl_cloud_status_active">Primary sync source</string>
-    <string name="lbl_cloud_status_parallel_enabled">Enabled in parallel</string>
+    <string name="lbl_cloud_status_active">Enabled · Default Browser</string>
+    <string name="lbl_cloud_status_parallel_enabled">Enabled · Parallel Sync</string>
     <string name="lbl_cloud_status_paused">Paused</string>
     <string name="fmt_cloud_139_summary">Authorized · Root %1$s</string>
     <string name="desc_cloud_139_unconfigured">Sign in via official API without AList</string>
     <string name="desc_cloud_webdav_unconfigured">Connect to AList or any standard WebDAV server</string>
+    <string name="fmt_cloud_smb_summary">smb://%1$s/%2$s%3$s</string>
+    <string name="desc_cloud_smb_unconfigured">Direct SMB 2/3 connection to NAS, PC, or router storage</string>
+    <string name="lbl_smb_modal_title">LAN SMB / NAS</string>
+    <string name="lbl_smb_badge_protocol">SMB 2/3</string>
+    <string name="lbl_smb_modal_subtitle">Direct LAN streaming without AList or WebDAV</string>
+    <string name="lbl_smb_section_server">Server &amp; Share</string>
+    <string name="lbl_smb_host">Server IP or Host</string>
+    <string name="lbl_smb_port">Port</string>
+    <string name="lbl_smb_share">Share Name</string>
+    <string name="lbl_smb_root_path">Library root folder</string>
+    <string name="lbl_smb_browse_folder">Browse</string>
+    <string name="lbl_smb_section_auth">Authentication</string>
+    <string name="lbl_smb_guest_mode">Guest access</string>
+    <string name="desc_smb_guest_mode">Connect anonymously without username or password</string>
+    <string name="lbl_smb_domain_optional">Domain / Workgroup (optional)</string>
+    <string name="lbl_smb_section_sync">Connection &amp; Library Sync</string>
+    <string name="msg_smb_host_required">Please enter server IP or host</string>
+    <string name="msg_smb_share_required">Please enter share name</string>
+    <string name="msg_smb_testing">Testing SMB connection…</string>
+    <string name="msg_smb_test_success">Connected · %1$d items found in folder</string>
+    <string name="msg_smb_test_failed">Connection failed: %1$s</string>
+    <string name="msg_smb_sync_started">SMB library sync started</string>
+    <string name="msg_smb_error_format">SMB operation failed: %s</string>
+    <string name="fmt_cloud_quark_summary">%1$s (%2$s) · Root %3$s</string>
+    <string name="desc_cloud_quark_unconfigured">Sign in via in-app WebView for 88VIP / SVIP direct playback</string>
+    <string name="lbl_quark_modal_title">Quark Drive</string>
+    <string name="lbl_quark_badge_vip">Direct · 88VIP / SVIP</string>
+    <string name="lbl_quark_modal_subtitle">In-app WebView cookie capture, no AList required</string>
+    <string name="lbl_quark_section_auth">Account Authorization</string>
+    <string name="lbl_quark_status_unconfigured">Not signed in</string>
+    <string name="fmt_quark_status_signed_in">Signed in: %1$s (%2$s)</string>
+    <string name="desc_quark_non_vip_hint">Non-VIP account detected: Quark may throttle bandwidth. 88VIP / SVIP recommended for lossless streaming.</string>
+    <string name="lbl_quark_web_login">Web Login</string>
+    <string name="lbl_quark_paste_cookie">Paste Cookie</string>
+    <string name="lbl_quark_logout">Sign Out</string>
+    <string name="lbl_quark_section_root">Library Folder</string>
+    <string name="lbl_quark_web_login_title">Sign in to Quark Drive</string>
+    <string name="lbl_quark_switch_mobile">Mobile view</string>
+    <string name="lbl_quark_switch_desktop">Desktop view</string>
+    <string name="lbl_quark_capture_now">I\'ve signed in</string>
+    <string name="msg_quark_cookie_not_found">No Quark login cookie detected yet. Please sign in first.</string>
+    <string name="lbl_quark_manual_paste_title">Paste Quark Cookie</string>
+    <string name="desc_quark_manual_paste">Sign in to pan.quark.cn in a browser and paste the full Cookie string containing __puus or __pus:</string>
+    <string name="hint_quark_manual_paste">Cookie containing __puus=… or __pus=…</string>
+    <string name="msg_quark_cookie_invalid">Invalid Quark Cookie: missing __puus or __pus</string>
+    <string name="msg_quark_verifying_account">Verifying Quark account…</string>
+    <string name="msg_quark_login_success">Signed in: %1$s (%2$s)</string>
+    <string name="msg_quark_login_failed">Verification failed: %1$s</string>
+    <string name="msg_quark_logged_out">Signed out of Quark Drive</string>
+    <string name="msg_quark_auth_required">Please sign in to Quark Drive first</string>
+    <string name="msg_quark_testing">Testing Quark Drive connection…</string>
+    <string name="msg_quark_test_success">Connected (%1$s · %2$s) · %3$d items in folder</string>
+    <string name="msg_quark_test_failed">Connection failed: %1$s</string>
+    <string name="msg_quark_sync_started">Quark Drive library sync started</string>
+    <string name="lbl_quark_picker_parent">.. (Parent folder)</string>
+    <string name="msg_quark_picker_no_subfolders">No subfolders in this directory</string>
+    <string name="msg_quark_picker_load_failed">Failed to load Quark directory: %1$s</string>
+    <string name="lbl_quark_picker_manual_title">Enter Quark Folder Path</string>
+    <string name="hint_quark_picker_manual_path">e.g. /Music or /</string>
     <string name="lbl_cloud_coming_soon">Coming soon</string>
     <string name="msg_cloud_switched_active">Switched primary source to %1$s</string>
     <string name="msg_cloud_provider_coming_soon">%1$s adapter is reserved for upcoming updates</string>

@@ -51,6 +51,10 @@ import org.oxycblt.auxio.settings.WebDavSettings
 import org.oxycblt.auxio.webdav.cloud139.Cloud139Client
 import org.oxycblt.auxio.webdav.cloud139.Cloud139PersonalNewWriter
 import org.oxycblt.auxio.webdav.cloud139.Cloud139Url
+import org.oxycblt.auxio.webdav.quark.QuarkClient
+import org.oxycblt.auxio.webdav.quark.QuarkUrl
+import org.oxycblt.auxio.webdav.smb.SmbClient
+import org.oxycblt.auxio.webdav.smb.SmbUrl
 import org.oxycblt.auxio.webdav.NdJson
 import org.oxycblt.auxio.webdav.RjCodeExtractor
 import org.oxycblt.auxio.webdav.WebDavAlbum
@@ -94,7 +98,24 @@ constructor(
     private val pendingPaid: PendingPaidStore,
     private val cloud139Client: Cloud139Client,
     private val cloud139PersonalNewWriter: Cloud139PersonalNewWriter,
+    private val smbClient: SmbClient,
+    private val quarkClient: QuarkClient,
 ) {
+    internal constructor(
+        webDavSettings: WebDavSettings,
+        localDoujinStore: LocalDoujinStore,
+        pendingPaid: PendingPaidStore,
+        cloud139Client: Cloud139Client,
+        cloud139PersonalNewWriter: Cloud139PersonalNewWriter,
+    ) : this(
+        webDavSettings = webDavSettings,
+        localDoujinStore = localDoujinStore,
+        pendingPaid = pendingPaid,
+        cloud139Client = cloud139Client,
+        cloud139PersonalNewWriter = cloud139PersonalNewWriter,
+        smbClient = SmbClient(webDavSettings, registerAsGlobal = false),
+        quarkClient = QuarkClient(webDavSettings, registerAsGlobal = false),
+    )
     /** 仅在移动云盘直连模式下决定 dlsite.json 写入去向；AList/WebDAV 模式不使用此枚举。 */
     enum class Cloud139WriteTarget {
         PERSONAL_NEW,
@@ -104,7 +125,7 @@ constructor(
     private val cloud139DirIdCache = ConcurrentHashMap<String, String>()
 
     fun isCloud139Album(album: Album?): Boolean {
-        if (album !is WebDavAlbum || webDavSettings.backendMode != RemoteBackendMode.CLOUD139) {
+        if (album !is WebDavAlbum) {
             return false
         }
         val firstUri = album.songs.firstOrNull()?.uri?.toString() ?: return false
@@ -172,7 +193,7 @@ constructor(
             return root
         }
         val pathBegin =
-            if (Cloud139Url.isCloud139Url(root)) {
+            if (Cloud139Url.isCloud139Url(root) || SmbUrl.isSmbUrl(root)) {
                 val afterKind = root.indexOf('/', hostSlash + 1)
                 val afterFileId = if (afterKind >= 0) root.indexOf('/', afterKind + 1) else -1
                 if (afterFileId < 0) return root else afterFileId
@@ -865,6 +886,24 @@ constructor(
             if (Cloud139Url.isCloud139Url(url)) {
                 return@withContext readTextCloud139(url, allowDirectCloud139FileId)
             }
+            if (QuarkUrl.isQuarkUrl(url)) {
+                return@withContext readTextQuark(url, allowDirectCloud139FileId)
+            }
+            if (SmbUrl.isSmbUrl(url)) {
+                val share = SmbUrl.extractShare(url) ?: return@withContext null
+                val relPath = SmbUrl.extractRelativePath(url)
+                return@withContext try {
+                    val (code, bytes) = smbClient.readTextBounded(share, relPath, 512 * 1024)
+                    val text =
+                        if (code == 200 && bytes != null) {
+                            bytes.toString(Charsets.UTF_8)
+                        } else null
+                    code to text
+                } catch (e: Exception) {
+                    L.d("Failed to fetch SMB %s: %s", url, e.message)
+                    null
+                }
+            }
             val builder = Request.Builder().url(url).get()
             authHeader()?.let { builder.header("Authorization", it) }
             try {
@@ -905,6 +944,51 @@ constructor(
             }
         } catch (e: Exception) {
             L.d("Failed to fetch Cloud139 %s: %s", virtualUrl, e.message)
+            null
+        }
+    }
+
+    private suspend fun readTextQuark(
+        virtualUrl: String,
+        allowDirectFileId: Boolean = false,
+    ): Pair<Int, String?>? {
+        val directFid = if (allowDirectFileId) QuarkUrl.extractFileId(virtualUrl) else null
+        val downloadUrl =
+            if (!directFid.isNullOrBlank()) {
+                runCatching { quarkClient.getDownloadUrl(directFid) }.getOrNull()
+            } else {
+                val relPath = QuarkUrl.extractRelativePath(virtualUrl).trim('/')
+                val fileName = relPath.substringAfterLast('/')
+                val relDir = relPath.substringBeforeLast('/', "")
+                val rootPrefix = webDavSettings.quarkRootPath.trim().trim('/')
+                val fullDir =
+                    listOf(rootPrefix, relDir)
+                        .filter { it.isNotEmpty() }
+                        .joinToString("/")
+                        .let { if (it.isEmpty()) "/" else "/$it" }
+                val folderId =
+                    runCatching { quarkClient.resolvePathToFolderId(fullDir) }.getOrNull()
+                        ?: return null
+                val entries =
+                    runCatching { quarkClient.listAllEntries(folderId) }.getOrNull()
+                        ?: return null
+                val item =
+                    entries.firstOrNull { !it.isFolder && it.name == fileName }
+                        ?: return (404 to null)
+                runCatching { quarkClient.getDownloadUrl(item.fid) }.getOrNull()
+            } ?: return null
+        return try {
+            val req =
+                Request.Builder()
+                    .url(downloadUrl)
+                    .get()
+                    .apply { for ((k, v) in quarkClient.buildDownloadHeaders()) header(k, v) }
+                    .build()
+            client.newCall(req).execute().use { resp ->
+                resp.code to if (resp.isSuccessful) readBoundedText(resp.body) else null
+            }
+        } catch (e: Exception) {
+            L.d("Failed to fetch Quark %s: %s", virtualUrl, e.message)
             null
         }
     }
@@ -954,6 +1038,29 @@ constructor(
                     Cloud139PersonalNewWriter.UploadResult.AUTH_EXPIRED -> WriteOutcome.AUTH_EXPIRED
                     Cloud139PersonalNewWriter.UploadResult.REJECTED -> WriteOutcome.REJECTED
                 }
+            }
+            if (SmbUrl.isSmbUrl(url)) {
+                val share = SmbUrl.extractShare(url) ?: return@withContext WriteOutcome.REJECTED
+                val relPath = SmbUrl.extractRelativePath(url)
+                return@withContext try {
+                    smbClient.writeBytes(share, relPath, text.toByteArray(Charsets.UTF_8))
+                    WriteOutcome.OK
+                } catch (e: Exception) {
+                    L.w(e, "Failed to write SMB %s", url)
+                    if (
+                        e is ConnectException ||
+                            e is UnknownHostException ||
+                            e is SocketTimeoutException ||
+                            e is InterruptedIOException
+                    ) {
+                        WriteOutcome.UNREACHABLE
+                    } else {
+                        WriteOutcome.REJECTED
+                    }
+                }
+            }
+            if (QuarkUrl.isQuarkUrl(url)) {
+                return@withContext WriteOutcome.REJECTED
             }
             val builder =
                 try {
@@ -1040,6 +1147,19 @@ constructor(
                 val exists = entries.any { !it.isFolder && it.name.equals(fileName, ignoreCase = true) }
                 return@withContext if (exists) 200 else 404
             }
+            if (SmbUrl.isSmbUrl(url)) {
+                val share = SmbUrl.extractShare(url) ?: return@withContext null
+                val relPath = SmbUrl.extractRelativePath(url)
+                return@withContext try {
+                    if (smbClient.fileExists(share, relPath)) 200 else 404
+                } catch (e: Exception) {
+                    L.d("Failed to check SMB %s: %s", url, e.message)
+                    null
+                }
+            }
+            if (QuarkUrl.isQuarkUrl(url)) {
+                return@withContext null
+            }
             val builder = Request.Builder().url(url).get()
             authHeader()?.let { builder.header("Authorization", it) }
             try {
@@ -1053,16 +1173,31 @@ constructor(
     /** 取一张云盘图片的完整字节；[auth] 为空时回落到 WebDAV 账号。手动设封面用它取原图。 */
     suspend fun downloadImage(url: String, auth: String? = null): ByteArray? =
         withContext(Dispatchers.IO) {
+            if (SmbUrl.isSmbUrl(url)) {
+                val share = SmbUrl.extractShare(url) ?: return@withContext null
+                val relPath = SmbUrl.extractRelativePath(url)
+                return@withContext runCatching {
+                    smbClient.readAllBytes(share, relPath, 20 * 1024 * 1024)
+                }.getOrNull()
+            }
             val isCloud139 = Cloud139Url.isCloud139Url(url)
+            val isQuark = QuarkUrl.isQuarkUrl(url)
             val targetUrl =
-                if (isCloud139) {
-                    runCatching { cloud139Client.resolveVirtualUrl(url) }.getOrNull()
-                        ?: return@withContext null
-                } else {
-                    url
+                when {
+                    isCloud139 ->
+                        runCatching { cloud139Client.resolveVirtualUrl(url) }.getOrNull()
+                            ?: return@withContext null
+                    isQuark ->
+                        runCatching { quarkClient.resolveVirtualUrl(url) }.getOrNull()
+                            ?: return@withContext null
+                    else -> url
                 }
             val builder = Request.Builder().url(targetUrl).get()
-            if (!isCloud139) {
+            if (isQuark) {
+                for ((k, v) in quarkClient.buildDownloadHeaders()) {
+                    builder.header(k, v)
+                }
+            } else if (!isCloud139) {
                 (auth ?: authHeader())?.let { builder.header("Authorization", it) }
             }
             try {
@@ -1102,6 +1237,20 @@ constructor(
                 }
                 cloud139Client.invalidateDirectoryCache(folderId)
                 return@withContext resolveCloud139FileUrl(url, outcome.fileId)
+            }
+            if (SmbUrl.isSmbUrl(url)) {
+                val share = SmbUrl.extractShare(url) ?: return@withContext null
+                val relPath = SmbUrl.extractRelativePath(url)
+                return@withContext try {
+                    smbClient.writeBytes(share, relPath, bytes)
+                    url
+                } catch (e: Exception) {
+                    L.w(e, "Failed to write SMB %s", url)
+                    null
+                }
+            }
+            if (QuarkUrl.isQuarkUrl(url)) {
+                return@withContext null
             }
             val builder = Request.Builder().url(url).put(bytes.toRequestBody(JPEG_TYPE))
             authHeader()?.let { builder.header("Authorization", it) }

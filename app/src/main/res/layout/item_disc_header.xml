@@ -77,6 +77,7 @@
             style="@style/Widget.Auxio.TextView.Secondary.Compact"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:fontFeatureSettings="tnum"
             android:textColor="?attr/colorOutline"
             android:textSize="12sp"
             app:layout_constraintBottom_toBottomOf="parent"

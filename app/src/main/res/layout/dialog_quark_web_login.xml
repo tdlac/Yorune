@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<org.oxycblt.auxio.ui.RoundModeMaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/quark_web_login_card"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    app:cardBackgroundColor="?attr/colorSurfaceContainer"
+    app:cardCornerRadius="@dimen/token_radius_modal"
+    app:cardElevation="0dp"
+    app:strokeColor="?attr/colorOutlineVariant"
+    app:strokeWidth="@dimen/token_divider_height">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/token_space_xl"
+        android:paddingTop="@dimen/token_space_lg"
+        android:paddingBottom="@dimen/token_space_lg">
+
+        <!-- 顶栏：标题 + UA切换 + 关闭 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingBottom="@dimen/token_space_sm">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:fontFamily="@font/misans_semibold"
+                android:maxLines="1"
+                android:text="@string/lbl_quark_web_login_title"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="@dimen/token_text_title_md" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/quark_web_mode_btn"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="@dimen/token_space_sm"
+                android:singleLine="true"
+                android:text="@string/lbl_quark_switch_mobile"
+                android:textSize="@dimen/token_text_body_sm"
+                app:cornerRadius="@dimen/token_radius_pill" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/quark_web_close_btn"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:contentDescription="@string/lbl_cancel"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:padding="0dp"
+                app:icon="@drawable/ic_close_24"
+                app:iconGravity="textStart"
+                app:iconPadding="0dp"
+                app:iconSize="20dp"
+                app:iconTint="?attr/colorOnSurfaceVariant" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/token_divider_height"
+            android:alpha="0.45"
+            android:background="?attr/colorOutlineVariant" />
+
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/quark_web_progress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:indeterminate="false" />
+
+        <WebView
+            android:id="@+id/quark_webview"
+            android:layout_width="match_parent"
+            android:layout_height="440dp"
+            android:layout_weight="1" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/token_divider_height"
+            android:layout_marginTop="@dimen/token_space_sm"
+            android:alpha="0.45"
+            android:background="?attr/colorOutlineVariant" />
+
+        <!-- 底部操作栏 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingTop="@dimen/token_space_md">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/quark_web_paste_btn"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="@dimen/token_space_sm"
+                android:singleLine="true"
+                android:text="@string/lbl_quark_paste_cookie"
+                android:textSize="@dimen/token_text_body_sm"
+                app:cornerRadius="@dimen/token_radius_pill" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/quark_web_cancel_btn"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="@dimen/token_space_md"
+                android:singleLine="true"
+                android:text="@string/lbl_cancel"
+                android:textSize="@dimen/token_text_body"
+                app:cornerRadius="@dimen/token_radius_pill" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/quark_web_capture_btn"
+                style="@style/Widget.Material3.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginStart="@dimen/token_space_xs"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingHorizontal="@dimen/token_space_lg"
+                android:singleLine="true"
+                android:text="@string/lbl_quark_capture_now"
+                android:textSize="@dimen/token_text_body"
+                app:cornerRadius="@dimen/token_radius_pill" />
+        </LinearLayout>
+    </LinearLayout>
+</org.oxycblt.auxio.ui.RoundModeMaterialCardView>

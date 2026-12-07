@@ -57,6 +57,14 @@ class PlaybackCustomizeSheet :
     override fun onCreateBinding(inflater: LayoutInflater) =
         SheetPlaybackCustomizeBinding.inflate(inflater)
 
+    override fun onStart() {
+        super.onStart()
+        dialog
+            ?.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+            ?.backgroundTintList =
+            ColorStateList.valueOf(ContextCompat.getColor(requireContext(), R.color.playback_surface))
+    }
+
     override fun onBindingCreated(
         binding: SheetPlaybackCustomizeBinding,
         savedInstanceState: Bundle?,

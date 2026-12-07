@@ -171,14 +171,16 @@ class LyricNotificationManager(
         }
 
         val currentText = current?.text?.trim().orEmpty()
-        val nextText = next?.text?.trim().orEmpty()
+        val secondaryText =
+            current?.translation?.trim()?.replace('\n', ' ')?.ifBlank { null }
+                ?: next?.text?.trim().orEmpty()
 
-        if (currentText == lastCurrentLyricText && nextText == lastNextLyricText) {
+        if (currentText == lastCurrentLyricText && secondaryText == lastNextLyricText) {
             return
         }
 
         lastCurrentLyricText = currentText
-        lastNextLyricText = nextText
+        lastNextLyricText = secondaryText
 
         applyLyricToNotification(current, next)
         syncMediaSessionMetadata(current, next)
@@ -210,7 +212,9 @@ class LyricNotificationManager(
         }
         try {
             val currentText = current?.text?.trim().orEmpty()
-            val nextText = next?.text?.trim().orEmpty()
+            val nextText =
+                current?.translation?.trim()?.replace('\n', ' ')?.ifBlank { null }
+                    ?: next?.text?.trim().orEmpty()
 
             val baseBuilder =
                 originalMetadata?.let { MediaMetadataCompat.Builder(it) }
@@ -268,7 +272,9 @@ class LyricNotificationManager(
      */
     private fun applyLyricToNotification(current: LyricLine?, next: LyricLine?) {
         val currentText = current?.text?.trim().orEmpty()
-        val nextText = next?.text?.trim().orEmpty()
+        val nextText =
+            current?.translation?.trim()?.replace('\n', ' ')?.ifBlank { null }
+                ?: next?.text?.trim().orEmpty()
 
         if (currentText.isNotBlank()) {
             setContentTitle(currentText)
@@ -336,7 +342,9 @@ class LyricNotificationManager(
         val appliedNext = if (useLyrics) nextLine else null
 
         lastCurrentLyricText = appliedCurrent?.text?.trim().orEmpty()
-        lastNextLyricText = appliedNext?.text?.trim().orEmpty()
+        lastNextLyricText =
+            appliedCurrent?.translation?.trim()?.replace('\n', ' ')?.ifBlank { null }
+                ?: appliedNext?.text?.trim().orEmpty()
 
         applyLyricToNotification(appliedCurrent, appliedNext)
         syncMediaSessionMetadata(appliedCurrent, appliedNext)

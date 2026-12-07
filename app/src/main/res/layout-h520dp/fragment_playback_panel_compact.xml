@@ -59,7 +59,7 @@
             android:clickable="true"
             android:ellipsize="end"
             android:focusable="true"
-            android:fontFamily="@font/inter_semibold"
+            android:fontFamily="@font/misans_semibold"
             android:gravity="center"
             android:maxLines="1"
             android:textColor="?attr/colorOnSurfaceVariant"
@@ -143,7 +143,7 @@
                 android:maxLines="2"
                 android:textAppearance="@style/TextAppearance.Auxio.DisplaySong"
                 android:textColor="?attr/colorOnSurface"
-                android:textSize="17sp"
+                android:textSize="@dimen/token_text_title_sm"
                 tools:text="Long Doujin Track Title That Wraps Cleanly Across Two Lines" />
 
             <TextView

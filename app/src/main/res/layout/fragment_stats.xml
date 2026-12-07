@@ -18,6 +18,7 @@
             android:id="@+id/stats_toolbar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            app:navigationContentDescription="@string/lbl_back"
             app:navigationIcon="@drawable/ic_back_24"
             app:title="@string/lbl_listen_stats" />
 
@@ -36,7 +37,7 @@
             android:layout_margin="@dimen/spacing_medium"
             android:orientation="vertical">
 
-            <com.google.android.material.card.MaterialCardView
+            <org.oxycblt.auxio.ui.RoundModeMaterialCardView
                 android:id="@+id/stats_head_card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content">
@@ -54,7 +55,8 @@
                         android:id="@+id/stats_total_duration"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:fontFamily="monospace"
+                        android:fontFamily="@font/misans_semibold"
+                        android:fontFeatureSettings="tnum"
                         android:textAppearance="?attr/textAppearanceHeadlineSmallEmphasized"
                         tools:text="213 h 41 m" />
 
@@ -83,7 +85,8 @@
                                 android:id="@+id/stats_cell_max_day"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:fontFamily="monospace"
+                                android:fontFamily="@font/misans_semibold"
+                        android:fontFeatureSettings="tnum"
                                 android:maxLines="1"
                                 android:textAppearance="?attr/textAppearanceBodyMediumEmphasized"
                                 tools:text="2 h 6 m" />
@@ -109,7 +112,8 @@
                                 android:id="@+id/stats_cell_tracks"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:fontFamily="monospace"
+                                android:fontFamily="@font/misans_semibold"
+                        android:fontFeatureSettings="tnum"
                                 android:maxLines="1"
                                 android:textAppearance="?attr/textAppearanceBodyMediumEmphasized"
                                 tools:text="118 首" />
@@ -135,7 +139,8 @@
                                 android:id="@+id/stats_cell_albums"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:fontFamily="monospace"
+                                android:fontFamily="@font/misans_semibold"
+                        android:fontFeatureSettings="tnum"
                                 android:maxLines="1"
                                 android:textAppearance="?attr/textAppearanceBodyMediumEmphasized"
                                 tools:text="42 张" />
@@ -161,7 +166,8 @@
                                 android:id="@+id/stats_cell_share"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:fontFamily="monospace"
+                                android:fontFamily="@font/misans_semibold"
+                        android:fontFeatureSettings="tnum"
                                 android:maxLines="1"
                                 android:textAppearance="?attr/textAppearanceBodyMediumEmphasized"
                                 tools:text="1.2%" />
@@ -201,9 +207,9 @@
 
                 </LinearLayout>
 
-            </com.google.android.material.card.MaterialCardView>
+            </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
 
-            <com.google.android.material.card.MaterialCardView
+            <org.oxycblt.auxio.ui.RoundModeMaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/spacing_medium">
@@ -279,9 +285,9 @@
 
                 </com.google.android.material.chip.ChipGroup>
 
-            </com.google.android.material.card.MaterialCardView>
+            </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
 
-            <com.google.android.material.card.MaterialCardView
+            <org.oxycblt.auxio.ui.RoundModeMaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/spacing_medium">
@@ -309,9 +315,9 @@
 
                 </LinearLayout>
 
-            </com.google.android.material.card.MaterialCardView>
+            </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
 
-            <com.google.android.material.card.MaterialCardView
+            <org.oxycblt.auxio.ui.RoundModeMaterialCardView
                 android:id="@+id/stats_monthly_card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -341,9 +347,9 @@
 
                 </LinearLayout>
 
-            </com.google.android.material.card.MaterialCardView>
+            </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
 
-            <com.google.android.material.card.MaterialCardView
+            <org.oxycblt.auxio.ui.RoundModeMaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/spacing_medium">
@@ -441,9 +447,9 @@
 
                 </LinearLayout>
 
-            </com.google.android.material.card.MaterialCardView>
+            </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
 
-            <com.google.android.material.card.MaterialCardView
+            <org.oxycblt.auxio.ui.RoundModeMaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/spacing_medium">
@@ -481,9 +487,9 @@
 
                 </LinearLayout>
 
-            </com.google.android.material.card.MaterialCardView>
+            </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
 
-            <com.google.android.material.card.MaterialCardView
+            <org.oxycblt.auxio.ui.RoundModeMaterialCardView
                 android:id="@+id/stats_heat_card"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -511,7 +517,7 @@
 
                 </LinearLayout>
 
-            </com.google.android.material.card.MaterialCardView>
+            </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
