@@ -55,6 +55,13 @@ keyPassword=your_key_password
 
 ---
 
+## 反馈 / Feedback
+
+- 问题与建议请提交到 [GitHub Issues](https://github.com/tdlac/Yorune/issues)。报告播放或扫描异常时，请在应用内「关于 → 导出诊断日志」生成 `yorune_diagnostics_*.zip` 并一并附上。
+- 源码与使用说明见[仓库主页](https://github.com/tdlac/Yorune)；上游 Auxio 的链接仅用于 GPLv3 署名，不提供本版本支持。
+
+---
+
 ## 开源协议与致谢 / License & Attribution
 
 - 本项目遵循 **GNU General Public License v3.0 (GPLv3)** 发布，完整协议文本见 [`LICENSE`](LICENSE)。

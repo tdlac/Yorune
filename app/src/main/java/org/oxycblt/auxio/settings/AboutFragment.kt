@@ -46,6 +46,7 @@ import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.playback.formatDurationMs
 import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.util.Diagnostics
+import org.oxycblt.auxio.util.ProjectLinks
 import org.oxycblt.auxio.util.applySafeReadingInsets
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.openInBrowser
@@ -107,12 +108,17 @@ class AboutFragment : ViewBindingFragment<FragmentAboutBinding>() {
         }
 
         binding.aboutGplLicense.setOnClickListener {
-            requireContext().openInBrowser(LINK_GPL_V3)
+            requireContext().openInBrowser(ProjectLinks.GPL_V3)
         }
         binding.aboutUpstreamCode.setOnClickListener {
-            requireContext().openInBrowser(LINK_UPSTREAM_SOURCE)
+            requireContext().openInBrowser(ProjectLinks.UPSTREAM_SOURCE)
         }
         binding.aboutThirdPartyLicenses.setOnClickListener { showThirdPartyNotices() }
+        binding.aboutSource.setOnClickListener { requireContext().openInBrowser(ProjectLinks.SOURCE) }
+        binding.aboutDocumentation.setOnClickListener {
+            requireContext().openInBrowser(ProjectLinks.DOCUMENTATION)
+        }
+        binding.aboutIssues.setOnClickListener { requireContext().openInBrowser(ProjectLinks.ISSUES) }
 
         // VIEWMODEL SETUP
         collectImmediately(musicModel.statistics, ::updateStatistics)
@@ -181,7 +187,5 @@ class AboutFragment : ViewBindingFragment<FragmentAboutBinding>() {
 
     private companion object {
         const val MIME_ZIP = "application/zip"
-        const val LINK_UPSTREAM_SOURCE = "https://github.com/OxygenCobalt/Auxio"
-        const val LINK_GPL_V3 = "https://www.gnu.org/licenses/gpl-3.0.html"
     }
 }

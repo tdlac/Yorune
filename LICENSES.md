@@ -30,9 +30,9 @@
 
 分发本构建的 APK 即构成 GPLv3 意义上的传播，必须同时提供**该二进制对应的完整源码**（含上文新增模块与构建脚本），同为 GPLv3。
 
-获取方式：**待定** —— 本构建仍在开发中，源码仓库尚未公开。
+获取方式：**公开仓库 <https://github.com/tdlac/Yorune>**。与公开 APK 对应的源码位于该仓库 `main` 分支及相应版本 tag；应用内「链接与反馈 → 源代码」直接指向同一地址。仓库为 Public，任何下载者都可获取、修改和再分发对应源码，满足 GPLv3 §6。
 
-在填上这一条之前不要把 APK 发给别人：没有对应的源码提供途径，分发即构成对 GPLv3 §6 的违反。可以先按「随 APK 一并附赠源码压缩包」或「公开仓库 + 在关于页写明地址」两种做法任选其一。
+APK 只通过 GitHub Releases 分发；每次发版应一并上传该 tag 的源码归档（GitHub 自动生成的 Source code 归档即可），确保二进制与源码一一对应。若日后把仓库改为私有，必须同步改为随 APK 附赠完整源码归档，否则再次构成对 §6 的违反。
 
 ## 4. 随附的第三方库
 
@@ -117,12 +117,12 @@
 
 ## 9. 分发闸门清单（发第一个外部版本前逐条打勾）
 
-1. ☐ §3 填上源码获取方式，并确认该途径在发布后至少 3 年内可用。
-2. ☐ 把关于页的 `LINK_SOURCE` / `LINK_LICENSES` 从上游换成 fork 仓库（`app/src/main/java/org/oxycblt/auxio/settings/AboutFragment.kt` 的 companion object）。
-3. ☐ 决定包名策略：沿用 `org.oxycblt.auxio` 则与原版互斥安装（签名不同必须卸载）；换 `applicationId` 则用户数据落在新空目录、首次运行必须全量重扫，且 `CoverProvider` 的 authority 是硬编码字符串（`values/donottranslate.xml`），要手工同步改，否则与原版同装会 `INSTALL_FAILED_CONFLICTING_PROVIDER`。
-4. ☐ 用自己的 keystore 签名；`versionName` 加 fork 后缀（如 `4.1.5-tdlac.1`），`versionCode` 不要与上游 75 同号，避免升级语义混乱。
-5. ☐ 走 L1 换应用名与图标，避免被当成官方 Auxio：`values/donottranslate.xml` 的 `info_app_name`（消费点 4 处：manifest label、`music/service/TabNode.kt` 的车机根节点、`fragment_home.xml`、`fragment_about.xml`）；图标除了 `@mipmap/ic_launcher` 还有 `drawable/ic_auxio_24`（桌面小部件 `widget_default.xml` 与播放通知 `LyricNotificationManager.kt`）两处容易漏。
-6. ☐ 按 §8 确认本地素材、构建缓存和临时分析产物未重新进入源码包。
-7. ☐ 源码包与 APK 说明里都带上 `LICENSES.md` 与 `licenses/`。
-8. ☐ 崩溃弹窗的「报告」按钮加回来，指向 fork 自己的反馈渠道（`home/ErrorDetailsDialog.kt`，本轮已摘除）。
+1. ☑ §3 已填公开仓库 <https://github.com/tdlac/Yorune>；发 Release 时确认源码归档与 APK 使用同一 tag。
+2. ☑ 关于页已新增「链接与反馈」卡片（源码 / 使用说明 / Issue），链接统一集中在 `util/ProjectLinks.kt`；上游 Auxio 链接仅保留为 GPLv3 署名，不再充当本项目源码。
+3. ☑ 包名策略已定：`applicationId` 为 `io.github.tdlac.yorune`，`values/donottranslate.xml` 的 `pkg_authority_cover` 已同步为 `io.github.tdlac.yorune.image.CoverProvider`，不会与上游发生 provider authority 冲突。注意升级用户数据不会自动迁移。
+4. ☑ 使用自己的 `yorune-release.jks` 签名（`keystore.properties` 不入库）；版本为 `1.0.0` / `versionCode 10000`，与上游 75 不冲突。
+5. ☑ 应用名与图标已改为 Yorune：`rootProject.name`、`info_app_name`、`@mipmap/ic_launcher` 均已切换。
+6. ☑ 按 §8 复核：密钥、APK、`release-page/`、`.agents/`、日志等均未进入 Git 追踪。
+7. ☑ `LICENSES.md` 与 `licenses/` 已随源码入库。
+8. ☑ 崩溃弹窗「报告」按钮已恢复，指向 `ProjectLinks.ISSUES`（Yorune 自己的 Issue 区），同时保留复制堆栈。
 9. ☐ **处理 §5 的 MiSans 子集化风险**：确认 `misans_*.ttf` 是小米官方原文件，或换成未修改的官方文件 / OFL 字体；在此之前不要声称完全合规。

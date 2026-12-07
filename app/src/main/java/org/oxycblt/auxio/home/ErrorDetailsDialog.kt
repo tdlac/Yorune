@@ -30,7 +30,9 @@ import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.DialogErrorDetailsBinding
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.ui.ViewBindingMaterialDialogFragment
+import org.oxycblt.auxio.util.ProjectLinks
 import org.oxycblt.auxio.util.getSystemServiceCompat
+import org.oxycblt.auxio.util.openInBrowser
 import org.oxycblt.auxio.util.showToast
 
 /**
@@ -48,6 +50,9 @@ class ErrorDetailsDialog : ViewBindingMaterialDialogFragment<DialogErrorDetailsB
     override fun onConfigDialog(builder: AlertDialog.Builder) {
         builder
             .setTitle(R.string.lbl_error_info)
+            .setPositiveButton(R.string.lbl_report) { _, _ ->
+                requireContext().openInBrowser(ProjectLinks.ISSUES)
+            }
             .setNeutralButton(R.string.lbl_retry) { _, _ -> musicModel.refresh() }
             .setNegativeButton(R.string.lbl_cancel, null)
     }

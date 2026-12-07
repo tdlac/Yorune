@@ -316,7 +316,76 @@
                 </LinearLayout>
             </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
 
-            <!-- Card 3: Library Statistics -->
+            <!-- Card 3: Links & Feedback -->
+            <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/token_space_md"
+                app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+                app:cardCornerRadius="@dimen/token_radius_md"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorOutlineVariant"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingBottom="@dimen/token_space_xs">
+
+                    <TextView
+                        android:id="@+id/about_links_header"
+                        style="@style/Widget.Auxio.TextView.Header"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/lbl_links_and_feedback" />
+
+                    <TextView
+                        android:id="@+id/about_links_desc"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:lineSpacingMultiplier="1.2"
+                        android:paddingHorizontal="@dimen/token_space_lg"
+                        android:paddingTop="@dimen/token_space_xs"
+                        android:paddingBottom="@dimen/token_space_md"
+                        android:text="@string/lng_feedback_yorune"
+                        android:textAlignment="viewStart"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="@dimen/token_text_body" />
+
+                    <com.google.android.material.divider.MaterialDivider
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginHorizontal="@dimen/token_space_lg"
+                        app:dividerColor="?attr/colorOutlineVariant" />
+
+                    <TextView
+                        android:id="@+id/about_source"
+                        style="@style/Widget.Auxio.TextView.Icon.Clickable"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/lbl_code"
+                        app:drawableStartCompat="@drawable/ic_code_24" />
+
+                    <TextView
+                        android:id="@+id/about_documentation"
+                        style="@style/Widget.Auxio.TextView.Icon.Clickable"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/lbl_documentation"
+                        app:drawableStartCompat="@drawable/ic_text_snippet_24" />
+
+                    <TextView
+                        android:id="@+id/about_issues"
+                        style="@style/Widget.Auxio.TextView.Icon.Clickable"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/lbl_github"
+                        app:drawableStartCompat="@drawable/ic_email_24" />
+                </LinearLayout>
+            </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+            <!-- Card 4: Library Statistics -->
             <org.oxycblt.auxio.ui.RoundModeMaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
