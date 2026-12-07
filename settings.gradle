@@ -4,9 +4,6 @@ pluginManagement {
         if (System.getenv("CI") == null) {
             maven { url 'https://maven.aliyun.com/repository/public' }
             maven { url 'https://maven.aliyun.com/repository/google' }
-        } else {
-            // Google-hosted Maven Central mirror avoids shared-IP throttling on Actions runners.
-            maven { url 'https://maven-central.storage-download.apis.google.com/maven2/' }
         }
         google()
         mavenCentral()

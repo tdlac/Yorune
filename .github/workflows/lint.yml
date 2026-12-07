@@ -24,4 +24,4 @@ jobs:
     # spotlessCheck 不进门禁：树上 397 个 Kotlin + 16 个 C++ 文件不符合当前 spotless 版本，
     # 挂上来只会首跑即红。格式欠账单独清一次再挂回门禁。
     - name: Run unit tests
-      run: ./gradlew :musikr:testDebugUnitTest :app:testDebugUnitTest --stacktrace
+      run: ./gradlew :musikr:testDebugUnitTest :app:testDebugUnitTest --info --stacktrace
