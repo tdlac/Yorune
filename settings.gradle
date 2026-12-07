@@ -1,7 +1,13 @@
 pluginManagement {
     repositories {
-        maven { url 'https://maven.aliyun.com/repository/public' }
-        maven { url 'https://maven.aliyun.com/repository/google' }
+        // Overseas GitHub runners cannot reliably reach the Aliyun mirrors; skip them in CI.
+        if (System.getenv("CI") == null) {
+            maven { url 'https://maven.aliyun.com/repository/public' }
+            maven { url 'https://maven.aliyun.com/repository/google' }
+        } else {
+            // Google-hosted Maven Central mirror avoids shared-IP throttling on Actions runners.
+            maven { url 'https://maven-central.storage-download.apis.google.com/maven2/' }
+        }
         google()
         mavenCentral()
         gradlePluginPortal()
@@ -15,8 +21,12 @@ plugins {
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        maven { url 'https://maven.aliyun.com/repository/public' }
-        maven { url 'https://maven.aliyun.com/repository/google' }
+        if (System.getenv("CI") == null) {
+            maven { url 'https://maven.aliyun.com/repository/public' }
+            maven { url 'https://maven.aliyun.com/repository/google' }
+        } else {
+            maven { url 'https://maven-central.storage-download.apis.google.com/maven2/' }
+        }
         google()
         mavenCentral()
     }
