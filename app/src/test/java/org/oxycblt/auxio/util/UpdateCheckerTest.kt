@@ -20,6 +20,7 @@ package org.oxycblt.auxio.util
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -30,7 +31,14 @@ class UpdateCheckerTest {
         assertEquals(listOf(1, 2, 3), parseVersion("V1.2.3"))
         assertEquals(listOf(2, 0, 1), parseVersion("2.0.1-DEBUG"))
         assertEquals(listOf(1, 5, 0), parseVersion("  v1.5.0+build.7  "))
-        assertEquals(listOf(1, 0), parseVersion("1.x"))
+    }
+
+    @Test
+    fun parseVersion_rejectsNonNumericComponents() {
+        assertNull(parseVersion("1.x"))
+        assertNull(parseVersion(""))
+        assertNull(parseVersion("v"))
+        assertNull(parseVersion("nightly"))
     }
 
     @Test
@@ -43,6 +51,15 @@ class UpdateCheckerTest {
         assertFalse(isNewerVersion("v1.0.0", "1.0.1"))
         assertFalse(isNewerVersion("0.9.9", "1.0.0"))
         assertFalse(isNewerVersion("v1.0", "1.0.0"))
+    }
+
+    @Test
+    fun isNewerVersion_neverOffersPreReleaseOrMalformedTags() {
+        assertFalse(isNewerVersion("v1.1.0-rc1", "1.0.1"))
+        assertFalse(isNewerVersion("v2.0.0-beta", "1.0.1"))
+        assertFalse(isNewerVersion("v1.0.2-DEBUG", "1.0.1"))
+        assertFalse(isNewerVersion("v1.0.x", "1.0.1"))
+        assertFalse(isNewerVersion("nightly", "1.0.1"))
     }
 
     @Test

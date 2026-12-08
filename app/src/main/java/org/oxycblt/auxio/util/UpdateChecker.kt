@@ -18,6 +18,7 @@
 
 package org.oxycblt.auxio.util
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -33,28 +34,40 @@ data class UpdateInfo(
     val version: String,
     val body: String,
     val htmlUrl: String,
-    val apkUrl: String?,
 )
 
 /**
  * Parse a dotted version string into its numeric components, dropping an optional leading "v"
- * and any pre-release/build suffix. Non-numeric components become 0.
+ * and any pre-release/build suffix. Returns null when any component is not a plain number, so a
+ * malformed tag can never be mistaken for a newer release.
  */
-fun parseVersion(raw: String): List<Int> {
+fun parseVersion(raw: String): List<Int>? {
     val trimmed = raw.trim()
     val core =
         if (trimmed.startsWith("v", ignoreCase = true)) trimmed.drop(1) else trimmed
-    return core
-        .substringBefore("-")
-        .substringBefore("+")
-        .split(".")
-        .map { it.toIntOrNull() ?: 0 }
+    val components =
+        core
+            .substringBefore("-")
+            .substringBefore("+")
+            .split(".")
+            .map { it.toIntOrNull() ?: return null }
+    return components
 }
 
-/** True when [remote] is a strictly newer version than [local]. */
+/** True when [raw] carries a pre-release suffix such as `-rc1` (build metadata is ignored). */
+private fun isPreRelease(raw: String): Boolean {
+    val trimmed = raw.trim()
+    val core =
+        if (trimmed.startsWith("v", ignoreCase = true)) trimmed.drop(1) else trimmed
+    return core.substringBefore("+").contains("-")
+}
+
+/** True when [remote] is a strictly newer stable version than [local]. */
 fun isNewerVersion(remote: String, local: String): Boolean {
-    val r = parseVersion(remote)
-    val l = parseVersion(local)
+    // A pre-release tag must never be offered as an upgrade over a stable build.
+    if (isPreRelease(remote)) return false
+    val r = parseVersion(remote) ?: return false
+    val l = parseVersion(local) ?: return false
     for (i in 0 until 3) {
         val rv = r.getOrElse(i) { 0 }
         val lv = l.getOrElse(i) { 0 }
@@ -67,7 +80,10 @@ fun isNewerVersion(remote: String, local: String): Boolean {
 fun shouldCheckForUpdates(now: Long, last: Long, interval: Long): Boolean =
     last <= 0L || now - last >= interval
 
-/** Fetches the latest release from GitHub. Never throws: all failures are logged and return null. */
+/**
+ * Fetches the latest release from GitHub. Network and parse failures are logged and return null;
+ * coroutine cancellation is propagated to the caller.
+ */
 object UpdateChecker {
     private const val TIMEOUT_MS = 10_000L
     private val client =
@@ -95,6 +111,9 @@ object UpdateChecker {
                     val payload = it.body?.string() ?: return@withContext null
                     parseRelease(payload)
                 }
+            } catch (e: CancellationException) {
+                // Never swallow cancellation: the caller's scope is going away.
+                throw e
             } catch (e: Exception) {
                 // A failed update check must never disturb the user.
                 L.w(e, "Update check failed")
@@ -111,23 +130,11 @@ object UpdateChecker {
                 L.w("Update payload had no tag_name")
                 null
             } else {
-                val assets = json.optJSONArray("assets")
-                var apkUrl: String? = null
-                if (assets != null) {
-                    for (i in 0 until assets.length()) {
-                        val asset = assets.optJSONObject(i) ?: continue
-                        if (asset.optString("name", "").endsWith(".apk", ignoreCase = true)) {
-                            apkUrl = asset.optString("browser_download_url", "")
-                            break
-                        }
-                    }
-                }
                 UpdateInfo(
                     tag = tag,
                     version = tag,
                     body = json.optString("body", ""),
                     htmlUrl = json.optString("html_url", ProjectLinks.RELEASES_PAGE),
-                    apkUrl = apkUrl?.takeIf { it.isNotEmpty() },
                 )
             }
         } catch (e: Exception) {
