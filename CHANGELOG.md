@@ -1,3 +1,13 @@
+## Yorune v1.0.2
+
+### Highlights
+- **Consistent Detail Headers**: Artist, genre, and circle detail pages now share the same header layout, with a smaller cover, a two-line title, a visible type label, and a full-width action row containing play, shuffle, and add-to-queue buttons. Circle details also gained a toolbar overflow menu and working queue actions.
+- **Tablet Layout Fixes**: Repaired a broken constraint chain that hid artist and genre detail headers in the two-pane layout, added the missing view bindings that crashed album details on tablets, and made circle detail tabs fill the available width.
+- **Font Scaling**: The Yorune wordmark now keeps its intended size instead of being clipped when the system font scale is above 1.0.
+- **CI Reliability**: The Android build workflow now uses Temurin JDK 21 instead of the JetBrains runtime, avoiding build failures caused by GitHub API rate limits while resolving the JDK.
+
+---
+
 ## Yorune v1.0.1
 
 ### Highlights
