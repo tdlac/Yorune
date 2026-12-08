@@ -94,6 +94,8 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="@dimen/token_space_md"
+                                android:fontFamily="@font/marcellus_regular"
+                                app:fontFamily="@font/marcellus_regular"
                                 android:text="@string/info_app_name"
                                 android:textAppearance="@style/TextAppearance.Auxio.Wordmark" />
 

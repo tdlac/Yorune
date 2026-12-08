@@ -187,6 +187,7 @@ class GenreDetailFragment : DetailFragment<Genre, Music>() {
             )
         binding.detailPlayButton?.setOnClickListener { playbackModel.play(genre) }
         binding.detailShuffleButton?.setOnClickListener { playbackModel.shuffle(genre) }
+        binding.detailQueueButton?.setOnClickListener { playbackModel.addToQueue(genre) }
         setToolbarPlaybackButtonsEnabled(true)
         updatePlayback(
             playbackModel.song.value,

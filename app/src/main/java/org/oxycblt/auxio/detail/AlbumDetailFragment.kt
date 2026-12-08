@@ -37,6 +37,7 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.R as AppCompatR
+import androidx.core.view.ViewCompat
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
@@ -205,6 +206,13 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
             view.updatePadding(top = insets.systemBarInsetsCompat.top)
             insets
         }
+        // The album detail toolbar sits in a plain LinearLayout rather than an
+        // AppBarLayout with fitsSystemWindows, so it relies entirely on the listener
+        // above for status-bar avoidance. Force an inset dispatch to guarantee the
+        // top padding is applied (it may have been consumed before this listener was
+        // attached, e.g. on fragment recreation or view reuse), otherwise the overflow
+        // "more" button collides with the status bar icons.
+        ViewCompat.requestApplyInsets(binding.detailToolbar)
         binding.detailNormalToolbar.titleContainer.alpha = 0f
         toolbarTitleVisible = false
         val content = requireNotNull(albumContent)

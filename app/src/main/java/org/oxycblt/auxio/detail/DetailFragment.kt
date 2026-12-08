@@ -23,6 +23,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.View
+import androidx.core.view.ViewCompat
 import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.findNavController
@@ -38,6 +39,7 @@ import org.oxycblt.auxio.databinding.FragmentDetailBinding
 import org.oxycblt.auxio.detail.list.DetailListAdapter
 import org.oxycblt.auxio.list.ListFragment
 import org.oxycblt.auxio.list.ListViewModel
+import timber.log.Timber as L
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.util.getDimenPixels
@@ -89,14 +91,19 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
         // --- UI SETUP ---
         binding.detailAppbar?.addOnOffsetChangedListener(this)
 
+        // 工具栏是 AppBar 的锚定兄弟节点（不是 CollapsingToolbarLayout 的子节点），
+        // 无论单栏还是分栏都不会自动避让状态栏，必须显式加状态栏高度的上 padding，
+        // 否则返回键/「更多」键会与状态栏图标画在同一行。
+        binding.detailToolbar.setOnApplyWindowInsetsListener { view, insets ->
+            view.updatePadding(top = insets.systemBarInsetsCompat.top)
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.detailToolbar)
+
         val pane = binding.detailPane
         if (pane != null) {
             // 2-pane layout, re-adjust toolbar and pane to insets but not recycler,
             // it applies its own insets
-            binding.detailToolbar.setOnApplyWindowInsetsListener { view, insets ->
-                view.updatePadding(top = insets.systemBarInsetsCompat.top)
-                insets
-            }
             // prevents duplicate titles
             // not needed for buttons since they are not in the dual-pane layout
             binding.detailNormalToolbar.titleContainer.alpha = 0f

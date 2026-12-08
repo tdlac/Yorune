@@ -12,6 +12,7 @@
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
+        app:menu="@menu/toolbar_album_artist"
         app:navigationContentDescription="@string/lbl_back"
         app:navigationIcon="@drawable/ic_back_24" />
 
@@ -33,104 +34,143 @@
             android:paddingHorizontal="20dp"
             android:paddingTop="24dp">
 
-            <org.oxycblt.auxio.ui.RoundModeMaterialCardView
-                android:id="@+id/circle_cover_card"
-                android:layout_width="104dp"
-                android:layout_height="104dp"
-                app:cardBackgroundColor="@android:color/transparent"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="0dp"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent"
-                app:strokeWidth="0dp">
-
-                <org.oxycblt.auxio.image.CoverView
-                    android:id="@+id/circle_cover"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    app:enablePlaybackIndicator="false"
-                    app:enableSelectionBadge="false"
-                    tools:ignore="ContentDescription" />
-
-            </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
-
+            <!-- 身份区：封面 + 类型/名称/专辑数，整体垂直居中 -->
             <LinearLayout
-                android:id="@+id/circle_header_content"
-                android:layout_width="0dp"
+                android:id="@+id/circle_header_row"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingStart="16dp"
-                android:paddingEnd="0dp"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toEndOf="@id/circle_cover_card"
-                app:layout_constraintTop_toTopOf="@id/circle_cover_card">
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent">
 
-                <TextView
-                    android:id="@+id/circle_name"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:lineSpacingExtra="2dp"
-                    android:maxLines="3"
-                    android:textAppearance="@style/TextAppearance.Auxio.DisplayHeader"
-                    android:textColor="?attr/colorOnSurface"
-                    android:textSize="16sp"
-                    tools:text="社团名称" />
+                <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+                    android:id="@+id/circle_cover_card"
+                    android:layout_width="88dp"
+                    android:layout_height="88dp"
+                    app:cardBackgroundColor="@android:color/transparent"
+                    app:cardCornerRadius="14dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="0dp">
 
-                <TextView
-                    android:id="@+id/circle_album_count"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="13sp"
-                    tools:text="12 张专辑" />
+                    <org.oxycblt.auxio.image.CoverView
+                        android:id="@+id/circle_cover"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        app:enablePlaybackIndicator="false"
+                        app:enableSelectionBadge="false"
+                        tools:ignore="ContentDescription" />
+
+                </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
 
                 <LinearLayout
-                    android:layout_width="wrap_content"
+                    android:id="@+id/circle_header_content"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:layout_weight="1"
+                    android:orientation="vertical"
+                    android:paddingStart="14dp">
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/circle_play_button"
-                        style="@style/Widget.Material3.Button"
+                    <TextView
+                        android:id="@+id/circle_type"
                         android:layout_width="wrap_content"
-                        android:layout_height="@dimen/token_button_height"
-                        android:ellipsize="end"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="3dp"
+                        android:letterSpacing="0.08"
                         android:maxLines="1"
-                        android:minWidth="0dp"
-                        android:paddingHorizontal="16dp"
-                        android:singleLine="true"
-                        android:text="@string/lbl_play"
-                        app:cornerRadius="@dimen/token_radius_pill"
-                        app:icon="@drawable/ic_play_24"
-                        app:iconGravity="textStart"
-                        app:iconPadding="6dp"
-                        app:iconSize="18dp" />
+                        android:text="@string/lbl_circle"
+                        android:textColor="?attr/colorPrimary"
+                        android:textSize="11sp" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/circle_shuffle_button"
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:layout_width="@dimen/token_button_height"
-                        android:layout_height="@dimen/token_button_height"
-                        android:layout_marginStart="8dp"
-                        android:contentDescription="@string/lbl_shuffle"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:padding="0dp"
-                        app:cornerRadius="@dimen/token_radius_pill"
-                        app:icon="@drawable/ic_shuffle_24"
-                        app:iconGravity="textStart"
-                        app:iconPadding="0dp"
-                        app:iconSize="18dp" />
+                    <TextView
+                        android:id="@+id/circle_name"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:lineSpacingExtra="1dp"
+                        android:maxLines="2"
+                        android:textAppearance="@style/TextAppearance.Auxio.DisplayHeader"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="17sp"
+                        tools:text="社团名称" />
+
+                    <TextView
+                        android:id="@+id/circle_album_count"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="13sp"
+                        tools:text="12 张专辑" />
 
                 </LinearLayout>
+
+            </LinearLayout>
+
+            <!-- 操作区：独占整行；分栏窄栏里「添加到末尾」收成图标键，保证三键完整 -->
+            <LinearLayout
+                android:id="@+id/circle_actions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/circle_header_row">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/circle_play_button"
+                    style="@style/Widget.Material3.Button"
+                    android:layout_width="0dp"
+                    android:layout_height="@dimen/token_button_height"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:maxLines="1"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="12dp"
+                    android:singleLine="true"
+                    android:text="@string/lbl_play"
+                    app:cornerRadius="@dimen/token_radius_pill"
+                    app:icon="@drawable/ic_play_24"
+                    app:iconGravity="textStart"
+                    app:iconPadding="6dp"
+                    app:iconSize="18dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/circle_shuffle_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="@dimen/token_button_height"
+                    android:layout_height="@dimen/token_button_height"
+                    android:layout_marginStart="8dp"
+                    android:contentDescription="@string/lbl_shuffle"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:padding="0dp"
+                    app:cornerRadius="@dimen/token_radius_pill"
+                    app:icon="@drawable/ic_shuffle_24"
+                    app:iconGravity="textStart"
+                    app:iconPadding="0dp"
+                    app:iconSize="18dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/circle_queue_button"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="@dimen/token_button_height"
+                    android:layout_height="@dimen/token_button_height"
+                    android:layout_marginStart="8dp"
+                    android:contentDescription="@string/lbl_add_to_end"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:padding="0dp"
+                    app:cornerRadius="@dimen/token_radius_pill"
+                    app:icon="@drawable/ic_queue_add_24"
+                    app:iconGravity="textStart"
+                    app:iconPadding="0dp"
+                    app:iconSize="18dp" />
 
             </LinearLayout>
 
@@ -153,7 +193,10 @@
                 android:layout_height="wrap_content"
                 android:background="?attr/colorSurface"
                 app:tabGravity="fill"
-                app:tabMode="fixed" />
+                app:tabMode="fixed"
+                app:tabMaxWidth="0dp" />
+                <!-- tabMaxWidth=0dp 表示不设上限：分栏宽栏里只有一个/两个标签时，
+                     默认的最大标签宽度会让 fill 退化成居中窄标签，与艺术家、流派三标签铺满的样式不一致。 -->
 
             <LinearLayout
                 android:id="@+id/circle_cv_filter"

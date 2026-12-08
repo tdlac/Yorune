@@ -249,7 +249,10 @@
     <style name="TextAppearance.Auxio.Wordmark" parent="TextAppearance.Material3.TitleLarge">
         <item name="fontFamily">@font/marcellus_regular</item>
         <item name="android:fontFamily">@font/marcellus_regular</item>
-        <item name="android:textSize">26sp</item>
+        <!-- 用 dp 而非 sp：品牌字是固定尺寸的标识，不随系统字体缩放放大。
+             顶栏标题区高度固定（view_toolbar.xml 的 32dp 内容框），
+             系统字体放大到 1.4 倍时 26sp 会超出该区域，字形上下缘被裁掉。 -->
+        <item name="android:textSize">26dp</item>
         <item name="android:textStyle">normal</item>
         <item name="android:letterSpacing">0.03</item>
     </style>

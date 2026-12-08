@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <!-- 社团页没有排序/编辑入口，菜单只做页头三键的等价操作；
+         全部设为 never，让工具栏右上角稳定出现「更多」按钮。 -->
+    <item
+        android:id="@+id/action_play"
+        android:title="@string/lbl_play"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_shuffle"
+        android:title="@string/lbl_shuffle"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_queue_add"
+        android:title="@string/lbl_add_to_end"
+        app:showAsAction="never" />
+</menu>

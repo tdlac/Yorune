@@ -306,6 +306,11 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
             if (scoped != null) playbackModel.shuffle(artist, scoped)
             else playbackModel.shuffle(artist)
         }
+        binding.detailQueueButton?.setOnClickListener {
+            val scoped = scopedSongs()
+            if (scoped != null) playbackModel.addToQueue(scoped)
+            else playbackModel.addToQueue(artist)
+        }
         updatePlayback(
             playbackModel.song.value,
             playbackModel.parent.value,

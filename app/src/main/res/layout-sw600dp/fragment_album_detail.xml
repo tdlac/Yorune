@@ -97,6 +97,20 @@
             android:layout_height="0dp"
             android:visibility="gone" />
 
+        <!-- 占位：专辑页把 FragmentDetailBinding 绑到自己的布局上，
+             分栏/单栏两套详情页新增的页头与操作行 id 必须在这里存在，否则绑定抛 Missing required view。 -->
+        <LinearLayout
+            android:id="@+id/detail_header_row"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/detail_actions"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:visibility="gone" />
+
         <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/detail_header"
             android:layout_width="0dp"

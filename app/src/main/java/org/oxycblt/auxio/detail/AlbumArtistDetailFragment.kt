@@ -21,7 +21,9 @@ package org.oxycblt.auxio.detail
 
 import android.os.Bundle
 import android.view.LayoutInflater
+import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
@@ -46,6 +48,7 @@ import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.getPlural
 import org.oxycblt.auxio.util.navigateSafe
+import org.oxycblt.auxio.util.systemBarInsetsCompat
 import org.oxycblt.auxio.webdav.doujin.CV_NAME_SPLIT
 import org.oxycblt.auxio.webdav.doujin.DoujinAggregator
 import org.oxycblt.auxio.webdav.doujin.DoujinMeta
@@ -86,6 +89,14 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
         super.onBindingCreated(binding, savedInstanceState)
 
         binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
+
+        // 工具栏锚定在 AppBar 上（不在折叠区内部），不会自动避让状态栏，
+        // 需手动补上状态栏高度的上 padding，否则返回键/「更多」键与状态栏图标同行。
+        binding.toolbar.setOnApplyWindowInsetsListener { view, insets ->
+            view.updatePadding(top = insets.systemBarInsetsCompat.top)
+            insets
+        }
+        ViewCompat.requestApplyInsets(binding.toolbar)
 
         val artist = musicRepository.library?.findAlbumArtist(args.albumArtistUid)
         if (artist == null) {
@@ -146,6 +157,38 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
                         .filter { album -> cvNamesOf(album).any { cvNamesMatch(it, cv) } }
                         .flatMap { it.songs }
                 if (songs.isNotEmpty()) playbackModel.shuffle(artist, songs)
+            }
+        }
+        // 第三个操作键与艺术家/流派页对齐：把本社团（或当前 CV 筛选后的曲目）追加到队尾
+        binding.circleQueueButton.isEnabled = hasSongs
+        binding.circleQueueButton.setOnClickListener {
+            val cv = selectedCv
+            if (cv == null) {
+                playbackModel.addToQueue(artist)
+            } else {
+                val songs =
+                    albums
+                        .filter { album -> cvNamesOf(album).any { cvNamesMatch(it, cv) } }
+                        .flatMap { it.songs }
+                if (songs.isNotEmpty()) playbackModel.addToQueue(songs)
+            }
+        }
+        // 工具栏右上角「更多」：社团页不设排序/编辑入口，只做页头三键的等价操作
+        binding.toolbar.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                R.id.action_play -> {
+                    binding.circlePlayButton.performClick()
+                    true
+                }
+                R.id.action_shuffle -> {
+                    binding.circleShuffleButton.performClick()
+                    true
+                }
+                R.id.action_queue_add -> {
+                    binding.circleQueueButton.performClick()
+                    true
+                }
+                else -> false
             }
         }
 

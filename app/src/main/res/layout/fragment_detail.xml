@@ -25,8 +25,9 @@
                 android:id="@+id/detail_collapsing_toolbar"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
+                android:minHeight="?attr/actionBarSize"
                 app:expandedTitleMargin="0dp"
-                app:forceApplySystemWindowInsetTop="false"
+                app:forceApplySystemWindowInsetTop="true"
                 app:layout_scrollFlags="scroll|exitUntilCollapsed|snap"
                 app:titleEnabled="false"
                 app:toolbarId="@+id/detail_toolbar">
@@ -39,181 +40,184 @@
                     android:paddingStart="20dp"
                     android:paddingTop="?attr/actionBarSize"
                     android:paddingEnd="20dp"
-                    android:paddingBottom="16dp"
+                    android:paddingBottom="12dp"
                     app:layout_collapseMode="parallax"
                     app:layout_collapseParallaxMultiplier="0.85">
 
-                    <!-- 1. 严格 1:1 正方形封面卡片（固定 104dp） -->
-                    <org.oxycblt.auxio.ui.RoundModeMaterialCardView
-                        android:id="@+id/detail_cover_card"
-                        android:layout_width="104dp"
-                        android:layout_height="104dp"
-                        android:layout_marginTop="16dp"
-                        app:cardBackgroundColor="@android:color/transparent"
-                        app:cardCornerRadius="16dp"
-                        app:cardElevation="0dp"
-                        app:strokeWidth="0dp"
+                    <!-- 1. 身份区：封面 + 类型/标题/信息，整体垂直居中 -->
+                    <LinearLayout
+                        android:id="@+id/detail_header_row"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
                         app:layout_constraintStart_toStartOf="parent"
                         app:layout_constraintTop_toTopOf="parent">
 
-                        <org.oxycblt.auxio.image.CoverView
-                            android:id="@+id/detail_cover"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            app:enablePlaybackIndicator="false"
-                            app:enableSelectionBadge="false"
-                            tools:ignore="ContentDescription" />
+                        <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+                            android:id="@+id/detail_cover_card"
+                            android:layout_width="88dp"
+                            android:layout_height="88dp"
+                            app:cardBackgroundColor="@android:color/transparent"
+                            app:cardCornerRadius="14dp"
+                            app:cardElevation="0dp"
+                            app:strokeWidth="0dp">
 
-                    </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+                            <org.oxycblt.auxio.image.CoverView
+                                android:id="@+id/detail_cover"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                app:enablePlaybackIndicator="false"
+                                app:enableSelectionBadge="false"
+                                tools:ignore="ContentDescription" />
 
-                    <!-- detail_type（供 Artist/Genre 等页面使用，专辑页隐藏） -->
-                    <TextView
-                        android:id="@+id/detail_type"
-                        android:layout_width="0dp"
-                        android:layout_height="0dp"
-                        android:visibility="gone"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toTopOf="parent"
-                        tools:text="Album" />
+                        </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
 
-                    <!-- 2. 右侧信息容器：wrap_content 自然撑开，彻底解除与封面卡片底部的强制绑定 -->
-                    <LinearLayout
-                        android:id="@+id/detail_header_content"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:paddingStart="16dp"
-                        android:paddingEnd="0dp"
-                        app:layout_constraintStart_toEndOf="@id/detail_cover_card"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintTop_toTopOf="@id/detail_cover_card">
-
-                        <!-- 专辑标题：行高适中，3行截断 -->
-                        <TextView
-                            android:id="@+id/detail_name"
-                            android:layout_width="match_parent"
+                        <LinearLayout
+                            android:id="@+id/detail_header_content"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:lineSpacingExtra="2dp"
-                            android:maxLines="3"
-                            android:ellipsize="end"
-                            android:textColor="?attr/colorOnSurface"
-                            android:textSize="16sp"
-                            android:textAppearance="@style/TextAppearance.Auxio.DisplayHeader" />
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:paddingStart="14dp">
 
-                        <!-- 社团 / 专辑艺术家 -->
-                        <TextView
-                            android:id="@+id/detail_subhead"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:maxLines="1"
-                            android:ellipsize="end"
-                            android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="13sp" />
-
-                        <!-- 歌曲数与年份 -->
-                        <TextView
-                            android:id="@+id/detail_info"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:maxLines="1"
-                            android:ellipsize="end"
-                            android:textColor="?attr/colorOutline"
-                            android:textSize="12sp" />
-
-                        <!-- 我的评价（紧凑单行）：与封面同列，位于操作按钮上方 -->
-                        <include
-                            android:id="@+id/review_card"
-                            layout="@layout/view_review_card"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:visibility="gone" />
-
-                        <!-- DLsite 信息：与评价卡同层，仅在专辑目录有 dlsite.json 时点亮 -->
-                        <include
-                            android:id="@+id/doujin_card"
-                            layout="@layout/view_doujin_card"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:visibility="gone" />
-
-                        <!-- 3. 操作按钮行：支持横向自适应与滚动，彻底避免窄屏截断 -->
-                        <HorizontalScrollView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:overScrollMode="never"
-                            android:scrollbars="none">
-
-                            <LinearLayout
+                            <!-- 类型标签：流派 / 艺术家 / 专辑 / 播放列表，作为标题上方的引导字 -->
+                            <TextView
+                                android:id="@+id/detail_type"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:gravity="center_vertical"
-                                android:orientation="horizontal">
+                                android:layout_marginBottom="3dp"
+                                android:ellipsize="end"
+                                android:letterSpacing="0.08"
+                                android:maxLines="1"
+                                android:textColor="?attr/colorPrimary"
+                                android:textSize="11sp"
+                                tools:text="流派" />
 
-                                <!-- 实心主操作：播放 -->
-                                <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/detail_play_button"
-                                    style="@style/Widget.Material3.Button"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="@dimen/token_button_height"
-                                    android:ellipsize="end"
-                                    android:insetTop="0dp"
-                                    android:insetBottom="0dp"
-                                    android:maxLines="1"
-                                    android:minWidth="0dp"
-                                    android:paddingHorizontal="16dp"
-                                    android:singleLine="true"
-                                    android:text="@string/lbl_play"
-                                    app:cornerRadius="@dimen/token_radius_pill"
-                                    app:icon="@drawable/ic_play_24"
-                                    app:iconGravity="textStart"
-                                    app:iconPadding="6dp"
-                                    app:iconSize="18dp" />
+                            <TextView
+                                android:id="@+id/detail_name"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:ellipsize="end"
+                                android:lineSpacingExtra="1dp"
+                                android:maxLines="2"
+                                android:textAppearance="@style/TextAppearance.Auxio.DisplayHeader"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="17sp" />
 
-                                <!-- 随机播放按钮 -->
-                                <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/detail_shuffle_button"
-                                    style="@style/Widget.Material3.Button.TonalButton"
-                                    android:layout_width="@dimen/token_button_height"
-                                    android:layout_height="@dimen/token_button_height"
-                                    android:layout_marginStart="8dp"
-                                    android:contentDescription="@string/lbl_shuffle"
-                                    android:insetTop="0dp"
-                                    android:insetBottom="0dp"
-                                    android:padding="0dp"
-                                    app:cornerRadius="@dimen/token_radius_pill"
-                                    app:icon="@drawable/ic_shuffle_24"
-                                    app:iconGravity="textStart"
-                                    app:iconPadding="0dp"
-                                    app:iconSize="18dp" />
+                            <!-- 社团 / 专辑艺术家 -->
+                            <TextView
+                                android:id="@+id/detail_subhead"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="3dp"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="13sp" />
 
-                                <!-- 添加到末尾按钮 -->
-                                <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/detail_queue_button"
-                                    style="@style/Widget.Material3.Button.TonalButton"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="@dimen/token_button_height"
-                                    android:layout_marginStart="8dp"
-                                    android:ellipsize="end"
-                                    android:insetTop="0dp"
-                                    android:insetBottom="0dp"
-                                    android:maxLines="1"
-                                    android:paddingStart="12dp"
-                                    android:paddingEnd="14dp"
-                                    android:singleLine="true"
-                                    android:text="@string/lbl_add_to_end"
-                                    android:textSize="12sp"
-                                    app:cornerRadius="@dimen/token_radius_pill"
-                                    app:icon="@drawable/ic_queue_add_24"
-                                    app:iconSize="16dp" />
+                            <!-- 歌曲数与年份 -->
+                            <TextView
+                                android:id="@+id/detail_info"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:ellipsize="end"
+                                android:maxLines="1"
+                                android:textColor="?attr/colorOutline"
+                                android:textSize="12sp" />
 
-                            </LinearLayout>
+                            <!-- 我的评价（紧凑单行）：与封面同列，位于操作按钮上方 -->
+                            <include
+                                android:id="@+id/review_card"
+                                layout="@layout/view_review_card"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:visibility="gone" />
 
-                        </HorizontalScrollView>
+                            <!-- DLsite 信息：与评价卡同层，仅在专辑目录有 dlsite.json 时点亮 -->
+                            <include
+                                android:id="@+id/doujin_card"
+                                layout="@layout/view_doujin_card"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:visibility="gone" />
+
+                        </LinearLayout>
+
+                    </LinearLayout>
+
+                    <!-- 2. 操作区：独占整行（320dp），三键不再被封面列挤窄 -->
+                    <LinearLayout
+                        android:id="@+id/detail_actions"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:orientation="horizontal"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toBottomOf="@id/detail_header_row">
+
+                        <!-- 实心主操作：播放，吃掉剩余宽度 -->
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/detail_play_button"
+                            style="@style/Widget.Material3.Button"
+                            android:layout_width="0dp"
+                            android:layout_height="@dimen/token_button_height"
+                            android:layout_weight="1"
+                            android:ellipsize="end"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:maxLines="1"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="12dp"
+                            android:singleLine="true"
+                            android:text="@string/lbl_play"
+                            app:cornerRadius="@dimen/token_radius_pill"
+                            app:icon="@drawable/ic_play_24"
+                            app:iconGravity="textStart"
+                            app:iconPadding="6dp"
+                            app:iconSize="18dp" />
+
+                        <!-- 随机播放按钮 -->
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/detail_shuffle_button"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="@dimen/token_button_height"
+                            android:layout_height="@dimen/token_button_height"
+                            android:layout_marginStart="8dp"
+                            android:contentDescription="@string/lbl_shuffle"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:padding="0dp"
+                            app:cornerRadius="@dimen/token_radius_pill"
+                            app:icon="@drawable/ic_shuffle_24"
+                            app:iconGravity="textStart"
+                            app:iconPadding="0dp"
+                            app:iconSize="18dp" />
+
+                        <!-- 添加到末尾按钮 -->
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/detail_queue_button"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="@dimen/token_button_height"
+                            android:layout_marginStart="8dp"
+                            android:ellipsize="end"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:maxLines="1"
+                            android:paddingStart="12dp"
+                            android:paddingEnd="14dp"
+                            android:singleLine="true"
+                            android:text="@string/lbl_add_to_end"
+                            android:textSize="12sp"
+                            app:cornerRadius="@dimen/token_radius_pill"
+                            app:icon="@drawable/ic_queue_add_24"
+                            app:iconPadding="4dp"
+                            app:iconSize="16dp" />
 
                     </LinearLayout>
 
