@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2026 Auxio Project
+ * Modified by tdlac, 2026
  * SongDetailDialog.kt is part of Auxio.
  *
  * This program is free software: you can redistribute it and/or modify

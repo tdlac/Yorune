@@ -34,15 +34,16 @@ plugins {
 }
 
 spotless {
+    // License headers are maintained by hand: the shared NOTICE template rewrote upstream files'
+    // copyright years and attributed fork-authored files to Auxio Project. Do not re-add
+    // licenseHeaderFile here.
     kotlin {
         target "*/src/**/*.kt"
         ktfmt().kotlinlangStyle()
-        licenseHeaderFile("NOTICE")
     }
 
     cpp {
         target("*/src/**/cpp/*.cpp", "*/src/**/cpp/*.h", "*/src/**/cpp/*.hpp")
         eclipseCdt().configFile("eclipse-cdt.xml")
-        licenseHeaderFile("NOTICE")
     }
 }

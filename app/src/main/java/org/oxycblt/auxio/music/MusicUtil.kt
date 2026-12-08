@@ -1,5 +1,6 @@
 /*
  * Copyright (c) 2024 Auxio Project
+ * Modified by tdlac, 2026
  * MusicUtil.kt is part of Auxio.
  *
  * This program is free software: you can redistribute it and/or modify
