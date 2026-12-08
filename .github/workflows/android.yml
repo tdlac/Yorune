@@ -17,11 +17,13 @@ jobs:
     steps:
     - name: Clone repository
       uses: actions/checkout@v4
+    # Temurin 版本清单走 Adoptium API；JetBrains 运行时清单走 GitHub API，
+    # 匿名限流时会在装 JDK 之前就让整个构建失败。
     - name: Set up JDK 21
       uses: actions/setup-java@v5
       with:
         java-version: "21"
-        distribution: "jetbrains"
+        distribution: "temurin"
         cache: gradle
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
