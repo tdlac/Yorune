@@ -91,35 +91,91 @@ object UpdateChecker {
             .connectTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .readTimeout(TIMEOUT_MS, TimeUnit.MILLISECONDS)
             .build()
+    // The redirect endpoint is only ever used without following the 302, so keep a dedicated
+    // client with redirects disabled rather than rebuilding one per check.
+    private val redirectClient = client.newBuilder().followRedirects(false).build()
 
     suspend fun checkLatest(): UpdateInfo? =
         withContext(Dispatchers.IO) {
-            try {
-                val request =
-                    Request.Builder()
-                        .url(ProjectLinks.RELEASES_API)
-                        // GitHub rejects API requests without a User-Agent.
-                        .header("User-Agent", "Yorune/${BuildConfig.VERSION_NAME}")
-                        .header("Accept", "application/vnd.github+json")
-                        .build()
-                val response = client.newCall(request).execute()
-                response.use {
-                    if (!it.isSuccessful) {
-                        L.w("Update check returned HTTP ${it.code}")
-                        return@withContext null
-                    }
-                    val payload = it.body?.string() ?: return@withContext null
-                    parseRelease(payload)
-                }
-            } catch (e: CancellationException) {
-                // Never swallow cancellation: the caller's scope is going away.
-                throw e
-            } catch (e: Exception) {
-                // A failed update check must never disturb the user.
-                L.w(e, "Update check failed")
-                null
-            }
+            // The API carries full release notes, but its anonymous 60/hour limit is easily
+            // exhausted by users behind a shared NAT/VPN exit IP (403). Fall back to the
+            // browser-facing redirect, which has no such limit, so a throttled user still gets
+            // an update prompt instead of a silent "check failed".
+            checkApi() ?: checkRedirect()
         }
+
+    /** Fetch the full release payload from the GitHub API. */
+    private fun checkApi(): UpdateInfo? =
+        try {
+            val request =
+                Request.Builder()
+                    .url(ProjectLinks.RELEASES_API)
+                    // GitHub rejects API requests without a User-Agent.
+                    .header("User-Agent", "Yorune/${BuildConfig.VERSION_NAME}")
+                    .header("Accept", "application/vnd.github+json")
+                    .build()
+            val response = client.newCall(request).execute()
+            response.use {
+                if (!it.isSuccessful) {
+                    L.w("Update check API returned HTTP ${it.code}")
+                    return null
+                }
+                val payload = it.body?.string() ?: return null
+                parseRelease(payload)
+            }
+        } catch (e: CancellationException) {
+            // Never swallow cancellation: the caller's scope is going away.
+            throw e
+        } catch (e: Exception) {
+            // A failed update check must never disturb the user.
+            L.w(e, "Update check API failed")
+            null
+        }
+
+    /**
+     * Resolve the latest release tag through the browser-facing redirect. The endpoint replies
+     * 302 with a `Location: .../releases/tag/<tag>` header and is not subject to the API rate
+     * limit. No release notes are available on this path, so [UpdateInfo.body] is left empty.
+     */
+    private fun checkRedirect(): UpdateInfo? =
+        try {
+            val request =
+                Request.Builder()
+                    .url(ProjectLinks.RELEASES_REDIRECT)
+                    .header("User-Agent", "Yorune/${BuildConfig.VERSION_NAME}")
+                    .build()
+            // Do not follow the 302: the tag lives in the Location header itself.
+            val response = redirectClient.newCall(request).execute()
+            response.use {
+                val location = it.header("Location") ?: return null
+                val tag = parseTagFromRedirect(location)
+                if (tag == null) {
+                    L.w("Could not parse release tag from redirect: $location")
+                    null
+                } else {
+                    UpdateInfo(
+                        tag = tag,
+                        version = tag,
+                        body = "",
+                        htmlUrl = ProjectLinks.RELEASES_PAGE,
+                    )
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            L.w(e, "Update check redirect fallback failed")
+            null
+        }
+
+    /** Extract the tag from a `/releases/tag/<tag>` redirect location. Internal for tests. */
+    internal fun parseTagFromRedirect(location: String): String? {
+        val marker = "/releases/tag/"
+        val start = location.indexOf(marker)
+        if (start < 0) return null
+        val tag = location.substring(start + marker.length).substringBefore("/").substringBefore("?")
+        return tag.takeIf { it.isNotEmpty() }
+    }
 
     /** Parse a GitHub "latest release" JSON payload. Internal so it can be exercised by tests. */
     internal fun parseRelease(payload: String): UpdateInfo? =

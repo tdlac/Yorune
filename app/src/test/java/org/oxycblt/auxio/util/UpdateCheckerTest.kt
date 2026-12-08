@@ -63,6 +63,24 @@ class UpdateCheckerTest {
     }
 
     @Test
+    fun parseTagFromRedirect_extractsTagsAndRejectsMalformedLocations() {
+        assertEquals(
+            "v1.0.2",
+            UpdateChecker.parseTagFromRedirect(
+                "https://github.com/tdlac/Yorune/releases/tag/v1.0.2"
+            ),
+        )
+        assertEquals(
+            "v2.0.0",
+            UpdateChecker.parseTagFromRedirect(
+                "https://github.com/tdlac/Yorune/releases/tag/v2.0.0?foo=bar"
+            ),
+        )
+        assertNull(UpdateChecker.parseTagFromRedirect("https://github.com/tdlac/Yorune/releases"))
+        assertNull(UpdateChecker.parseTagFromRedirect("https://github.com/tdlac/Yorune/releases/tag/"))
+    }
+
+    @Test
     fun shouldCheckForUpdates_throttlesWithinInterval() {
         val interval = 24L * 60 * 60 * 1000
         assertTrue(shouldCheckForUpdates(now = 10_000L, last = 0L, interval = interval))

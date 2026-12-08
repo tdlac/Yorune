@@ -1,3 +1,10 @@
+## Yorune v1.0.3
+
+### Highlights
+- **Reliable Update Checks**: The in-app update check now falls back to GitHub's browser-facing release redirect when the Releases API is rate-limited (HTTP 403) — common on shared NAT/VPN exit IPs. Update prompts and the manual "Check for updates" action keep working instead of silently failing, even when the API quota is exhausted.
+
+---
+
 ## Yorune v1.0.2
 
 ### Highlights

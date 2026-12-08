@@ -31,6 +31,12 @@ object ProjectLinks {
     const val GPL_V3 = "https://www.gnu.org/licenses/gpl-3.0.html"
     /** GitHub's public "latest release" endpoint, used only for the in-app update check. */
     const val RELEASES_API = "https://api.github.com/repos/tdlac/Yorune/releases/latest"
+    /**
+     * Browser-facing redirect to the latest release tag. Unlike the API, this is not subject to
+     * the 60-requests-per-hour anonymous rate limit, so it can act as a fallback when the API is
+     * throttled (common for users behind a shared NAT / VPN exit IP).
+     */
+    const val RELEASES_REDIRECT = "https://github.com/tdlac/Yorune/releases/latest"
     /** Human-facing releases page, opened when the user accepts an update. */
     const val RELEASES_PAGE = "https://github.com/tdlac/Yorune/releases/latest"
 }

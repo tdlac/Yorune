@@ -14,8 +14,8 @@ android {
 
     defaultConfig {
         applicationId "io.github.tdlac.yorune"
-        versionName "1.0.2"
-        versionCode 10002
+        versionName "1.0.3"
+        versionCode 10003
 
         minSdk min_sdk
         // randomly flickers between deprecated and required depending on what mood my gradle is in
