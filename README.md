@@ -7,10 +7,16 @@
   A calm, editorial Material 3 audio player crafted for voice works and album collections.
 </p>
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.0.1-1E2430?style=flat" />
+  <img alt="Version" src="https://img.shields.io/github/v/release/tdlac/Yorune?style=flat&label=version&color=1E2430" />
   <a href="LICENSE"><img alt="License: GPL v3" src="https://img.shields.io/badge/license-GPL%20v3-C49A62?style=flat" /></a>
   <img alt="Min SDK" src="https://img.shields.io/badge/API-24%2B-5B6D8A?style=flat" />
 </p>
+
+---
+
+## 下载 / Download
+
+最新签名 APK 与对应源码归档见 [Releases](https://github.com/tdlac/Yorune/releases/latest)，每次发布的 Release notes 中附 SHA-256 校验值。
 
 ---
 
@@ -46,6 +52,15 @@ storeFile=yorune-release.jks
 storePassword=your_store_password
 keyAlias=yorune
 keyPassword=your_key_password
+```
+
+也可以不落盘密码，改为设置环境变量（构建脚本优先读取 `keystore.properties`，缺失时回落到下列变量）：
+
+```bash
+export YORUNE_KEYSTORE_PATH=/absolute/path/to/yorune-release.jks
+export YORUNE_KEYSTORE_PASSWORD=your_store_password
+export YORUNE_KEY_ALIAS=yorune
+export YORUNE_KEY_PASSWORD=your_key_password
 ```
 
 然后执行：
