@@ -7,7 +7,7 @@
   A calm, editorial Material 3 audio player crafted for voice works and album collections.
 </p>
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-1.0.0-1E2430?style=flat" />
+  <img alt="Version" src="https://img.shields.io/badge/version-1.0.1-1E2430?style=flat" />
   <a href="LICENSE"><img alt="License: GPL v3" src="https://img.shields.io/badge/license-GPL%20v3-C49A62?style=flat" /></a>
   <img alt="Min SDK" src="https://img.shields.io/badge/API-24%2B-5B6D8A?style=flat" />
 </p>
@@ -19,6 +19,7 @@
 **Yorune** 由 **tdlac** 基于 [Auxio](https://github.com/OxygenCobalt/Auxio) 4.1.5 深度定制开发，面向同人音声、ASMR 与专辑收藏场景，遵循 **Editorial Audio MD3** 设计语言。
 
 ### 核心特性
+- **应用内更新提醒**：启动时每天最多一次静默检查 GitHub 最新 Release，发现新版本时在「关于」页提示；也可随时手动检查。仅向 GitHub 公共 API 发起版本查询，不上传任何个人信息。
 - **多源曲库融合**：支持本地 SAF 目录、WebDAV、局域网 SMB/NAS 与网盘直连，支持音频缓存与离线优先浏览。
 - **音声与专辑编排**：支持社团/系列聚合、多值标签分隔符、自定义主页模块、智能筛选与 DLsite 资料关联及本地化索引。
 - **沉浸聆听体验**：基于 Media3 ExoPlayer 引擎，支持波形进度条、封面取色与 4 层自定义主题配色、内嵌/全屏/桌面悬浮歌词、内置 MD3 均衡器与睡眠定时器。

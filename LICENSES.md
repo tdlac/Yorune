@@ -115,7 +115,7 @@ APK 只通过 GitHub Releases 分发；每次发版应一并上传该 tag 的源
 1. ☑ §3 已填公开仓库 <https://github.com/tdlac/Yorune>；发 Release 时确认源码归档与 APK 使用同一 tag。
 2. ☑ 关于页已新增「链接与反馈」卡片（源码 / 使用说明 / Issue），链接统一集中在 `util/ProjectLinks.kt`；上游 Auxio 链接仅保留为 GPLv3 署名，不再充当本项目源码。
 3. ☑ 包名策略已定：`applicationId` 为 `io.github.tdlac.yorune`，`values/donottranslate.xml` 的 `pkg_authority_cover` 已同步为 `io.github.tdlac.yorune.image.CoverProvider`，不会与上游发生 provider authority 冲突。注意升级用户数据不会自动迁移。
-4. ☑ 使用自己的 `yorune-release.jks` 签名（`keystore.properties` 不入库）；版本为 `1.0.0` / `versionCode 10000`，与上游 75 不冲突。
+4. ☑ 使用自己的 `yorune-release.jks` 签名（`keystore.properties` 不入库）；版本为 `1.0.1` / `versionCode 10001`，与上游 75 不冲突。
 5. ☑ 应用名与图标已改为 Yorune：`rootProject.name`、`info_app_name`、`@mipmap/ic_launcher` 均已切换。
 6. ☑ 按 §8 复核：密钥、APK、`release-page/`、`.agents/`、日志等均未进入 Git 追踪。
 7. ☑ `LICENSES.md` 与 `licenses/` 已随源码入库。

@@ -47,6 +47,7 @@ import org.oxycblt.auxio.playback.formatDurationMs
 import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.util.Diagnostics
 import org.oxycblt.auxio.util.ProjectLinks
+import org.oxycblt.auxio.util.UpdatePrompt
 import org.oxycblt.auxio.util.applySafeReadingInsets
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.openInBrowser
@@ -119,9 +120,32 @@ class AboutFragment : ViewBindingFragment<FragmentAboutBinding>() {
             requireContext().openInBrowser(ProjectLinks.DOCUMENTATION)
         }
         binding.aboutIssues.setOnClickListener { requireContext().openInBrowser(ProjectLinks.ISSUES) }
+        binding.aboutCheckUpdate.setOnClickListener { checkForUpdatesManually() }
 
         // VIEWMODEL SETUP
         collectImmediately(musicModel.statistics, ::updateStatistics)
+    }
+
+    /** Force a check that bypasses throttling and always gives visible feedback. */
+    private fun checkForUpdatesManually() {
+        val row = requireBinding().aboutCheckUpdate
+        row.isEnabled = false
+        viewLifecycleOwner.lifecycleScope.launch {
+            val result =
+                runCatching { UpdatePrompt.check(requireContext(), manual = true) }
+                    .getOrElse { UpdatePrompt.Result.Unavailable }
+            if (isAdded) {
+                row.isEnabled = true
+                when (result) {
+                    is UpdatePrompt.Result.Available ->
+                        UpdatePrompt.showDialog(requireContext(), result.info)
+                    UpdatePrompt.Result.UpToDate -> requireContext().showToast(R.string.lng_update_none)
+                    UpdatePrompt.Result.Unavailable ->
+                        requireContext().showToast(R.string.err_update_check_failed)
+                    UpdatePrompt.Result.Skipped -> Unit
+                }
+            }
+        }
     }
 
     private fun copyVersionInfo(fullVersion: String) {

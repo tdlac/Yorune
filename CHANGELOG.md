@@ -1,3 +1,10 @@
+## Yorune v1.0.1
+
+### Highlights
+- **In-App Update Checks**: Silent daily check against the GitHub Releases API with a manual "Check for updates" entry in About. New versions show release notes with download / ignore actions; no personal data is transmitted.
+
+---
+
 ## Yorune v1.0.0
 
 ### Highlights

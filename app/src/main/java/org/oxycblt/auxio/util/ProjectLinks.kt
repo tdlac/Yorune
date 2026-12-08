@@ -29,4 +29,8 @@ object ProjectLinks {
     const val ISSUES = "https://github.com/tdlac/Yorune/issues"
     const val UPSTREAM_SOURCE = "https://github.com/OxygenCobalt/Auxio"
     const val GPL_V3 = "https://www.gnu.org/licenses/gpl-3.0.html"
+    /** GitHub's public "latest release" endpoint, used only for the in-app update check. */
+    const val RELEASES_API = "https://api.github.com/repos/tdlac/Yorune/releases/latest"
+    /** Human-facing releases page, opened when the user accepts an update. */
+    const val RELEASES_PAGE = "https://github.com/tdlac/Yorune/releases/latest"
 }

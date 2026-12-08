@@ -51,6 +51,7 @@ import org.oxycblt.auxio.ui.accent.Accent
 import org.oxycblt.auxio.ui.accent.AccentPalette
 import org.oxycblt.auxio.ui.accent.AccentThemer
 import org.oxycblt.auxio.ui.effectiveFontScale
+import org.oxycblt.auxio.util.UpdatePrompt
 import org.oxycblt.auxio.util.isNight
 import org.oxycblt.auxio.util.showToast
 import org.oxycblt.auxio.util.systemBarInsetsCompat
@@ -162,6 +163,21 @@ class MainActivity : AppCompatActivity() {
                         musicModel.webDavSyncCompletion.consume()
                     }
                 }
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Silent, throttled check for a newer public release. Failures are swallowed by
+        // UpdatePrompt so this never interferes with normal startup.
+        lifecycleScope.launch {
+            when (val result = UpdatePrompt.check(this@MainActivity, manual = false)) {
+                is UpdatePrompt.Result.Available ->
+                    if (!isFinishing && !isDestroyed) {
+                        UpdatePrompt.showDialog(this@MainActivity, result.info)
+                    }
+                else -> Unit
             }
         }
     }
