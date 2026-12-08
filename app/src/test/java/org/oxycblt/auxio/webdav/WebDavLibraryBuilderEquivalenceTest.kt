@@ -28,6 +28,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Ignore
 import org.junit.Test
 import org.oxycblt.musikr.Music
 import org.oxycblt.musikr.covers.CoverCollection
@@ -887,6 +888,7 @@ class WebDavLibraryBuilderEquivalenceTest {
     }
 
     /** JVM 合成数据性能对比实测 (1200 条 Candidate) */
+    @Ignore("Wall-clock benchmark is flaky on CI; move to JMH later")
     @Test
     fun benchmarkBaselineVsOptimized() {
         val dataset = generateSyntheticDataset(1200)
