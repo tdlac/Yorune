@@ -1,0 +1,164 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/lyric_frame_crop_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/playback_surface_lowest"
+    android:clickable="true"
+    android:focusable="true"
+    android:theme="@style/ThemeOverlay.Auxio.Playback">
+
+    <!-- 顶栏：clickable 防穿透（坑 #18） -->
+    <LinearLayout
+        android:id="@+id/lyric_frame_crop_topbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/token_space_md"
+        android:paddingTop="@dimen/token_space_sm"
+        android:paddingEnd="@dimen/token_space_md"
+        android:paddingBottom="@dimen/token_space_sm"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/lyric_frame_crop_cancel"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="@dimen/token_button_height"
+            android:text="@string/lbl_cancel"
+            android:textSize="@dimen/token_text_body" />
+
+        <TextView
+            android:id="@+id/lyric_frame_crop_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="@string/lbl_lyric_frame_crop_title"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="@dimen/token_text_title_sm"
+            android:textStyle="bold" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/lyric_frame_crop_confirm"
+            style="@style/Widget.Material3.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="@dimen/token_button_height"
+            android:text="@string/lbl_lyric_frame_crop_confirm"
+            android:textSize="@dimen/token_text_body"
+            app:cornerRadius="@dimen/token_radius_pill" />
+
+    </LinearLayout>
+
+    <!-- 固定可用取景舞台：尺寸始终撑满剩余空间，供代码准确计算内部取景框宽高（含横竖屏旋转） -->
+    <FrameLayout
+        android:id="@+id/lyric_frame_crop_stage"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:padding="@dimen/token_space_lg"
+        app:layout_constraintBottom_toTopOf="@id/lyric_frame_crop_hint"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/lyric_frame_crop_topbar">
+
+        <FrameLayout
+            android:id="@+id/lyric_frame_crop_frame"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center">
+
+            <org.oxycblt.auxio.playback.lyrics.ui.CropImageView
+                android:id="@+id/lyric_frame_crop_image"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@string/lbl_lyric_frame_crop_title" />
+
+        </FrameLayout>
+
+        <com.google.android.material.progressindicator.CircularProgressIndicator
+            android:id="@+id/lyric_frame_crop_loading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:indeterminate="true"
+            app:indicatorColor="?attr/colorPrimary" />
+
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/lyric_frame_crop_hint"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/token_space_sm"
+        android:text="@string/lbl_lyric_frame_crop_hint"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:textSize="@dimen/token_text_caption"
+        app:layout_constraintBottom_toTopOf="@id/lyric_frame_crop_ratio_scroll"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <HorizontalScrollView
+        android:id="@+id/lyric_frame_crop_ratio_scroll"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="@dimen/token_space_lg"
+        android:clipToPadding="false"
+        android:paddingHorizontal="@dimen/token_space_xl"
+        android:scrollbars="none"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/lyric_frame_crop_ratio_group"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:selectionRequired="true"
+            app:singleLine="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/lyric_frame_crop_ratio_screen"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/lbl_lyric_frame_ratio_screen"
+                app:chipCornerRadius="@dimen/token_radius_pill" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/lyric_frame_crop_ratio_4_3"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/lbl_lyric_frame_ratio_4_3"
+                app:chipCornerRadius="@dimen/token_radius_pill" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/lyric_frame_crop_ratio_1_1"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/lbl_lyric_frame_ratio_1_1"
+                app:chipCornerRadius="@dimen/token_radius_pill" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/lyric_frame_crop_ratio_original"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/lbl_lyric_frame_ratio_original"
+                app:chipCornerRadius="@dimen/token_radius_pill" />
+
+        </com.google.android.material.chip.ChipGroup>
+
+    </HorizontalScrollView>
+
+</androidx.constraintlayout.widget.ConstraintLayout>

@@ -23,6 +23,18 @@
         app:shapeAppearance="@style/ShapeAppearance.Auxio.LyricsCover"
         tools:ignore="ContentDescription" />
 
+    <androidx.appcompat.widget.AppCompatImageView
+        android:id="@+id/lyric_frame_blur_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        tools:ignore="ContentDescription" />
+
     <View
         android:id="@+id/lyric_ambient_scrim"
         android:layout_width="match_parent"
@@ -32,6 +44,41 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- 图片框：浮层/上下样式共用，歌词之下。 -->
+    <FrameLayout
+        android:id="@+id/lyric_frame_host"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <org.oxycblt.auxio.playback.lyrics.ui.FrameMatrixImageView
+            android:id="@+id/lyric_frame_image"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/lbl_lyric_frame_pick" />
+
+        <View
+            android:id="@+id/lyric_frame_overlay_scrim"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+        <View
+            android:id="@+id/lyric_frame_top_scrim"
+            android:layout_width="match_parent"
+            android:layout_height="96dp" />
+
+        <View
+            android:id="@+id/lyric_frame_bottom_scrim"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:layout_gravity="bottom"
+            android:visibility="gone" />
+
+    </FrameLayout>
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/fullscreen_lyrics_recycler"
@@ -68,6 +115,19 @@
             app:layout_constraintTop_toTopOf="parent"
             app:tint="@color/playback_on_surface" />
 
+        <ImageButton
+            android:id="@+id/btn_lyric_frame"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:alpha="0.72"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/lbl_lyric_frame_pick"
+            android:src="@drawable/ic_image_24"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:tint="@color/playback_on_surface" />
+
         <LinearLayout
             android:id="@+id/fullscreen_title_container"
             android:layout_width="0dp"
@@ -79,7 +139,7 @@
             app:layout_constraintEnd_toStartOf="@id/btn_lyric_language"
             app:layout_constraintStart_toEndOf="@id/btn_close_lyric"
             app:layout_constraintTop_toTopOf="parent"
-            app:layout_goneMarginEnd="48dp">
+            app:layout_goneMarginEnd="88dp">
 
             <TextView
                 android:id="@+id/fullscreen_title"
@@ -129,7 +189,7 @@
             app:cornerRadius="15dp"
             app:elevation="0dp"
             app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/btn_lyric_frame"
             app:layout_constraintTop_toTopOf="parent"
             tools:text="双语"
             tools:visibility="visible" />
@@ -213,14 +273,22 @@
         android:theme="@style/ThemeOverlay.Auxio.Playback"
         app:layout_constraintBottom_toBottomOf="parent">
 
-        <org.oxycblt.auxio.playback.ui.StyledSeekBar
-            android:id="@+id/fullscreen_progress"
+        <!-- P3 收敛铺路：进度条单独成组，届时只淡出 transport_row / header，本组保持贴底可见。P1 视觉与行为不变。 -->
+        <FrameLayout
+            android:id="@+id/fullscreen_progress_host"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintWidth_max="460dp" />
+            app:layout_constraintWidth_max="460dp">
+
+            <org.oxycblt.auxio.playback.ui.StyledSeekBar
+                android:id="@+id/fullscreen_progress"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+        </FrameLayout>
 
         <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/fullscreen_transport_row"
@@ -230,7 +298,7 @@
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/fullscreen_progress"
+            app:layout_constraintTop_toBottomOf="@id/fullscreen_progress_host"
             app:layout_constraintWidth_max="460dp">
 
             <TextView
@@ -309,6 +377,22 @@
         </androidx.constraintlayout.widget.ConstraintLayout>
 
     </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <org.oxycblt.auxio.playback.lyrics.ui.CollapsedProgressLineView
+        android:id="@+id/fullscreen_collapsed_progress"
+        android:layout_width="match_parent"
+        android:layout_height="6dp"
+        android:alpha="0"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <include
+        android:id="@+id/call_overlay"
+        layout="@layout/view_lyric_call_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 
     <FrameLayout
         android:id="@+id/cover_expand_host"

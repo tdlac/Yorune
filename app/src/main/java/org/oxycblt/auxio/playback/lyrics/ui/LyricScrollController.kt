@@ -38,14 +38,50 @@ class LyricScrollController(
     private val recyclerView: RecyclerView,
     private val layoutManager: LinearLayoutManager,
     /** 锚点在视口高度上的比例，0.5 为居中；阅读场景可抬到 0.42 给下一句留出空间。 */
-    private val anchorFraction: Float = 0.5f,
-    /** 非当前行贴近锚点时的透明度。 */
-    private val otherLineAlpha: Float = 0.55f,
-    /** 视口上下边缘的透明度下限。 */
-    private val edgeAlpha: Float = 0.18f,
+    anchorFraction: Float = 0.5f,
+    /** 非当前行贴近锚点时的透明度。可按样式在运行时调整。 */
+    otherLineAlpha: Float = 0.55f,
+    /** 视口上下边缘的透明度下限。可按样式在运行时调整。 */
+    edgeAlpha: Float = 0.18f,
     /** 当前句恒为不透明、不吃纵深衰减，让它在整页里绝对跳出（全屏歌词页用）。 */
     private val highlightAlwaysOpaque: Boolean = false,
 ) {
+
+    /**
+     * 锚点在视口高度上的比例，可在运行时更新（例如切到「上下」样式后按歌词区自身高度重算）。
+     * setter 立即重算逐行纵深，保证高亮行与锚线不错位；同一帧内重复赋值直接跳过。
+     * 初值来自构造参数；setter 不在属性初始化时触发，故 init 阶段不会提前访问 recyclerView。
+     */
+    var anchorFraction: Float = anchorFraction.coerceIn(0f, 1f)
+        set(value) {
+            val next = value.coerceIn(0f, 1f)
+            if (field == next) return
+            field = next
+            invalidateDepth()
+        }
+
+    /**
+     * 非当前行贴近锚点时的透明度，可在运行时按样式调整（上下样式在浅色氛围底上需要更实的字）。
+     * setter 立即重算逐行纵深；同一帧内重复赋值直接跳过。初值来自构造参数。
+     */
+    var otherLineAlpha: Float = otherLineAlpha.coerceIn(0f, 1f)
+        set(value) {
+            val next = value.coerceIn(0f, 1f)
+            if (field == next) return
+            field = next
+            invalidateDepth()
+        }
+
+    /**
+     * 视口上下边缘的透明度下限，可在运行时按样式调整。初值来自构造参数。
+     */
+    var edgeAlpha: Float = edgeAlpha.coerceIn(0f, 1f)
+        set(value) {
+            val next = value.coerceIn(0f, 1f)
+            if (field == next) return
+            field = next
+            invalidateDepth()
+        }
 
     private var highlightedIndex = -1
     private var glideAnimator: ValueAnimator? = null

@@ -38,6 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.music.MusicViewModel
+import org.oxycblt.auxio.playback.lyrics.LyricFrameStore
 import org.oxycblt.auxio.review.ReviewStore
 import org.oxycblt.auxio.settings.BasePreferenceFragment
 import org.oxycblt.auxio.stats.ListenStatsStore
@@ -61,6 +62,7 @@ class DataPreferenceFragment : BasePreferenceFragment(R.xml.preferences_data) {
     @Inject lateinit var reviewStore: ReviewStore
     @Inject lateinit var listenStats: ListenStatsStore
     @Inject lateinit var localDoujinStore: LocalDoujinStore
+    @Inject lateinit var lyricFrameStore: LyricFrameStore
 
     private val musicModel: MusicViewModel by activityViewModels()
 
@@ -311,7 +313,15 @@ class DataPreferenceFragment : BasePreferenceFragment(R.xml.preferences_data) {
                             val input =
                                 requireContext().contentResolver.openInputStream(uri)
                                     ?: return@withContext null
-                            input.use { Backup.restore(requireContext(), it) }
+                            val restored = input.use { Backup.restore(requireContext(), it) }
+                            // 图片框配置是独立条目，整包 restore 消耗了同一个流，这里重开一次补回；
+                            // 它失败不应把整包恢复判为失败，故单独 runCatching 吞掉。
+                            runCatching {
+                                requireContext().contentResolver.openInputStream(uri)?.use { frameInput ->
+                                    Backup.restoreLyricFrame(requireContext(), frameInput)
+                                }
+                            }.onFailure { L.e(it, "Failed to restore lyric frame config") }
+                            restored
                         }
                         .getOrNull()
                 }
@@ -326,6 +336,9 @@ class DataPreferenceFragment : BasePreferenceFragment(R.xml.preferences_data) {
                     .onFailure { L.e(it, "Failed to reload listen stats after restore") }
                 runCatching { localDoujinStore.reloadAfterRestore() }
                     .onFailure { L.e(it, "Failed to reload local DLsite metadata after restore") }
+                // 图片框配置刚写到盘上，立即重读内存，否则下一次写入会把刚恢复的内容顶掉。
+                runCatching { lyricFrameStore.reloadAfterRestore() }
+                    .onFailure { L.e(it, "Failed to reload lyric frame config after restore") }
                 // 曲库同理：文件刚写到盘上，内存里那份多半是空的（平板从没扫过库）。
                 // 不重建的话界面仍然是空的，看着就像恢复没生效。
                 if (result.songs > 0) {

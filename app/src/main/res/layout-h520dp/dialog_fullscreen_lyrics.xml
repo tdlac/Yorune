@@ -31,7 +31,20 @@
         app:layout_constraintTop_toTopOf="parent"
         tools:ignore="ContentDescription" />
 
-    <!-- 压暗层：把封面压成雾面氛围，保证大字歌词对比度 -->
+    <!-- 上下样式同源模糊氛围底：与选定图片同源（含特典图），经 RenderEffect 模糊后落在压暗层之下 -->
+    <androidx.appcompat.widget.AppCompatImageView
+        android:id="@+id/lyric_frame_blur_bg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        tools:ignore="ContentDescription" />
+
+    <!-- 压暗层：把封面/上下样式氛围底压成雾面氛围，保证大字歌词对比度 -->
     <View
         android:id="@+id/lyric_ambient_scrim"
         android:layout_width="match_parent"
@@ -42,13 +55,51 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent" />
 
-    <!-- 歌词视口：铺满全屏高度并在顶/底控件下方柔化渐隐，阅读沉浸感更完整。 -->
+    <!-- 图片框：浮层/上下样式共用，歌词之下。默认 gone，浮层铺满全屏，上下钉顶并底边景深羽化融入模糊氛围底。 -->
+    <FrameLayout
+        android:id="@+id/lyric_frame_host"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <org.oxycblt.auxio.playback.lyrics.ui.FrameMatrixImageView
+            android:id="@+id/lyric_frame_image"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:contentDescription="@string/lbl_lyric_frame_pick" />
+
+        <!-- 浮层全屏五段渐变：顶部托顶栏、中部清晰透图、下部托歌词与底控 -->
+        <View
+            android:id="@+id/lyric_frame_overlay_scrim"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
+        <!-- 上下样式顶部暗渐变：托住顶栏 -->
+        <View
+            android:id="@+id/lyric_frame_top_scrim"
+            android:layout_width="match_parent"
+            android:layout_height="104dp" />
+
+        <!-- 上下样式底边接缝渐变：透明 → playback_surface，无缝衔接下方歌词区 -->
+        <View
+            android:id="@+id/lyric_frame_bottom_scrim"
+            android:layout_width="match_parent"
+            android:layout_height="72dp"
+            android:layout_gravity="bottom"
+            android:visibility="gone" />
+
+    </FrameLayout>
+
+    <!-- 歌词视口：位于顶栏与底控之间，上下边缘靠 fadingEdge 柔化渐隐，不与标题/按钮重叠。 -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/fullscreen_lyrics_recycler"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:clipToPadding="false"
-        android:fadingEdgeLength="64dp"
+        android:fadingEdgeLength="56dp"
         android:overScrollMode="never"
         android:requiresFadingEdge="vertical"
         android:scrollbars="none"
@@ -79,6 +130,19 @@
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintBottom_toBottomOf="parent" />
 
+        <ImageButton
+            android:id="@+id/btn_lyric_frame"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:alpha="0.72"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/lbl_lyric_frame_pick"
+            android:src="@drawable/ic_image_24"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:tint="@color/playback_on_surface" />
+
         <LinearLayout
             android:id="@+id/fullscreen_title_container"
             android:layout_width="0dp"
@@ -90,7 +154,7 @@
             app:layout_constraintEnd_toStartOf="@id/btn_lyric_language"
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_goneMarginEnd="48dp">
+            app:layout_goneMarginEnd="88dp">
 
             <TextView
                 android:id="@+id/fullscreen_title"
@@ -141,7 +205,7 @@
             app:cornerRadius="15dp"
             app:elevation="0dp"
             app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/btn_lyric_frame"
             app:layout_constraintTop_toTopOf="parent"
             tools:text="双语"
             tools:visibility="visible" />
@@ -228,14 +292,22 @@
         android:theme="@style/ThemeOverlay.Auxio.Playback"
         app:layout_constraintBottom_toBottomOf="parent">
 
-        <org.oxycblt.auxio.playback.ui.StyledSeekBar
-            android:id="@+id/fullscreen_progress"
+        <!-- P3 收敛铺路：进度条单独成组，届时只淡出 transport_row / header，本组保持贴底可见。P1 视觉与行为不变。 -->
+        <FrameLayout
+            android:id="@+id/fullscreen_progress_host"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintWidth_max="460dp" />
+            app:layout_constraintWidth_max="460dp">
+
+            <org.oxycblt.auxio.playback.ui.StyledSeekBar
+                android:id="@+id/fullscreen_progress"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content" />
+
+        </FrameLayout>
 
         <androidx.constraintlayout.widget.ConstraintLayout
             android:id="@+id/fullscreen_transport_row"
@@ -245,7 +317,7 @@
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/fullscreen_progress"
+            app:layout_constraintTop_toBottomOf="@id/fullscreen_progress_host"
             app:layout_constraintWidth_max="460dp">
 
             <TextView
@@ -324,6 +396,24 @@
         </androidx.constraintlayout.widget.ConstraintLayout>
 
     </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- 收敛态贴底细进度线：仅在播放静止 3s 后出现，无圆点、贴近手势条上方 -->
+    <org.oxycblt.auxio.playback.lyrics.ui.CollapsedProgressLineView
+        android:id="@+id/fullscreen_collapsed_progress"
+        android:layout_width="match_parent"
+        android:layout_height="6dp"
+        android:alpha="0"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <!-- 通话态覆盖层（方案 C：面对面视频 ↔ 深夜语音双态 + 底部三键磨砂胶囊） -->
+    <include
+        android:id="@+id/call_overlay"
+        layout="@layout/view_lyric_call_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 
     <!-- 展开态：近全屏封面，盖住整页。点按或下滑收起。数据仍是 bind(song)，自设封面照常显示。 -->
     <FrameLayout

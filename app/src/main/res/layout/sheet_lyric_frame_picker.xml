@@ -1,0 +1,218 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:theme="@style/ThemeOverlay.Auxio.Playback">
+
+    <com.google.android.material.bottomsheet.BottomSheetDragHandleView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/token_space_xl"
+        android:paddingBottom="@dimen/token_space_md">
+
+        <TextView
+            android:id="@+id/lyric_frame_picker_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/lbl_lyric_frame_picker_title"
+            android:textAppearance="?attr/textAppearanceTitleLargeEmphasized"
+            android:textColor="?attr/colorOnSurface"
+            android:textSize="@dimen/token_text_title_lg" />
+
+        <TextView
+            android:id="@+id/lyric_frame_picker_subtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/token_space_xs"
+            android:text="@string/lbl_lyric_frame_picker_subtitle"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="@dimen/token_text_caption" />
+
+    </LinearLayout>
+
+    <com.google.android.material.divider.MaterialDivider
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <!-- 展示样式：浮层 / 上下 -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/token_space_md"
+        android:paddingHorizontal="@dimen/token_space_xl"
+        android:text="@string/lbl_lyric_frame_section_style"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:textSize="@dimen/token_text_body_sm"
+        android:textStyle="bold" />
+
+    <com.google.android.material.chip.ChipGroup
+        android:id="@+id/lyric_frame_style_group"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/token_space_xs"
+        android:paddingHorizontal="@dimen/token_space_xl"
+        app:selectionRequired="true"
+        app:singleSelection="true">
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/lyric_frame_style_overlay"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/lbl_lyric_frame_style_overlay"
+            app:chipCornerRadius="@dimen/token_radius_pill" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/lyric_frame_style_top_bottom"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/lbl_lyric_frame_style_top_bottom"
+            app:chipCornerRadius="@dimen/token_radius_pill" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/lyric_frame_style_phone_call"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/lbl_lyric_frame_style_phone_call"
+            app:chipCornerRadius="@dimen/token_radius_pill" />
+
+    </com.google.android.material.chip.ChipGroup>
+
+    <!-- 取景比例：屏幕 / 4:3 / 1:1 / 原图 -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/token_space_sm"
+        android:paddingHorizontal="@dimen/token_space_xl"
+        android:text="@string/lbl_lyric_frame_section_ratio"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:textSize="@dimen/token_text_body_sm"
+        android:textStyle="bold" />
+
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/token_space_xs"
+        android:clipToPadding="false"
+        android:paddingHorizontal="@dimen/token_space_xl"
+        android:scrollbars="none">
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/lyric_frame_ratio_group"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:selectionRequired="true"
+            app:singleLine="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/lyric_frame_ratio_screen"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/lbl_lyric_frame_ratio_screen"
+                app:chipCornerRadius="@dimen/token_radius_pill" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/lyric_frame_ratio_4_3"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/lbl_lyric_frame_ratio_4_3"
+                app:chipCornerRadius="@dimen/token_radius_pill" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/lyric_frame_ratio_1_1"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/lbl_lyric_frame_ratio_1_1"
+                app:chipCornerRadius="@dimen/token_radius_pill" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/lyric_frame_ratio_original"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/lbl_lyric_frame_ratio_original"
+                app:chipCornerRadius="@dimen/token_radius_pill" />
+
+        </com.google.android.material.chip.ChipGroup>
+
+    </HorizontalScrollView>
+
+    <com.google.android.material.divider.MaterialDivider
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/token_space_sm" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/lyric_frame_picker_recycler"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:minHeight="180dp"
+        android:padding="@dimen/token_space_md"
+        tools:listitem="@layout/item_lyric_frame_choice" />
+
+    <TextView
+        android:id="@+id/lyric_frame_picker_empty"
+        android:layout_width="match_parent"
+        android:layout_height="120dp"
+        android:gravity="center"
+        android:text="@string/lbl_lyric_frame_picker_empty"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:textSize="@dimen/token_text_body"
+        android:visibility="gone" />
+
+    <com.google.android.material.divider.MaterialDivider
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="end|center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="@dimen/token_space_xl"
+        android:paddingTop="@dimen/token_space_md"
+        android:paddingBottom="@dimen/token_space_md">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/lyric_frame_reset"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="@dimen/token_button_height"
+            android:text="@string/lbl_lyric_frame_reset"
+            android:textSize="@dimen/token_text_body_sm"
+            app:cornerRadius="@dimen/token_radius_pill" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/lyric_frame_apply"
+            style="@style/Widget.Material3.Button"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/token_space_sm"
+            android:layout_weight="1"
+            android:minHeight="@dimen/token_button_height"
+            android:text="@string/lbl_lyric_frame_apply"
+            android:textSize="@dimen/token_text_body_sm"
+            android:visibility="gone"
+            app:cornerRadius="@dimen/token_radius_pill" />
+
+    </LinearLayout>
+
+</LinearLayout>

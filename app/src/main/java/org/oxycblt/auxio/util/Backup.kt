@@ -31,6 +31,8 @@ import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import org.oxycblt.auxio.BuildConfig
+import org.oxycblt.auxio.playback.lyrics.LyricFrameStore
+import org.oxycblt.auxio.playback.lyrics.LyricQuoteStore
 import org.oxycblt.auxio.review.ReviewStore
 import org.oxycblt.auxio.stats.ListenStatsStore
 import org.oxycblt.auxio.webdav.NdJson
@@ -55,6 +57,8 @@ object Backup {
     private const val SETTINGS_NAME = "settings.json"
     private const val REVIEWS_NAME = "reviews.json"
     private const val LOCAL_DOUJIN_NAME = LocalDoujinStore.FILE_NAME
+    private const val LYRIC_FRAME_NAME = LyricFrameStore.FILE_NAME
+    private const val LYRIC_QUOTE_NAME = LyricQuoteStore.FILE_NAME
     private const val DISC_NAME = "disc_overrides.json"
     private const val STATS_PREFIX = "stats/"
     private const val COVERS_PREFIX = "covers/"
@@ -110,19 +114,27 @@ object Backup {
             val shards = statShards(context)
             val reviews = File(context.filesDir, ReviewStore.FILE_NAME)
             val localDoujin = File(context.filesDir, LocalDoujinStore.FILE_NAME)
+            val lyricFrame = File(context.filesDir, LYRIC_FRAME_NAME)
+            val lyricQuotes = File(context.filesDir, LYRIC_QUOTE_NAME)
             val covers = if (includeCovers) WebDavCoverCache.coverFiles(context) else emptyList()
             val library = File(context.filesDir, LIBRARY_FILE_NAME)
             ZipOutputStream(output).use { zip ->
                 putText(
                     zip,
                     MANIFEST_NAME,
-                    manifest(context, shards, reviews.isFile, localDoujin, covers, library),
+                    manifest(context, shards, reviews.isFile, localDoujin, lyricFrame, covers, library),
                 )
                 putText(zip, SETTINGS_NAME, settingsJson(context))
                 putText(zip, DISC_NAME, discOverridesJson(context))
                 if (reviews.isFile) putFile(zip, REVIEWS_NAME, reviews)
                 if (localDoujin.isFile && localDoujin.length() > 0L) {
                     putFile(zip, LOCAL_DOUJIN_NAME, localDoujin)
+                }
+                if (lyricFrame.isFile && lyricFrame.length() > 0L) {
+                    putFile(zip, LYRIC_FRAME_NAME, lyricFrame)
+                }
+                if (lyricQuotes.isFile && lyricQuotes.length() > 0L) {
+                    putFile(zip, LYRIC_QUOTE_NAME, lyricQuotes)
                 }
                 for ((relative, file) in shards) putFile(zip, STATS_PREFIX + relative, file)
                 // 曲库索引是恢复后「平板上有东西可听」的关键：少了它，恢复完只有统计和评价，曲库是空的。
@@ -272,6 +284,27 @@ object Backup {
     }
 
     /**
+     * 单独从备份包补回沉浸歌词图片框配置。
+     *
+     * 图片框配置体量极小（一个 JSON），与整包 [restore] 解耦：调用方在整包恢复之后用同一个 SAF
+     * Uri 重开一次输入流再调本方法即可，重复读一次 zip 的成本可忽略。这么做是为了让图片框的
+     * 恢复逻辑自洽在一处，不牵动整包恢复的分支结构。
+     */
+    fun restoreLyricFrame(context: Context, input: InputStream) {
+        ZipInputStream(input).use { zip ->
+            var entry = zip.nextEntry
+            while (entry != null) {
+                if (entry.name == LYRIC_FRAME_NAME) {
+                    File(context.filesDir, LYRIC_FRAME_NAME).writeBytes(zip.readBytes())
+                } else if (entry.name == LYRIC_QUOTE_NAME) {
+                    File(context.filesDir, LYRIC_QUOTE_NAME).writeBytes(zip.readBytes())
+                }
+                entry = zip.nextEntry
+            }
+        }
+    }
+
+    /**
      * 这份备份把 WebDAV 地址带回来了，却没有（也不该有）口令。只在地址像是能用、口令确实为空时才提示。
      *
      * 读的是 [applySettings] 刚写进内存的那份 SharedPreferences：`apply()` 落盘是异步的， 但同一个进程里读到的是新值，不用等闪存。
@@ -311,6 +344,7 @@ object Backup {
         shards: List<Pair<String, File>>,
         hasReviews: Boolean,
         localDoujin: File,
+        lyricFrame: File,
         covers: List<File>,
         library: File,
     ): String {
@@ -344,6 +378,7 @@ object Backup {
                     "DLsite 资料库: 无"
                 }
             )
+            appendLine(if (lyricFrame.isFile) "歌词图片框配置: 已包含" else "歌词图片框配置: 无")
             appendLine("设置: ${allSettings.size} 项（密码类已打码）")
             appendLine("音轨/碟号纠偏: 碟号 $discOverrides 条 · 音轨号 $trackOverrides 条")
             appendLine(if (covers.isEmpty()) "封面: 未包含" else "封面: ${covers.size} 张（$coverBytes 字节）")

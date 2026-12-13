@@ -1,0 +1,492 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/call_overlay_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:visibility="gone"
+    tools:visibility="visible">
+
+    <!-- 空白点击层：单击切换「通话保持（暂停失焦）」或关闭更多托盘 -->
+    <View
+        android:id="@+id/call_touch_area"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clickable="true"
+        android:contentDescription="@string/desc_play_pause"
+        android:focusable="true" />
+
+    <!-- 顶栏：左侧实时通话状态（绿点 + 时长 + 3 根动态音柱），右侧视频/语音一键切换 + 图片框设置 -->
+    <LinearLayout
+        android:id="@+id/call_top_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/token_space_lg"
+        android:paddingTop="@dimen/token_space_md"
+        android:paddingEnd="@dimen/token_space_md"
+        android:paddingBottom="@dimen/token_space_sm"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/call_video_name"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:shadowColor="#99000000"
+                android:shadowDy="2"
+                android:shadowRadius="8"
+                android:textColor="@android:color/white"
+                android:textSize="@dimen/token_text_title_sm"
+                android:textStyle="bold"
+                tools:text="佐久野宗希" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <View
+                    android:id="@+id/call_live_dot"
+                    android:layout_width="7dp"
+                    android:layout_height="7dp"
+                    android:layout_marginEnd="6dp" />
+
+                <TextView
+                    android:id="@+id/call_timer"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/misans_semibold"
+                    android:fontFeatureSettings="tnum"
+                    android:shadowColor="#88000000"
+                    android:shadowDy="1"
+                    android:shadowRadius="6"
+                    android:textColor="#CCFFFFFF"
+                    android:textSize="@dimen/token_text_caption"
+                    tools:text="04:12" />
+
+                <org.oxycblt.auxio.playback.lyrics.ui.CallEqView
+                    android:id="@+id/call_eq_view"
+                    android:layout_width="18dp"
+                    android:layout_height="12dp"
+                    android:layout_marginStart="6dp" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <!-- 视频 ↔ 深夜语音一键切换胶囊 -->
+        <LinearLayout
+            android:id="@+id/btn_call_mode_switch"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_marginEnd="@dimen/token_space_xs"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp">
+
+            <ImageView
+                android:id="@+id/call_mode_switch_icon"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_mic_24"
+                app:tint="@android:color/white" />
+
+            <TextView
+                android:id="@+id/call_mode_switch_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="@string/lbl_call_switch_to_voice"
+                android:textColor="@android:color/white"
+                android:textSize="@dimen/token_text_caption" />
+
+        </LinearLayout>
+
+        <!-- 切换图片框/退出通话样式入口 -->
+        <ImageButton
+            android:id="@+id/btn_call_frame_settings"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:alpha="0.82"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/lbl_lyric_frame_pick"
+            android:src="@drawable/ic_image_24"
+            app:tint="@android:color/white" />
+
+    </LinearLayout>
+
+    <!-- 深夜语音态居中头像 + 声波呼吸光晕 -->
+    <LinearLayout
+        android:id="@+id/call_voice_center"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/call_subtitle_host"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/call_top_bar"
+        app:layout_constraintVertical_bias="0.38"
+        tools:visibility="visible">
+
+        <FrameLayout
+            android:layout_width="156dp"
+            android:layout_height="156dp"
+            android:clipChildren="false"
+            android:clipToPadding="false">
+
+            <View
+                android:id="@+id/call_voice_halo_1"
+                android:layout_width="104dp"
+                android:layout_height="104dp"
+                android:layout_gravity="center" />
+
+            <View
+                android:id="@+id/call_voice_halo_2"
+                android:layout_width="104dp"
+                android:layout_height="104dp"
+                android:layout_gravity="center" />
+
+            <com.google.android.material.imageview.ShapeableImageView
+                android:id="@+id/call_voice_avatar"
+                android:layout_width="96dp"
+                android:layout_height="96dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/lbl_lyric_frame_cover"
+                android:scaleType="centerCrop"
+                app:shapeAppearanceOverlay="@style/ShapeAppearance.Material3.Corner.Full"
+                app:strokeColor="#40FFFFFF"
+                app:strokeWidth="2dp" />
+
+        </FrameLayout>
+
+        <TextView
+            android:id="@+id/call_voice_name"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@android:color/white"
+            android:textSize="@dimen/token_text_title_lg"
+            android:textStyle="bold"
+            tools:text="佐久野宗希" />
+
+        <TextView
+            android:id="@+id/call_voice_sub"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/lbl_call_voice_sub"
+            android:textColor="#A6FFFFFF"
+            android:textSize="@dimen/token_text_caption" />
+
+    </LinearLayout>
+
+    <!-- 中下部一句一现耳边实时字幕 + 暂停态「通话保持中」 -->
+    <FrameLayout
+        android:id="@+id/call_subtitle_host"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/token_space_2xl"
+        android:layout_marginBottom="28dp"
+        android:minHeight="76dp"
+        app:layout_constraintBottom_toTopOf="@id/call_dock_bar"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintWidth_max="520dp">
+
+        <TextView
+            android:id="@+id/call_subtitle_text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:accessibilityLiveRegion="polite"
+            android:ellipsize="end"
+            android:fontFamily="@font/auxio_lyric_sc_bold"
+            android:gravity="center"
+            android:lineSpacingMultiplier="1.38"
+            android:maxLines="3"
+            android:shadowColor="#CC000000"
+            android:shadowDy="3"
+            android:shadowRadius="12"
+            android:textColor="#F5FFFFFF"
+            android:textSize="20sp"
+            app:fontFamily="@font/auxio_lyric_sc_bold"
+            tools:text="听着雨声……你现在靠得再近一点也没关系。" />
+
+        <TextView
+            android:id="@+id/call_hold_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:paddingHorizontal="18dp"
+            android:paddingVertical="9dp"
+            android:text="@string/lbl_call_hold"
+            android:textColor="#F0FFFFFF"
+            android:textSize="@dimen/token_text_body_sm"
+            android:visibility="gone" />
+
+    </FrameLayout>
+
+    <!-- 「⋯」更多弹出轻托盘：书签 / 此刻剧照 / 睡眠定时 -->
+    <LinearLayout
+        android:id="@+id/call_more_tray"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="12dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingHorizontal="18dp"
+        android:paddingVertical="10dp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/call_dock_bar"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        tools:visibility="visible">
+
+        <LinearLayout
+            android:id="@+id/btn_call_bookmark"
+            android:layout_width="64dp"
+            android:layout_height="wrap_content"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/call_bookmark_icon"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:importantForAccessibility="no"
+                android:padding="10dp"
+                android:src="@drawable/ic_bookmark_24"
+                app:tint="@android:color/white" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/lbl_call_bookmark"
+                android:textColor="#CCFFFFFF"
+                android:textSize="@dimen/token_text_overline" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/btn_call_snapshot"
+            android:layout_width="64dp"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="8dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/call_snapshot_icon"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:importantForAccessibility="no"
+                android:padding="10dp"
+                android:src="@drawable/ic_photo_camera_24"
+                app:tint="@android:color/white" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/lbl_call_snapshot"
+                android:textColor="#CCFFFFFF"
+                android:textSize="@dimen/token_text_overline" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/btn_call_timer"
+            android:layout_width="64dp"
+            android:layout_height="wrap_content"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/call_timer_icon"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:importantForAccessibility="no"
+                android:padding="10dp"
+                android:src="@drawable/ic_timer_24"
+                app:tint="@android:color/white" />
+
+            <TextView
+                android:id="@+id/call_timer_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/lbl_call_timer"
+                android:textColor="#CCFFFFFF"
+                android:textSize="@dimen/token_text_overline" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+    <!-- 底部常驻三键磨砂胶囊：收藏台词 / 红色挂断 / 更多 -->
+    <LinearLayout
+        android:id="@+id/call_dock_bar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="24dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="22dp"
+        android:paddingVertical="10dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <!-- 左：收藏台词 -->
+        <LinearLayout
+            android:id="@+id/btn_call_quote_like"
+            android:layout_width="64dp"
+            android:layout_height="wrap_content"
+            android:clickable="true"
+            android:contentDescription="@string/lbl_call_quote_like"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/call_quote_like_icon"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:importantForAccessibility="no"
+                android:padding="11dp"
+                android:src="@drawable/ic_favorite_border_24"
+                app:tint="@android:color/white" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/lbl_call_quote_like"
+                android:textColor="#CCFFFFFF"
+                android:textSize="@dimen/token_text_overline" />
+
+        </LinearLayout>
+
+        <!-- 中：唯一红色磨砂挂断键（56dp），退出沉浸页且音频继续播放 -->
+        <LinearLayout
+            android:id="@+id/btn_call_hangup"
+            android:layout_width="76dp"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="14dp"
+            android:clickable="true"
+            android:contentDescription="@string/desc_call_hangup"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/call_hangup_icon"
+                android:layout_width="56dp"
+                android:layout_height="56dp"
+                android:importantForAccessibility="no"
+                android:padding="15dp"
+                android:src="@drawable/ic_call_end_24"
+                app:tint="@android:color/white" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/lbl_call_hangup"
+                android:textColor="#E6FFFFFF"
+                android:textSize="@dimen/token_text_overline" />
+
+        </LinearLayout>
+
+        <!-- 右：更多（展开书签 / 剧照 / 定时） -->
+        <LinearLayout
+            android:id="@+id/btn_call_more"
+            android:layout_width="64dp"
+            android:layout_height="wrap_content"
+            android:clickable="true"
+            android:contentDescription="@string/lbl_call_more"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <ImageView
+                android:id="@+id/call_more_icon"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:importantForAccessibility="no"
+                android:padding="11dp"
+                android:src="@drawable/ic_more_24"
+                app:tint="@android:color/white" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/lbl_call_more"
+                android:textColor="#CCFFFFFF"
+                android:textSize="@dimen/token_text_overline" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+    <!-- 轻提示 Toast -->
+    <TextView
+        android:id="@+id/call_toast"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="14dp"
+        android:alpha="0"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="8dp"
+        android:textColor="@android:color/white"
+        android:textSize="@dimen/token_text_caption"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/call_dock_bar"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent" />
+
+    <!-- 剧照快门闪白 -->
+    <View
+        android:id="@+id/call_flash_overlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:alpha="0"
+        android:background="@android:color/white"
+        android:clickable="false"
+        android:focusable="false" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>
