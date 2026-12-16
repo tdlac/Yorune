@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.oxycblt.auxio.detail.extra.ExtraMediaItem
 import org.oxycblt.auxio.webdav.WebDavFileInfo
+import org.oxycblt.auxio.webdav.OrphanExtrasOwner
 import org.oxycblt.auxio.webdav.WebDavScanner
 import timber.log.Timber as L
 
@@ -360,18 +361,13 @@ class Cloud139Scanner(
         val pending = LinkedHashMap<WebDavFileInfo, MutableList<ExtraMediaItem>>()
 
         for ((relDir, items) in orphanDirExtras) {
-            var ancestor = relDir.substringBeforeLast('/', missingDelimiterValue = "")
-            var hop = 1
-            var target: String? = null
-            while (ancestor.isNotEmpty() && hop <= WebDavScanner.MAX_EXTRA_DIR_DEPTH) {
-                if (ancestor in audioDirs || audioDirs.any { it.startsWith("$ancestor/") }) {
-                    target = ancestor
-                    break
-                }
-                ancestor = ancestor.substringBeforeLast('/', missingDelimiterValue = "")
-                hop++
-            }
-            if (target == null) continue
+            val target =
+                OrphanExtrasOwner.resolve(
+                    orphanDir = relDir,
+                    audioDirs = audioDirs,
+                    stopAt = "",
+                    maxHops = WebDavScanner.MAX_EXTRA_DIR_DEPTH,
+                ) ?: continue
 
             val label = relDir.removePrefix(target).trim('/')
             val labelled =

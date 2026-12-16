@@ -33,6 +33,7 @@ import java.util.zip.ZipOutputStream
 import org.oxycblt.auxio.BuildConfig
 import org.oxycblt.auxio.playback.lyrics.LyricFrameStore
 import org.oxycblt.auxio.playback.lyrics.LyricQuoteStore
+import org.oxycblt.auxio.playback.lyrics.ai.LocalSubtitleStore
 import org.oxycblt.auxio.review.ReviewStore
 import org.oxycblt.auxio.stats.ListenStatsStore
 import org.oxycblt.auxio.webdav.NdJson
@@ -59,16 +60,21 @@ object Backup {
     private const val LOCAL_DOUJIN_NAME = LocalDoujinStore.FILE_NAME
     private const val LYRIC_FRAME_NAME = LyricFrameStore.FILE_NAME
     private const val LYRIC_QUOTE_NAME = LyricQuoteStore.FILE_NAME
+    private const val WORK_COLLECTIONS_NAME = "work_collections.json"
+    private const val AUDIO_CLIPS_NAME = "audio_clips.json"
+    private const val CUSTOM_METADATA_NAME = "custom_metadata.json"
+    private const val NEW_RELEASE_TRACKER_NAME = "new_release_tracker.json"
     private const val DISC_NAME = "disc_overrides.json"
     private const val STATS_PREFIX = "stats/"
     private const val COVERS_PREFIX = "covers/"
+    private const val SUBTITLES_PREFIX = "subtitles/"
 
     /** Bumped whenever the archive layout changes. */
     private const val FORMAT = 2
 
     /** Preference keys matching one of these never leave the device. */
     private val SECRET_KEY_PARTS =
-        listOf("password", "token", "secret", "write_auth", "auth_uuid", "cookie")
+        listOf("password", "token", "secret", "write_auth", "auth_uuid", "cookie", "api_key")
 
     /**
      * 这些设置**跟着设备走**，备份到另一台设备上会让那边出问题，所以既不导出也不导入。
@@ -89,6 +95,13 @@ object Backup {
 
     private val COVER_NAME = Regex("^[0-9a-f]{32}\\.[a-z0-9]{1,4}$")
     private val SHARD_NAME = Regex("^[a-z]+/[0-9]{4}-[0-9]{2}-[0-9]{2}\\.ndjson$")
+    private val EXTRA_JSON_FILES =
+        setOf(
+            WORK_COLLECTIONS_NAME,
+            AUDIO_CLIPS_NAME,
+            CUSTOM_METADATA_NAME,
+            NEW_RELEASE_TRACKER_NAME,
+        )
 
     /** How much a restore actually put back. */
     class Result(
@@ -136,7 +149,17 @@ object Backup {
                 if (lyricQuotes.isFile && lyricQuotes.length() > 0L) {
                     putFile(zip, LYRIC_QUOTE_NAME, lyricQuotes)
                 }
+                for (extraName in EXTRA_JSON_FILES) {
+                    val extraFile = File(context.filesDir, extraName)
+                    if (extraFile.isFile && extraFile.length() > 0L) {
+                        putFile(zip, extraName, extraFile)
+                    }
+                }
                 for ((relative, file) in shards) putFile(zip, STATS_PREFIX + relative, file)
+                val subtitleFiles = LocalSubtitleStore(context).allBackupFiles()
+                for ((relative, file) in subtitleFiles) {
+                    putFile(zip, SUBTITLES_PREFIX + relative, file)
+                }
                 // 曲库索引是恢复后「平板上有东西可听」的关键：少了它，恢复完只有统计和评价，曲库是空的。
                 // 44.9MB 压到 13.2MB，代价可以接受。
                 WebDavLibraryBackup.export(zip, library)
@@ -216,6 +239,8 @@ object Backup {
                                         File(context.filesDir, LocalDoujinStore.FILE_NAME),
                                         bytes,
                                     )
+                                entry.name in EXTRA_JSON_FILES ->
+                                    writeInto(File(context.filesDir, entry.name), bytes)
                                 entry.name.startsWith(STATS_PREFIX) -> {
                                     val relative = entry.name.removePrefix(STATS_PREFIX)
                                     if (SHARD_NAME.matches(relative)) {
@@ -226,6 +251,10 @@ object Backup {
                                     } else {
                                         L.w("Skipping unexpected archive entry ${entry.name}")
                                     }
+                                }
+                                entry.name.startsWith(SUBTITLES_PREFIX) -> {
+                                    val relative = entry.name.removePrefix(SUBTITLES_PREFIX)
+                                    LocalSubtitleStore(context).restoreBackupFile(relative, bytes)
                                 }
                                 entry.name.startsWith(COVERS_PREFIX) -> {
                                     val fileName = entry.name.removePrefix(COVERS_PREFIX)

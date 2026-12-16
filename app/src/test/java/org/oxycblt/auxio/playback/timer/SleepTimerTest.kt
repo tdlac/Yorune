@@ -105,7 +105,7 @@ class SleepTimerTest {
 
     @Test
     fun testSleepTimerStateMutualExclusionAndClear() {
-        val state = SleepTimerState()
+        val state = SleepTimerState(io.mockk.mockk(relaxed = true))
 
         // 1. 设置分钟模式
         state.updateSleepTimer(SleepTimerConfig(enableAfterMins = true, sleepAfterMin = 20))

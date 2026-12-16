@@ -363,7 +363,11 @@ internal class DlsiteFetcher(private val client: DlsiteClient = DlsiteClient()) 
         // 旧号、改号探测到的新号、以及记录里的 product_id 都收进别名集合：这样旧号文件夹
         // （RJ01735453）也能关联到以新号（RJ01716374）落盘的完整记录。
         record["rj_aliases"] = (setOf(wanted, effectiveCode, productId) - "").sorted()
-        record["language_editions"] = editionList(product["language_editions"])
+        val editions =
+            editionList(product["language_editions"]).ifEmpty {
+                editionList(original?.get("language_editions"))
+            }
+        record["language_editions"] = editions
         record["source_url"] = DlsiteClient.workUrl(productId, realSite)
         record["cover_url"] = coverUrl
         record["circle_id"] = makerId

@@ -20,13 +20,21 @@
 package org.oxycblt.auxio.detail
 
 import android.os.Bundle
+import android.view.MenuItem
 import androidx.core.view.isVisible
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.FragmentDetailBinding
 import org.oxycblt.auxio.detail.list.GenreDetailListAdapter
+import org.oxycblt.auxio.home.HomeSettings
+import org.oxycblt.auxio.home.modules.HomeLayout
+import org.oxycblt.auxio.home.modules.HomeModuleConfig
+import org.oxycblt.auxio.home.modules.HomeModuleParams
+import org.oxycblt.auxio.home.modules.HomeModuleType
+import org.oxycblt.auxio.home.modules.ModulePresentation
 import org.oxycblt.auxio.list.Item
 import org.oxycblt.auxio.list.ListFragment
 import org.oxycblt.auxio.list.menu.Menu
@@ -57,6 +65,7 @@ class GenreDetailFragment : DetailFragment<Genre, Music>() {
     // Information about what genre to display is initially within the navigation arguments
     // as a UID, as that is the only safe way to parcel an genre.
     private val args: GenreDetailFragmentArgs by navArgs()
+    @Inject lateinit var homeSettings: HomeSettings
     private val genreListAdapter =
         GenreDetailListAdapter(
             this,
@@ -188,6 +197,7 @@ class GenreDetailFragment : DetailFragment<Genre, Music>() {
         binding.detailPlayButton?.setOnClickListener { playbackModel.play(genre) }
         binding.detailShuffleButton?.setOnClickListener { playbackModel.shuffle(genre) }
         binding.detailQueueButton?.setOnClickListener { playbackModel.addToQueue(genre) }
+        updatePinMenuItem(binding, name)
         setToolbarPlaybackButtonsEnabled(true)
         updatePlayback(
             playbackModel.song.value,
@@ -334,7 +344,70 @@ class GenreDetailFragment : DetailFragment<Genre, Music>() {
         genreListAdapter.setPlaying(playingItem, isPlaying)
     }
 
+    override fun onMenuItemClick(item: MenuItem): Boolean {
+        if (item.itemId == MENU_ID_PIN_HOME) {
+            togglePinGenreToHome()
+            return true
+        }
+        return super.onMenuItemClick(item)
+    }
+
+    private fun isGenrePinned(genreName: String): Boolean =
+        homeSettings.homeModules.modules.any {
+            it.type == HomeModuleType.GENRE && it.params.value.equals(genreName, ignoreCase = true)
+        }
+
+    private fun updatePinMenuItem(binding: FragmentDetailBinding, genreName: String) {
+        val menu = binding.detailNormalToolbar.menu
+        val pinned = isGenrePinned(genreName)
+        val item =
+            menu.findItem(MENU_ID_PIN_HOME)
+                ?: menu
+                    .add(0, MENU_ID_PIN_HOME, 0, R.string.lbl_pin_genre_home)
+                    .apply { setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM) }
+        item.setTitle(if (pinned) R.string.lbl_unpin_genre_home else R.string.lbl_pin_genre_home)
+        item.setIcon(
+            if (pinned) R.drawable.ic_bookmark_filled_24 else R.drawable.ic_bookmark_24
+        )
+        binding.detailNormalToolbar.refreshMenu()
+    }
+
+    private fun togglePinGenreToHome() {
+        val genre = detailModel.currentGenre.value ?: return
+        val name = genre.name.resolve(requireContext())
+        val layout = homeSettings.homeModules
+        val existingIndex =
+            layout.modules.indexOfFirst {
+                it.type == HomeModuleType.GENRE && it.params.value.equals(name, ignoreCase = true)
+            }
+        if (existingIndex >= 0) {
+            val remaining = layout.modules.toMutableList().apply { removeAt(existingIndex) }
+            if (remaining.any { it.visible }) {
+                homeSettings.homeModules = HomeLayout(modules = remaining)
+                requireContext().showToast(R.string.msg_genre_unpinned_home)
+            }
+        } else {
+            if (layout.modules.size >= HomeLayout.MAX_MODULES) {
+                requireContext().showToast(R.string.msg_home_modules_limit)
+                return
+            }
+            val newModule =
+                HomeModuleConfig(
+                    id = "user:genre:${System.currentTimeMillis()}",
+                    type = HomeModuleType.GENRE,
+                    visible = true,
+                    maxItems = HomeModuleConfig.DEFAULT_MAX_ITEMS,
+                    presentation = ModulePresentation.CAROUSEL,
+                    params = HomeModuleParams(name),
+                )
+            homeSettings.homeModules = HomeLayout(modules = layout.modules + newModule)
+            requireContext().showToast(R.string.msg_genre_pinned_home)
+        }
+        binding?.let { updatePinMenuItem(it, name) }
+    }
+
     private companion object {
+        const val MENU_ID_PIN_HOME = 0x7F0A9001
         const val KEY_TAB = "genre.tab"
         const val TAB_ALBUMS = 0
         const val TAB_ARTISTS = 1

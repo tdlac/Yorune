@@ -111,6 +111,24 @@ class StatsFragment : ViewBindingFragment<FragmentStatsBinding>() {
         super.onBindingCreated(binding, savedInstanceState)
 
         binding.statsToolbar.setNavigationOnClickListener { findNavController().navigateUp() }
+        binding.statsToolbar.menu
+            .add(0, MENU_ID_RECAP, 0, R.string.lbl_listening_recap)
+            .apply {
+                setIcon(R.drawable.ic_share_24)
+                setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_ALWAYS)
+            }
+        binding.statsToolbar.refreshMenu()
+        binding.statsToolbar.setOnMenuItemClickListener { item ->
+            if (item.itemId == MENU_ID_RECAP) {
+                if (parentFragmentManager.findFragmentByTag(ListeningRecapDialogFragment.TAG) == null) {
+                    ListeningRecapDialogFragment()
+                        .show(parentFragmentManager, ListeningRecapDialogFragment.TAG)
+                }
+                true
+            } else {
+                false
+            }
+        }
         binding.statsToolbar.setOnApplyWindowInsetsListener { v, insets ->
             val bars = insets.systemBarInsetsCompat
             v.updatePadding(left = bars.left, right = bars.right)
@@ -696,6 +714,7 @@ class StatsFragment : ViewBindingFragment<FragmentStatsBinding>() {
     private fun dp(value: Int) = (value * requireContext().resources.displayMetrics.density).toInt()
 
     private companion object {
+        const val MENU_ID_RECAP = 0x7F0A9010
         /** Placeholder for a head cell whose value the range cannot answer. */
         const val NO_VALUE = "—"
 

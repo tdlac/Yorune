@@ -273,7 +273,17 @@ object AlbumGrouping {
                 )
             )
             if (!collapsed) {
-                for (album in bucket.albums) {
+                val orderedAlbums =
+                    if (
+                        groupBy == AlbumGroupBy.SERIES &&
+                            seriesIndex != null &&
+                            !bucket.isUncategorized
+                    ) {
+                        seriesIndex.groupOf(bucket.key)?.albums ?: bucket.albums
+                    } else {
+                        bucket.albums
+                    }
+                for (album in orderedAlbums) {
                     entries.add(
                         AlbumListEntry.AlbumItem(
                             groupKey = bucket.key,

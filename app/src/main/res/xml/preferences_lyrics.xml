@@ -15,6 +15,11 @@
             app:title="@string/set_lyric_display_mode"
             app:useSimpleSummaryProvider="true" />
 
+        <Preference
+            app:key="@string/set_key_subtitle_ai"
+            app:summary="@string/set_subtitle_ai_desc"
+            app:title="@string/set_subtitle_ai" />
+
     </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
 
     <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
@@ -35,25 +40,11 @@
         app:summary="@string/set_group_notification_desc"
         app:title="@string/set_group_notification">
 
-        <SwitchPreferenceCompat
-            app:defaultValue="true"
-            app:key="@string/set_key_notification_lyrics"
-            app:summary="@string/set_notification_lyrics_desc"
-            app:title="@string/set_notification_lyrics" />
-
-        <SwitchPreferenceCompat
+        <org.oxycblt.auxio.settings.ui.BodyClickSwitchPreference
             app:defaultValue="false"
-            app:dependency="@string/set_key_notification_lyrics"
-            app:key="@string/set_key_notification_lyrics_override"
-            app:summary="@string/set_notification_lyrics_override_desc"
-            app:title="@string/set_notification_lyrics_override" />
-
-        <SwitchPreferenceCompat
-            app:defaultValue="true"
-            app:dependency="@string/set_key_notification_lyrics"
-            app:key="@string/set_key_notification_statusbar_lyrics"
-            app:summary="@string/set_notification_statusbar_lyrics_desc"
-            app:title="@string/set_notification_statusbar_lyrics" />
+            app:key="@string/set_key_statusbar_overlay_lyrics"
+            app:summary="@string/set_statusbar_overlay_lyrics_desc"
+            app:title="@string/set_statusbar_overlay_lyrics" />
 
     </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
 

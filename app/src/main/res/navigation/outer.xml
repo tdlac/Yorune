@@ -121,7 +121,16 @@
         <action
             android:id="@+id/floating_lyrics_style_settings"
             app:destination="@id/floating_lyrics_style_dialog" />
+        <action
+            android:id="@+id/subtitle_ai_settings"
+            app:destination="@id/subtitle_ai_settings_fragment" />
     </fragment>
+
+    <fragment
+        android:id="@+id/subtitle_ai_settings_fragment"
+        android:name="org.oxycblt.auxio.settings.lyrics.SubtitleAiSettingsFragment"
+        android:label="subtitle_ai_settings_fragment"
+        tools:layout="@layout/fragment_subtitle_ai_settings" />
 
     <fragment
         android:id="@+id/data_preferences_fragment"

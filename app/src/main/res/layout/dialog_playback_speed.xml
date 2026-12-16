@@ -1,0 +1,281 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@android:color/transparent">
+
+    <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:cardBackgroundColor="?attr/colorSurfaceContainer"
+        app:cardCornerRadius="@dimen/token_radius_modal"
+        app:cardElevation="0dp"
+        app:strokeColor="?attr/colorOutlineVariant"
+        app:strokeWidth="1dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- 顶栏：标题 + 关闭 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/token_space_xl"
+                android:paddingTop="@dimen/token_space_lg"
+                android:paddingEnd="@dimen/token_space_md"
+                android:paddingBottom="@dimen/token_space_md">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/misans_semibold"
+                    android:text="@string/lbl_playback_speed"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="@dimen/token_text_title_md" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/speed_close_btn"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:contentDescription="@string/lbl_close"
+                    app:icon="@drawable/ic_close_24"
+                    app:iconTint="?attr/colorOnSurfaceVariant" />
+
+            </LinearLayout>
+
+            <com.google.android.material.divider.MaterialDivider
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/token_divider_height"
+                app:dividerColor="?attr/colorOutlineVariant" />
+
+            <!-- 内容区 -->
+            <androidx.core.widget.NestedScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="@dimen/token_space_xl"
+                    android:paddingVertical="@dimen/token_space_lg">
+
+                    <!-- 当前倍速大号数值卡 -->
+                    <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+                        app:cardCornerRadius="@dimen/token_radius_md"
+                        app:cardElevation="0dp"
+                        app:strokeColor="?attr/colorOutlineVariant"
+                        app:strokeWidth="1dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:paddingVertical="@dimen/token_space_lg">
+
+                            <TextView
+                                android:id="@+id/speed_value_text"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="@font/misans_semibold"
+                                android:fontFeatureSettings="tnum"
+                                android:textColor="?attr/colorPrimary"
+                                android:textSize="32sp"
+                                tools:text="1.00×" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="@string/lbl_playback_speed_hint"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="@dimen/token_text_caption" />
+
+                        </LinearLayout>
+
+                    </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+                    <!-- 精细调节滑杆 -->
+                    <com.google.android.material.slider.Slider
+                        android:id="@+id/speed_slider"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/token_space_lg"
+                        android:contentDescription="@string/lbl_playback_speed"
+                        android:stepSize="0.05"
+                        android:value="1.0"
+                        android:valueFrom="0.5"
+                        android:valueTo="2.0" />
+
+                    <!-- 快捷倍速胶囊 -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/token_space_sm"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/speed_preset_075"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_marginEnd="4dp"
+                            android:layout_weight="1"
+                            android:fontFamily="@font/misans_semibold"
+                            android:fontFeatureSettings="tnum"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:paddingLeft="0dp"
+                            android:paddingRight="0dp"
+                            android:paddingStart="0dp"
+                            android:paddingEnd="0dp"
+                            android:singleLine="true"
+                            android:text="0.75×"
+                            android:textSize="@dimen/token_text_overline"
+                            app:cornerRadius="@dimen/token_radius_pill" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/speed_preset_100"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_marginEnd="4dp"
+                            android:layout_weight="1"
+                            android:fontFamily="@font/misans_semibold"
+                            android:fontFeatureSettings="tnum"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:paddingLeft="0dp"
+                            android:paddingRight="0dp"
+                            android:paddingStart="0dp"
+                            android:paddingEnd="0dp"
+                            android:singleLine="true"
+                            android:text="1.0×"
+                            android:textSize="@dimen/token_text_overline"
+                            app:cornerRadius="@dimen/token_radius_pill" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/speed_preset_125"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_marginEnd="4dp"
+                            android:layout_weight="1"
+                            android:fontFamily="@font/misans_semibold"
+                            android:fontFeatureSettings="tnum"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:paddingLeft="0dp"
+                            android:paddingRight="0dp"
+                            android:paddingStart="0dp"
+                            android:paddingEnd="0dp"
+                            android:singleLine="true"
+                            android:text="1.25×"
+                            android:textSize="@dimen/token_text_overline"
+                            app:cornerRadius="@dimen/token_radius_pill" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/speed_preset_150"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_marginEnd="4dp"
+                            android:layout_weight="1"
+                            android:fontFamily="@font/misans_semibold"
+                            android:fontFeatureSettings="tnum"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:paddingLeft="0dp"
+                            android:paddingRight="0dp"
+                            android:paddingStart="0dp"
+                            android:paddingEnd="0dp"
+                            android:singleLine="true"
+                            android:text="1.5×"
+                            android:textSize="@dimen/token_text_overline"
+                            app:cornerRadius="@dimen/token_radius_pill" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/speed_preset_200"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_height="36dp"
+                            android:layout_weight="1"
+                            android:fontFamily="@font/misans_semibold"
+                            android:fontFeatureSettings="tnum"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:paddingLeft="0dp"
+                            android:paddingRight="0dp"
+                            android:paddingStart="0dp"
+                            android:paddingEnd="0dp"
+                            android:singleLine="true"
+                            android:text="2.0×"
+                            android:textSize="@dimen/token_text_overline"
+                            app:cornerRadius="@dimen/token_radius_pill" />
+
+                    </LinearLayout>
+
+                </LinearLayout>
+
+            </androidx.core.widget.NestedScrollView>
+
+            <com.google.android.material.divider.MaterialDivider
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/token_divider_height"
+                app:dividerColor="?attr/colorOutlineVariant" />
+
+            <!-- 底栏：重置 + 完成 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="end|center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="@dimen/token_space_xl"
+                android:paddingVertical="@dimen/token_space_md">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/speed_reset_btn"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="@dimen/token_space_sm"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/lbl_reset"
+                    app:cornerRadius="@dimen/token_radius_pill" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/speed_done_btn"
+                    style="@style/Widget.Material3.Button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/lbl_done"
+                    app:cornerRadius="@dimen/token_radius_pill" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+    </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+</FrameLayout>

@@ -35,12 +35,14 @@ import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.DialogAlbumDetailBinding
 import org.oxycblt.auxio.list.sort.SortBasis
 import org.oxycblt.auxio.music.MusicRepository
+import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
 import org.oxycblt.auxio.playback.formatDurationMs
 import org.oxycblt.auxio.review.ReviewCard
 import org.oxycblt.auxio.review.ReviewKeys
 import org.oxycblt.auxio.review.ReviewStore
 import org.oxycblt.auxio.ui.ViewBindingMaterialDialogFragment
+import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.getSystemServiceCompat
 import org.oxycblt.auxio.util.showToast
 import org.oxycblt.auxio.webdav.GenreSplitter
@@ -63,6 +65,10 @@ class AlbumDetailDialog : ViewBindingMaterialDialogFragment<DialogAlbumDetailBin
 
     @Inject lateinit var reviewStore: ReviewStore
 
+    @Inject lateinit var customTagStore: CustomTagStore
+
+    private var currentAlbum: Album? = null
+
     override fun onCreateBinding(inflater: LayoutInflater) =
         DialogAlbumDetailBinding.inflate(inflater)
 
@@ -79,7 +85,11 @@ class AlbumDetailDialog : ViewBindingMaterialDialogFragment<DialogAlbumDetailBin
             findNavController().navigateUp()
             return
         }
+        currentAlbum = album
         updateAlbum(album)
+        collectImmediately(customTagStore.tags) {
+            currentAlbum?.let { album -> bindGenreTags(album) }
+        }
     }
 
     private fun updateAlbum(album: Album) {
@@ -137,22 +147,8 @@ class AlbumDetailDialog : ViewBindingMaterialDialogFragment<DialogAlbumDetailBin
             binding.rowCircle.isVisible = false
         }
 
-        // Genre: the DLsite record's own categories first (what the store classified the work
-        // as), the tracks' genre tags only when the record carries none.
-        val tagGenre = album.songs.flatMap { it.genres }.distinctBy { it.uid }.resolveNames(context)
-        val genre =
-            meta
-                ?.genres
-                ?.flatMap { GenreSplitter.split(it) }
-                ?.distinct()
-                ?.joinToString(" · ")
-                ?.takeIf { it.isNotBlank() } ?: tagGenre
-        if (genre.isNotBlank()) {
-            binding.rowGenre.isVisible = true
-            binding.textGenre.text = genre
-        } else {
-            binding.rowGenre.isVisible = false
-        }
+        // Genres & tags: same editable chip UI as the song properties dialog.
+        bindGenreTags(album)
 
         // Release date: DLsite record first (it carries the day), tag date as fallback.
         val release = SortBasis.displayStoreDate(SortBasis.releaseDateOf(context, album))
@@ -190,6 +186,40 @@ class AlbumDetailDialog : ViewBindingMaterialDialogFragment<DialogAlbumDetailBin
             DoujinAggregator.displayName(album, context),
             this,
         )
+    }
+
+    /** 专辑默认标签：商店分类优先，没有则汇总该专辑下所有曲目的标签。 */
+    private fun defaultTagsFor(album: Album): List<String> {
+        val context = requireContext()
+        val metaGenres =
+            DoujinAggregator.metaOf(album)
+                ?.genres
+                ?.flatMap { GenreSplitter.split(it) }
+                .orEmpty()
+        if (metaGenres.isNotEmpty()) return CustomTagStore.normalizeTags(metaGenres)
+
+        val songGenres =
+            album.songs.flatMap { song ->
+                if (song.genres.isNotEmpty()) {
+                    song.genres.flatMap { GenreSplitter.split(it.name.resolve(context)) }
+                } else if (song is WebDavSong && !song.genre.isNullOrBlank()) {
+                    GenreSplitter.split(song.genre)
+                } else {
+                    emptyList()
+                }
+            }
+        return CustomTagStore.normalizeTags(songGenres)
+    }
+
+    /** 与曲目属性共用同一套渲染与编辑逻辑，只是持久化键换成专辑 UID。 */
+    private fun bindGenreTags(album: Album) {
+        val binding = binding ?: return
+        CustomTagEditor(
+            fragment = this,
+            store = customTagStore,
+            key = customTagStore.keyFor(album),
+            defaultTags = { defaultTagsFor(album) },
+        ).bind(binding.labelGenreCount, binding.btnEditGenres, binding.chipGroupGenres)
     }
 
     private fun copyToClipboard(label: String, text: String) {

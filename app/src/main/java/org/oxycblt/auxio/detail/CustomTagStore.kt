@@ -36,14 +36,16 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Song
 import timber.log.Timber as L
 
 /**
- * 持久化用户为单曲自定义的流派与标签列表（支持本地与云盘曲目，不依赖写回音频文件）。
+ * 持久化用户为单曲或专辑自定义的流派与标签列表（支持本地与云盘内容，不依赖写回音频文件）。
  *
- * 未自定义过的曲目在映射中不存在（返回 null），界面直接展示 DLsite / 音频标签默认流派；
+ * 未自定义过的条目在映射中不存在（返回 null），界面直接展示 DLsite / 音频标签默认流派；
  * 一旦用户添加、修改或删除，即以自定义列表覆盖展示，支持随时一键「恢复默认」。
+ * 专辑级覆盖同时作为该专辑下曲目（没有曲目级覆盖时）的默认标签来源。
  */
 @Singleton
 class CustomTagStore @Inject constructor(@ApplicationContext private val context: Context) {
@@ -62,6 +64,8 @@ class CustomTagStore @Inject constructor(@ApplicationContext private val context
     }
 
     fun keyFor(song: Song): String = "s:${song.uid}"
+
+    fun keyFor(album: Album): String = "a:${album.uid}"
 
     fun peekOverride(key: String): List<String>? = _tags.value[key]
 

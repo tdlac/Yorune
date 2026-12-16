@@ -204,6 +204,11 @@ constructor(
         rebuildActionButtons()
     }
 
+    /** Rebuilds action buttons after programmatic mutations to [menu]. */
+    fun refreshMenu() {
+        rebuildActionButtons()
+    }
+
     fun setOnMenuItemClickListener(listener: Toolbar.OnMenuItemClickListener?) {
         menuItemClickListener = listener
     }

@@ -525,6 +525,36 @@ constructor(
         writePaid(album, paidJpy, purchaseDate, queue = true)
 
     /**
+     * 更新或清除人工指定的所属系列（`series_override`）。直写本地轻量化索引并刷新内存缓存。
+     *
+     * @param seriesOverride 非空字符串表示手动指定系列名；null 或空白表示清除手动覆盖。
+     */
+    suspend fun updateSeriesOverride(album: Album, seriesOverride: String?): PaidUpdate {
+        val record =
+            when (val read = readRecord(album)) {
+                RecordRead.Missing -> LinkedHashMap()
+                is RecordRead.Found -> read.record.toMutableMap()
+                RecordRead.Unavailable -> return PaidUpdate.Unreachable
+            }
+        val manual =
+            (record["manual_fields"] as? List<*>).orEmpty().map { it.toString() }.toMutableSet()
+        val clean = seriesOverride?.trim().orEmpty()
+        if (clean.isEmpty()) {
+            record.remove("series_override")
+            manual.remove("series_override")
+        } else {
+            record["series_override"] = clean
+            manual.add("series_override")
+        }
+        if (manual.isEmpty()) {
+            record.remove("manual_fields")
+        } else {
+            record["manual_fields"] = manual.toList()
+        }
+        return writeRecord(album, DlsiteRecord.encode(record))
+    }
+
+    /**
      * [queue] 为真时，云盘连不上就把金额先存在手机上（见 [PendingPaidStore]），
      * 补写时（[flushPendingPaid]）必须为假，否则一次失败又入队、循环不出去。
      */
@@ -700,6 +730,7 @@ constructor(
             album.doujinMeta = localMeta
             onPaidSaved?.invoke()
         }
+        SeriesResolver.invalidateCache()
         return PaidUpdate.Saved(localMeta)
     }
 

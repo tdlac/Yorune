@@ -47,6 +47,8 @@ import org.oxycblt.auxio.playback.lyrics.LyricDisplayMode
 import org.oxycblt.auxio.playback.lyrics.LyricLine
 import org.oxycblt.auxio.playback.lyrics.LyricRepository
 import org.oxycblt.auxio.playback.lyrics.ResolvedLyric
+import org.oxycblt.auxio.playback.lyrics.ai.SubtitleTaskManager
+import org.oxycblt.auxio.playback.lyrics.ai.SubtitleTaskState
 import org.oxycblt.auxio.playback.state.DeferredPlayback
 import org.oxycblt.auxio.playback.state.PlaybackCommand
 import org.oxycblt.auxio.playback.state.PlaybackStateManager
@@ -83,7 +85,9 @@ constructor(
     private val commandFactory: PlaybackCommand.Factory,
     private val listSettings: ListSettings,
     private val lyricRepository: LyricRepository,
+    private val subtitleTaskManager: SubtitleTaskManager,
     private val speakerMuteState: SpeakerMuteState,
+    private val sleepTimerState: org.oxycblt.auxio.playback.timer.SleepTimerState,
     private val coverSetter: WebDavCoverSetter,
     private val imageLoader: ImageLoader,
     @ApplicationContext private val context: Context,
@@ -99,6 +103,7 @@ constructor(
     val currentLyricBundle: StateFlow<LyricBundle> = lyricRepository.currentLyricBundle
     val lyricDisplayMode: StateFlow<LyricDisplayMode> = lyricRepository.displayMode
     val resolvedLyric: StateFlow<ResolvedLyric> = lyricRepository.resolvedLyric
+    val subtitleTaskState: StateFlow<SubtitleTaskState> = subtitleTaskManager.state
 
     fun setLyricDisplayMode(mode: LyricDisplayMode) {
         lyricRepository.setDisplayMode(mode)
@@ -110,6 +115,27 @@ constructor(
 
     /** Playback is silenced because the phone's own speaker is the only output available. */
     val isSpeakerMuted: StateFlow<Boolean> = speakerMuteState.muted
+
+    private val _playbackSpeed = MutableStateFlow(playbackSettings.playbackSpeed)
+    /** Current playback speed multiplier (0.5f..2.0f). */
+    val playbackSpeed: StateFlow<Float> = _playbackSpeed
+
+    val sleepTimerConfig: StateFlow<org.oxycblt.auxio.playback.timer.SleepTimerConfig> =
+        sleepTimerState.config
+
+    fun setPlaybackSpeed(speed: Float) {
+        val clamped = speed.coerceIn(0.5f, 2.0f)
+        playbackSettings.playbackSpeed = clamped
+        _playbackSpeed.value = clamped
+    }
+
+    fun quickStartLastSleepTimer(): org.oxycblt.auxio.playback.timer.SleepTimerConfig? {
+        if (sleepTimerState.config.value.isActive) return null
+        return sleepTimerState.quickStartLast(
+            playbackManager.index,
+            playbackManager.queue.map { it.uid },
+        )
+    }
 
     /** Allow the current speaker route to play out loud until the audio route changes again. */
     fun allowSpeakerAudio() {
@@ -336,6 +362,10 @@ constructor(
     override fun onPlaybackAccentChanged() {
         _coverAccentEnabled.value = playbackSettings.coverAccentEnabled
         updateCoverAccent()
+    }
+
+    override fun onPlaybackSpeedChanged() {
+        _playbackSpeed.value = playbackSettings.playbackSpeed
     }
 
     private fun updateCoverAccent(forceReload: Boolean = false) {

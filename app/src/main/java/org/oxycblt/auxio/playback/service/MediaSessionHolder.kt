@@ -31,6 +31,7 @@ import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 import org.oxycblt.auxio.ForegroundListener
 import org.oxycblt.auxio.ForegroundServiceNotification
 import org.oxycblt.auxio.R
@@ -46,6 +47,7 @@ import org.oxycblt.auxio.playback.state.PlaybackStateManager
 import org.oxycblt.auxio.playback.state.Progression
 import org.oxycblt.auxio.playback.state.QueueChange
 import org.oxycblt.auxio.playback.state.RepeatMode
+import org.oxycblt.auxio.privacy.PrivacyStore
 import org.oxycblt.musikr.MusicParent
 import org.oxycblt.musikr.Song
 import timber.log.Timber as L
@@ -66,6 +68,7 @@ private constructor(
     private val mediaSessionInterface: MediaSessionInterface,
     private val lyricRepository: LyricRepository,
     private val playbackSettings: PlaybackSettings,
+    private val privacyStore: PrivacyStore,
 ) : PlaybackStateManager.Listener, ImageSettings.Listener, PlaybackSettings.Listener {
 
     class Factory
@@ -77,6 +80,7 @@ private constructor(
         private val mediaSessionInterface: MediaSessionInterface,
         private val lyricRepository: LyricRepository,
         private val playbackSettings: PlaybackSettings,
+        private val privacyStore: PrivacyStore,
     ) {
         fun create(context: Context, foregroundListener: ForegroundListener) =
             MediaSessionHolder(
@@ -88,8 +92,13 @@ private constructor(
                 mediaSessionInterface,
                 lyricRepository,
                 playbackSettings,
+                privacyStore,
             )
     }
+
+    private val privacyJob = kotlinx.coroutines.Job()
+    private val privacyScope =
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main + privacyJob)
 
     private val mediaSession = MediaSessionCompat(context, context.packageName)
     val token: MediaSessionCompat.Token
@@ -110,6 +119,16 @@ private constructor(
             setQueueTitle(context.getString(R.string.lbl_queue))
             setCallback(mediaSessionInterface)
         }
+        privacyScope.launch {
+            var initialized = false
+            privacyStore.lockscreenPrivacy.collect {
+                if (initialized) {
+                    updateMediaMetadata(playbackManager.currentSong, playbackManager.parent)
+                } else {
+                    initialized = true
+                }
+            }
+        }
     }
 
     fun tryMediaButtonIntent(intent: Intent): Boolean =
@@ -120,6 +139,7 @@ private constructor(
      * the [LyricNotificationManager].
      */
     fun release() {
+        privacyJob.cancel()
         _notification.release()
         bitmapProvider.release()
         playbackManager.removeListener(this)
@@ -286,6 +306,25 @@ private constructor(
             L.d("Adding date information")
             builder.putString(MediaMetadataCompat.METADATA_KEY_DATE, it.toString())
             builder.putLong(MediaMetadataCompat.METADATA_KEY_YEAR, it.year.toLong())
+        }
+
+        if (privacyStore.lockscreenPrivacy.value) {
+            val dummyTitle = context.getString(R.string.lbl_privacy_dummy_title)
+            val dummyArtist = context.getString(R.string.info_app_name)
+            val dummyMetadata =
+                MediaMetadataCompat.Builder()
+                    .putText(MediaMetadataCompat.METADATA_KEY_TITLE, dummyTitle)
+                    .putText(MediaMetadataCompat.METADATA_KEY_DISPLAY_TITLE, dummyTitle)
+                    .putText(MediaMetadataCompat.METADATA_KEY_ARTIST, dummyArtist)
+                    .putText(MediaMetadataCompat.METADATA_KEY_DISPLAY_SUBTITLE, dummyArtist)
+                    .putText(MediaMetadataCompat.METADATA_KEY_ALBUM, "")
+                    .putText(MediaMetadataCompat.METADATA_KEY_DISPLAY_DESCRIPTION, "")
+                    .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, song.durationMs)
+                    .build()
+            mediaSession.setMetadata(dummyMetadata)
+            _notification.updateMetadata(dummyMetadata)
+            foregroundListener.updateForeground(ForegroundListener.Change.MEDIA_SESSION)
+            return
         }
 
         // We are normally supposed to use URIs for album art, but that removes some of the

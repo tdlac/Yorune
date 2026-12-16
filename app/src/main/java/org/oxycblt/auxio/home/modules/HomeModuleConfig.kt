@@ -30,13 +30,16 @@ enum class HomeModuleType(val key: String) {
     CIRCLE("circle"),
     CV("cv"),
     SERIES("series"),
+    GENRE("genre"),
+    LISTEN_LATER("listen_later"),
+    COLLECTION("collection"),
     ;
 
     /** Whether an instance must be bound to one concrete library value. */
     val isParameterized: Boolean
         get() =
             when (this) {
-                CIRCLE, CV, SERIES -> true
+                CIRCLE, CV, SERIES, GENRE, COLLECTION -> true
                 else -> false
             }
 

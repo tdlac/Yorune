@@ -93,6 +93,7 @@ class VideoPlayerDialogFragment : DialogFragment() {
     private var isPlaylistVisible = false
     private var playlistUserToggled = false
     private var resumePositionMs = 0L
+    private var playbackSpeed = 1.0f
 
     private var cloud139Factory: WebDavDataSource.Factory? = null
     private val httpFactories = HashMap<String?, DefaultHttpDataSource.Factory>()
@@ -185,6 +186,7 @@ class VideoPlayerDialogFragment : DialogFragment() {
         }
 
         binding.videoBtnBack.setOnClickListener { dismiss() }
+        binding.videoBtnSpeed.setOnClickListener { cycleVideoSpeed() }
         binding.videoBtnPlaylist.setOnClickListener {
             setPlaylistVisible(!isPlaylistVisible, fromUser = true)
         }
@@ -195,6 +197,7 @@ class VideoPlayerDialogFragment : DialogFragment() {
 
         setupPlaylistPanel()
         initializePlayer()
+        updateSpeedButtonUi()
         updateSortButtonUi()
         updateCurrentVideoUi(scrollToActive = true)
         applyPlaylistVisibility()
@@ -269,6 +272,33 @@ class VideoPlayerDialogFragment : DialogFragment() {
         binding.videoPlaylistList.layoutManager = LinearLayoutManager(requireContext())
         binding.videoPlaylistList.itemAnimator = null
         binding.videoPlaylistList.adapter = adapter
+    }
+
+    private fun cycleVideoSpeed() {
+        val speeds = floatArrayOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
+        val idx = speeds.indexOfFirst { kotlin.math.abs(it - playbackSpeed) < 0.01f }
+        playbackSpeed = speeds[(idx + 1) % speeds.size]
+        player?.setPlaybackSpeed(playbackSpeed)
+        updateSpeedButtonUi()
+        requireContext()
+            .showToast(
+                getString(
+                    R.string.fmt_playback_speed_toast,
+                    org.oxycblt.auxio.playback.PlaybackSpeedDialogFragment.formatPlaybackSpeed(
+                        playbackSpeed
+                    ),
+                )
+            )
+    }
+
+    private fun updateSpeedButtonUi() {
+        val b = _binding ?: return
+        b.videoBtnSpeed.text =
+            org.oxycblt.auxio.playback.PlaybackSpeedDialogFragment.formatPlaybackSpeed(
+                playbackSpeed
+            )
+        val tintColor = if (kotlin.math.abs(playbackSpeed - 1.0f) > 0.01f) 0x55FFFFFF else 0x33FFFFFF
+        b.videoBtnSpeed.backgroundTintList = ColorStateList.valueOf(tintColor)
     }
 
     private fun updateSortButtonUi() {

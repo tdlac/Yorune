@@ -49,7 +49,7 @@ APK 只通过 GitHub Releases 分发；每次发版应一并上传该 tag 的源
 | [Timber](https://github.com/JakeWharton/timber)（5.0.1） | Jake Wharton | 日志 | Apache-2.0 |
 | [FloatingActionButtonSpeedDial](https://github.com/Leinardi/FloatingActionButtonSpeedDial)（3.3.0） | Alessandro Cravotto | 主页浮动操作盘 | Apache-2.0 |
 | [commons-text](https://github.com/apache/commons-text)（1.15.0）+ commons-lang3（3.20.0） | Apache Software Foundation | 模糊搜索 | Apache-2.0 |
-| [Dagger 2 / Hilt](https://github.com/google/dagger)（2.59.2）、[Guava](https://github.com/google/guava)（32.1.3-android）、error_prone_annotations、jspecify | Google | 依赖注入 | Apache-2.0 |
+| [Dagger 2 / Hilt](https://github.com/google/dagger)（2.59.2）、[Guava](https://github.com/google/guava)（33.7.2-android）、error_prone_annotations、jspecify | Google | 依赖注入 | Apache-2.0 |
 | javax.inject / jakarta.inject | Oracle / Eclipse | 注入注解 | Apache-2.0 |
 | jsr305（3.0.2） | FindBugs 项目 | 空值注解 | BSD-3-Clause |
 | checker-qual（3.37.0） | [Checker Framework](https://github.com/typetools/checker-framework) 团队 | 类型检查注解 | MIT / GPL-2.0（含 Classpath Exception）双许可 |
@@ -115,7 +115,7 @@ APK 只通过 GitHub Releases 分发；每次发版应一并上传该 tag 的源
 1. ☑ §3 已填公开仓库 <https://github.com/tdlac/Yorune>；发 Release 时确认源码归档与 APK 使用同一 tag。
 2. ☑ 关于页已新增「链接与反馈」卡片（源码 / 使用说明 / Issue），链接统一集中在 `util/ProjectLinks.kt`；上游 Auxio 链接仅保留为 GPLv3 署名，不再充当本项目源码。
 3. ☑ 包名策略已定：`applicationId` 为 `io.github.tdlac.yorune`，`values/donottranslate.xml` 的 `pkg_authority_cover` 已同步为 `io.github.tdlac.yorune.image.CoverProvider`，不会与上游发生 provider authority 冲突。注意升级用户数据不会自动迁移。
-4. ☑ 使用自己的 `yorune-release.jks` 签名（`keystore.properties` 不入库）；版本为 `1.0.4` / `versionCode 10004`，与上游 75 不冲突。
+4. ☑ 使用自己的 `yorune-release.jks` 签名（`keystore.properties` 不入库）；版本为 `1.1.0` / `versionCode 10100`，与上游 75 不冲突。
 5. ☑ 应用名与图标已改为 Yorune：`rootProject.name`、`info_app_name`、`@mipmap/ic_launcher` 均已切换。
 6. ☑ 按 §8 复核：密钥、APK、`release-page/`、`.agents/`、日志等均未进入 Git 追踪。
 7. ☑ `LICENSES.md` 与 `licenses/` 已随源码入库。

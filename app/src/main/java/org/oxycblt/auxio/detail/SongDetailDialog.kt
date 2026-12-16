@@ -23,18 +23,14 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Build
 import android.os.Bundle
-import android.text.InputType
 import android.text.TextUtils
 import android.text.format.Formatter
 import androidx.transition.AutoTransition
 import androidx.transition.TransitionManager
-import android.util.TypedValue
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
-import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.view.isVisible
@@ -46,9 +42,6 @@ import androidx.navigation.fragment.navArgs
 import com.google.android.material.bottomsheet.BackportBottomSheetBehavior
 import com.google.android.material.bottomsheet.BackportBottomSheetDialog
 import com.google.android.material.card.MaterialCardView
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.textfield.TextInputEditText
-import com.google.android.material.textfield.TextInputLayout
 import dagger.hilt.android.AndroidEntryPoint
 import java.net.URLDecoder
 import javax.inject.Inject
@@ -65,7 +58,6 @@ import org.oxycblt.auxio.review.ReviewKeys
 import org.oxycblt.auxio.review.ReviewStore
 import org.oxycblt.auxio.ui.ViewBindingBottomSheetDialogFragment
 import org.oxycblt.auxio.util.collectImmediately
-import org.oxycblt.auxio.util.getAttrColorCompat
 import org.oxycblt.auxio.util.getSystemServiceCompat
 import org.oxycblt.auxio.util.showToast
 import org.oxycblt.auxio.util.systemBarInsetsCompat
@@ -365,6 +357,8 @@ class SongDetailDialog : ViewBindingBottomSheetDialogFragment<DialogSongDetailBi
 
     private fun defaultTagsFor(song: Song): List<String> {
         val context = requireContext()
+        // 专辑属性里加的标签作为该专辑下所有曲目的默认标签；曲目自己的覆盖仍然优先。
+        val albumTags = customTagStore.peekOverride(customTagStore.keyFor(song.album)).orEmpty()
         val metaGenres =
             DoujinAggregator.metaOf(song.album)
                 ?.genres
@@ -373,17 +367,17 @@ class SongDetailDialog : ViewBindingBottomSheetDialogFragment<DialogSongDetailBi
                 ?.filter { it.isNotEmpty() }
                 ?.distinct()
                 .orEmpty()
-        if (metaGenres.isNotEmpty()) return metaGenres
-
         val songGenres =
-            if (song.genres.isNotEmpty()) {
+            if (metaGenres.isNotEmpty()) {
+                metaGenres
+            } else if (song.genres.isNotEmpty()) {
                 song.genres.flatMap { GenreSplitter.split(it.name.resolve(context)) }
             } else if (song is WebDavSong && !song.genre.isNullOrBlank()) {
                 GenreSplitter.split(song.genre)
             } else {
                 emptyList()
             }
-        return CustomTagStore.normalizeTags(songGenres)
+        return CustomTagStore.normalizeTags(albumTags + songGenres)
     }
 
     private fun effectiveTagsFor(song: Song): List<String> {
@@ -393,198 +387,12 @@ class SongDetailDialog : ViewBindingBottomSheetDialogFragment<DialogSongDetailBi
 
     private fun bindGenreTags(song: Song) {
         val binding = binding ?: return
-        val context = requireContext()
-        val tags = effectiveTagsFor(song)
-
-        binding.labelGenreCount.text =
-            if (tags.isNotEmpty()) {
-                getString(R.string.fmt_props_genres_tags_count, tags.size)
-            } else {
-                getString(R.string.lbl_props_genres_tags)
-            }
-        binding.btnEditGenres.setOnClickListener { showEditAllTagsDialog(song) }
-
-        val group = binding.chipGroupGenres
-        group.removeAllViews()
-        val density = resources.displayMetrics.density
-        val padH = (10 * density).toInt()
-        val padV = (5 * density).toInt()
-
-        for ((index, tag) in tags.withIndex()) {
-            val pill =
-                TextView(context).apply {
-                    text = tag
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                    setTextColor(
-                        context.getAttrColorCompat(
-                            com.google.android.material.R.attr.colorOnSurfaceVariant
-                        )
-                    )
-                    setBackgroundResource(R.drawable.bg_props_tag_chip)
-                    setPadding(padH, padV, padH, padV)
-                    gravity = Gravity.CENTER
-                    isClickable = true
-                    isFocusable = true
-                    setOnClickListener { showEditSingleTagDialog(song, index, tag) }
-                }
-            group.addView(pill)
-        }
-
-        // 末尾内联「+ 添加标签」胶囊，点一下即可快速新增
-        val addPill =
-            TextView(context).apply {
-                text = "+ ${getString(R.string.lbl_props_add_tag)}"
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                setTextColor(context.getAttrColorCompat(androidx.appcompat.R.attr.colorPrimary))
-                setBackgroundResource(R.drawable.bg_props_add_tag_chip)
-                setPadding(padH, padV, padH, padV)
-                gravity = Gravity.CENTER
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { showAddTagDialog(song) }
-            }
-        group.addView(addPill)
-    }
-
-    private fun showAddTagDialog(song: Song) {
-        val context = requireContext()
-        val inputLayout = createTagInputLayout(getString(R.string.hint_props_edit_tags), "")
-        val edit = inputLayout.editText!!
-        MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.lbl_props_add_tag)
-            .setView(wrapDialogInput(inputLayout))
-            .setPositiveButton(R.string.lbl_save) { _, _ ->
-                val added = CustomTagStore.parseInput(edit.text?.toString().orEmpty())
-                if (added.isEmpty()) return@setPositiveButton
-                val merged = CustomTagStore.normalizeTags(effectiveTagsFor(song) + added)
-                val key = customTagStore.keyFor(song)
-                lifecycleScope.launch {
-                    customTagStore.setTags(key, merged)
-                    requireContext().showToast(R.string.msg_props_tags_saved)
-                }
-            }
-            .setNegativeButton(R.string.lbl_cancel, null)
-            .show()
-    }
-
-    private fun showEditSingleTagDialog(song: Song, index: Int, oldTag: String) {
-        val context = requireContext()
-        val inputLayout = createTagInputLayout(getString(R.string.lbl_props_edit_single_tag), oldTag)
-        val edit = inputLayout.editText!!
-        MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.lbl_props_edit_single_tag)
-            .setView(wrapDialogInput(inputLayout))
-            .setPositiveButton(R.string.lbl_save) { _, _ ->
-                val updatedText = edit.text?.toString()?.trim().orEmpty()
-                val nextList = effectiveTagsFor(song).toMutableList()
-                if (index in nextList.indices) {
-                    if (updatedText.isEmpty()) {
-                        nextList.removeAt(index)
-                    } else {
-                        nextList[index] = updatedText
-                    }
-                }
-                val key = customTagStore.keyFor(song)
-                lifecycleScope.launch {
-                    customTagStore.setTags(key, nextList)
-                    requireContext().showToast(R.string.msg_props_tags_saved)
-                }
-            }
-            .setNeutralButton(R.string.lbl_delete) { _, _ ->
-                val nextList = effectiveTagsFor(song).toMutableList()
-                if (index in nextList.indices) {
-                    nextList.removeAt(index)
-                }
-                val key = customTagStore.keyFor(song)
-                lifecycleScope.launch {
-                    customTagStore.setTags(key, nextList)
-                    requireContext().showToast(R.string.msg_props_tags_saved)
-                }
-            }
-            .setNegativeButton(R.string.lbl_cancel, null)
-            .show()
-    }
-
-    private fun showEditAllTagsDialog(song: Song) {
-        val context = requireContext()
-        val key = customTagStore.keyFor(song)
-        val hasOverride = customTagStore.peekOverride(key) != null
-        val initial = effectiveTagsFor(song).joinToString("、")
-        val inputLayout =
-            createTagInputLayout(getString(R.string.hint_props_edit_tags), initial, multiline = true)
-        val edit = inputLayout.editText!!
-
-        val builder =
-            MaterialAlertDialogBuilder(context)
-                .setTitle(R.string.lbl_props_edit_tags_title)
-                .setView(wrapDialogInput(inputLayout))
-                .setPositiveButton(R.string.lbl_save) { _, _ ->
-                    val parsed = CustomTagStore.parseInput(edit.text?.toString().orEmpty())
-                    lifecycleScope.launch {
-                        customTagStore.setTags(key, parsed)
-                        requireContext().showToast(R.string.msg_props_tags_saved)
-                    }
-                }
-                .setNegativeButton(R.string.lbl_cancel, null)
-
-        if (hasOverride) {
-            builder.setNeutralButton(R.string.lbl_props_reset_tags) { _, _ ->
-                lifecycleScope.launch {
-                    customTagStore.clearOverride(key)
-                    requireContext().showToast(R.string.msg_props_tags_reset)
-                }
-            }
-        }
-        builder.show()
-    }
-
-    private fun createTagInputLayout(
-        hint: String,
-        initial: String,
-        multiline: Boolean = false,
-    ): TextInputLayout {
-        val context = requireContext()
-        val edit =
-            TextInputEditText(context).apply {
-                setText(initial)
-                setSelection(initial.length)
-                if (multiline) {
-                    inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-                    minLines = 2
-                    maxLines = 5
-                } else {
-                    inputType = InputType.TYPE_CLASS_TEXT
-                    maxLines = 2
-                }
-            }
-        return TextInputLayout(context).apply {
-            this.hint = hint
-            boxBackgroundMode = TextInputLayout.BOX_BACKGROUND_OUTLINE
-            addView(
-                edit,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ),
-            )
-        }
-    }
-
-    private fun wrapDialogInput(inputLayout: TextInputLayout): View {
-        val density = resources.displayMetrics.density
-        val padH = (20 * density).toInt()
-        val padTop = (12 * density).toInt()
-        return LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(padH, padTop, padH, 0)
-            addView(
-                inputLayout,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                ),
-            )
-        }
+        CustomTagEditor(
+            fragment = this,
+            store = customTagStore,
+            key = customTagStore.keyFor(song),
+            defaultTags = { defaultTagsFor(song) },
+        ).bind(binding.labelGenreCount, binding.btnEditGenres, binding.chipGroupGenres)
     }
 
     private fun rebuildSummaryText(

@@ -22,10 +22,12 @@ package org.oxycblt.auxio.detail
 import android.os.Bundle
 import android.view.MenuItem
 import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.launch
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.FragmentDetailBinding
 import org.oxycblt.auxio.detail.list.ArtistDetailListAdapter
@@ -69,6 +71,7 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
     // as a UID, as that is the only safe way to parcel an artist.
     private val args: ArtistDetailFragmentArgs by navArgs()
     @Inject lateinit var musicRepository: MusicRepository
+    @Inject lateinit var newReleaseTracker: org.oxycblt.auxio.webdav.doujin.NewReleaseTracker
     private val artistListAdapter =
         ArtistDetailListAdapter(this, sortMode = { detailModel.artistSongSort.mode })
     private var tabBar: DetailTabBar? = null
@@ -208,7 +211,53 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
             detailModel.clearArtistGenreFilter()
             return true
         }
+        if (item.itemId == MENU_ID_FOLLOW_RELEASES) {
+            val artist = detailModel.currentArtist.value ?: return true
+            val name = artist.name.resolve(requireContext())
+            val followed =
+                newReleaseTracker.toggleFollow(
+                    name,
+                    org.oxycblt.auxio.webdav.doujin.CreatorKind.CV,
+                )
+            requireContext()
+                .showToast(
+                    getString(
+                        if (followed) R.string.fmt_release_follow_on
+                        else R.string.fmt_release_follow_off,
+                        name,
+                    )
+                )
+            if (followed) {
+                viewLifecycleOwner.lifecycleScope.launch {
+                    newReleaseTracker.checkForNewReleases(notify = false)
+                }
+            }
+            binding?.let { updateFollowReleaseMenu(it, name) }
+            return true
+        }
         return super.onMenuItemClick(item)
+    }
+
+    private fun updateFollowReleaseMenu(binding: FragmentDetailBinding, creatorName: String) {
+        val menu = binding.detailNormalToolbar.menu
+        val following =
+            newReleaseTracker.isFollowing(
+                creatorName,
+                org.oxycblt.auxio.webdav.doujin.CreatorKind.CV,
+            )
+        val item =
+            menu.findItem(MENU_ID_FOLLOW_RELEASES)
+                ?: menu
+                    .add(0, MENU_ID_FOLLOW_RELEASES, 0, R.string.lbl_follow_new_releases)
+                    .apply { setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM) }
+        item.setTitle(
+            if (following) R.string.lbl_following_new_releases else R.string.lbl_follow_new_releases
+        )
+        item.setIcon(
+            if (following) R.drawable.ic_notifications_active_24
+            else R.drawable.ic_notifications_24
+        )
+        binding.detailNormalToolbar.refreshMenu()
     }
 
     private fun updateArtist(artist: Artist?) {
@@ -224,6 +273,7 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
         val context = requireContext()
         val name = artist.name.resolve(context)
         binding.detailNormalToolbar.title = name
+        updateFollowReleaseMenu(binding, name)
         if (binding.detailProfile?.isVisible == true) {
             bindArtistProfile(artist)
         }
@@ -504,9 +554,20 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
                                 .thenBy { it.name }
                         )
                         .map { sStat ->
+                            val orderedWorks = sortSeriesAlbums(sStat.works)
+                            val playable = seriesIndex.deduplicateCanonicalWorks(orderedWorks)
                             DetailProfile.SeriesBlock(
                                 sStat.name,
-                                sortSeriesAlbums(sStat.works).map(::workEntry),
+                                orderedWorks.map(::workEntry),
+                                onPlay =
+                                    if (playable.size >= 2) {
+                                        {
+                                            val songs = playable.flatMap { it.songs }
+                                            if (songs.isNotEmpty()) {
+                                                playbackModel.play(songs)
+                                            }
+                                        }
+                                    } else null,
                             )
                         }
                 entries += stat.works.filter { it.uid !in inSeriesBlock }.map(::workEntry)
@@ -702,6 +763,7 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
     )
 
     private companion object {
+        const val MENU_ID_FOLLOW_RELEASES = 0x7F0A9021
         const val KEY_TAB = "artist.tab"
         const val TAB_WORKS = 0
         const val TAB_INFO = 1

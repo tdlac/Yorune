@@ -17,6 +17,12 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/action_edit_series"
+        android:title="@string/action_edit_series"
+        android:visible="false"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/placeholder"
         android:title=""
         app:showAsAction="never" />

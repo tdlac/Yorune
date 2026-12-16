@@ -61,8 +61,12 @@ class DetailProfile(private val context: Context, private val container: LinearL
         val onClick: (() -> Unit)? = null,
     )
 
-    /** 分组内部的一个系列块：同系列的作品聚在一块底色里，块头写系列名与张数。 */
-    data class SeriesBlock(val name: String, val entries: List<GroupEntry>)
+    /** 分组内部的一个系列块：同系列的作品聚在一块底色里，块头写系列名与张数，可选顺序连播按钮。 */
+    data class SeriesBlock(
+        val name: String,
+        val entries: List<GroupEntry>,
+        val onPlay: (() -> Unit)? = null,
+    )
 
     /** 一个可展开分组：社团或系列。badge 区分种类，meta 写年份跨度， 点组头展开/收起下面的作品行；seriesBlocks 是组内按系列聚色的子块。 */
     data class CollapsibleGroup(
@@ -374,6 +378,16 @@ class DetailProfile(private val context: Context, private val container: LinearL
                     )
                     .apply { marginStart = tiny },
             )
+            block.onPlay?.let { onPlay ->
+                head.addView(
+                    playSeriesActionChip(onPlay),
+                    LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        )
+                        .apply { marginStart = dp(8) },
+                )
+            }
             addView(head)
             for (entry in block.entries) {
                 addView(entryRow(entry.primary, entry.secondary, false, entry.onClick))
@@ -391,8 +405,14 @@ class DetailProfile(private val context: Context, private val container: LinearL
      * 分组标题：比区块标题低一级，左边一条竖线说明「下面几行属于这一组」。
      *
      * @param onClick 非空时整行可点，用来把系列名或专辑名本身也变成入口。
+     * @param onPlay 非空时在右侧提供克制的主色顺序连播按钮。
      */
-    fun addGroupHeading(title: String, meta: String? = null, onClick: (() -> Unit)? = null) {
+    fun addGroupHeading(
+        title: String,
+        meta: String? = null,
+        onClick: (() -> Unit)? = null,
+        onPlay: (() -> Unit)? = null,
+    ) {
         val row =
             LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -429,6 +449,16 @@ class DetailProfile(private val context: Context, private val container: LinearL
         if (!meta.isNullOrBlank()) {
             row.addView(text(meta, colorAttr = MaterialR.attr.colorOutline, maxLines = 1))
         }
+        if (onPlay != null) {
+            row.addView(
+                playSeriesActionChip(onPlay),
+                LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    )
+                    .apply { marginStart = dp(8) },
+            )
+        }
         if (onClick != null) {
             row.isClickable = true
             row.background = ripple()
@@ -436,6 +466,30 @@ class DetailProfile(private val context: Context, private val container: LinearL
         }
         container.addView(row)
     }
+
+    private fun playSeriesActionChip(onPlay: () -> Unit): View =
+        text(
+                context.getString(R.string.action_play_series),
+                colorAttr = AppCompatR.attr.colorPrimary,
+                appearanceRes = R.style.TextAppearance_Auxio_LabelSmall,
+                maxLines = 1,
+            )
+            .apply {
+                background =
+                    GradientDrawable().apply {
+                        setColor(
+                            context
+                                .getAttrColorCompat(MaterialR.attr.colorPrimaryContainer)
+                                .defaultColor
+                        )
+                        cornerRadius = dp(999).toFloat()
+                    }
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+                isClickable = true
+                isFocusable = true
+                contentDescription = context.getString(R.string.action_play_series)
+                setOnClickListener { onPlay() }
+            }
 
     /** 标签云：十几个社团或 CV 不再一人一行，计数直接写进标签。 */
     fun addTags(tags: List<Tag>) {

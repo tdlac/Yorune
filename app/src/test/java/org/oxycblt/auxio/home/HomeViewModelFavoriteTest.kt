@@ -242,6 +242,8 @@ class HomeViewModelFavoriteTest {
                 bookmarkStore = bookmarkStore,
                 musicRepository = musicRepository,
                 homeGeneratorFactory = generatorFactory,
+                privacyStore = mockk(relaxed = true),
+                workCollectionStore = mockk(relaxed = true),
             )
         viewModelStore.put("home", model)
         return model

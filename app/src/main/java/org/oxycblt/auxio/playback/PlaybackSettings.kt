@@ -105,6 +105,8 @@ interface PlaybackSettings : Settings<PlaybackSettings.Listener> {
     var notificationStatusbarBroadcast: Boolean
     /** How multilingual lyric tracks are displayed when multiple sidecar files exist. */
     var lyricDisplayMode: LyricDisplayMode
+    /** Playback speed multiplier (0.5f..2.0f). */
+    var playbackSpeed: Float
 
     interface Listener {
         /** Called when one of the ReplayGain configurations have changed. */
@@ -133,6 +135,9 @@ interface PlaybackSettings : Settings<PlaybackSettings.Listener> {
 
         /** Called when [lyricDisplayMode] has changed. */
         fun onLyricDisplayModeChanged() {}
+
+        /** Called when [playbackSpeed] has changed. */
+        fun onPlaybackSpeedChanged() {}
     }
 }
 
@@ -563,11 +568,25 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
                 L.d("Dispatching lyric display mode change")
                 listener.onLyricDisplayModeChanged()
             }
+            KEY_PLAYBACK_SPEED -> {
+                L.d("Dispatching playback speed change")
+                listener.onPlaybackSpeedChanged()
+            }
         }
     }
+
+    override var playbackSpeed: Float
+        get() = sharedPreferences.getFloat(KEY_PLAYBACK_SPEED, 1.0f).coerceIn(0.5f, 2.0f)
+        set(value) {
+            sharedPreferences.edit {
+                putFloat(KEY_PLAYBACK_SPEED, value.coerceIn(0.5f, 2.0f))
+                apply()
+            }
+        }
 
     private companion object {
         const val OLD_KEY_LIB_MUSIC_PLAYBACK_MODE = "auxio_library_playback_mode"
         const val OLD_KEY_DETAIL_MUSIC_PLAYBACK_MODE = "auxio_detail_playback_mode"
+        const val KEY_PLAYBACK_SPEED = "yorune_playback_speed"
     }
 }

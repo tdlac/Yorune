@@ -18,6 +18,53 @@
  
 package org.oxycblt.auxio.playback.equalizer
 
+import kotlin.math.ln
+import kotlin.math.roundToInt
+import org.oxycblt.auxio.R
+
+/**
+ * Curated ASMR / voice-oriented equalizer presets defined on a 5-point anchor curve
+ * (60 Hz, 230 Hz, 910 Hz, 3.6 kHz, 14 kHz) in millibels, interpolated in log-frequency space
+ * so they map cleanly onto any device's band layout (5-band, 7-band, 10-band, etc.).
+ */
+enum class AsmrEqualizerPreset(
+    val id: String,
+    val labelRes: Int,
+    private val anchorMillibels: IntArray,
+) {
+    /** Gentle warmth and intimate mid-high presence for close whisper tracks. */
+    WHISPER("whisper", R.string.lbl_eq_asmr_whisper, intArrayOf(-200, 100, 300, 400, 200)),
+    /** Crisp vocal clarity with reduced low-end rumble. */
+    CLEAR("clear", R.string.lbl_eq_asmr_clear, intArrayOf(-300, -100, 200, 450, 300)),
+    /** Softened highs to tame sibilance during close ear-cleaning / licking. */
+    SOFT("soft", R.string.lbl_eq_asmr_soft, intArrayOf(100, 200, 0, -250, -400)),
+    /** Warm, cozy bedtime profile with mellow upper frequencies. */
+    RELAX("relax", R.string.lbl_eq_asmr_relax, intArrayOf(250, 200, -100, -300, -350)),
+    /** Centered voice focus that trims sub-bass and excess air. */
+    FOCUS("focus", R.string.lbl_eq_asmr_focus, intArrayOf(-400, 0, 350, 250, -200));
+
+    fun levelForHz(centerHz: Int): Int {
+        val hz = centerHz.coerceAtLeast(20)
+        if (hz <= ANCHOR_HZ.first()) return anchorMillibels.first()
+        if (hz >= ANCHOR_HZ.last()) return anchorMillibels.last()
+        for (i in 0 until ANCHOR_HZ.lastIndex) {
+            val lo = ANCHOR_HZ[i]
+            val hi = ANCHOR_HZ[i + 1]
+            if (hz in lo..hi) {
+                val t = (ln(hz.toDouble()) - ln(lo.toDouble())) / (ln(hi.toDouble()) - ln(lo.toDouble()))
+                return (anchorMillibels[i] + t * (anchorMillibels[i + 1] - anchorMillibels[i])).roundToInt()
+            }
+        }
+        return 0
+    }
+
+    companion object {
+        private val ANCHOR_HZ = intArrayOf(60, 230, 910, 3600, 14000)
+
+        fun fromId(id: String?): AsmrEqualizerPreset? = entries.firstOrNull { it.id == id }
+    }
+}
+
 /**
  * Equalizer settings that survive being moved between audio outputs.
  *
@@ -27,8 +74,10 @@ package org.oxycblt.auxio.playback.equalizer
  */
 data class EqualizerConfig(
     val enabled: Boolean = false,
-    /** Index of the selected device preset, or null if the bands were adjusted by hand. */
+    /** Index of the selected device preset, or null if the bands were adjusted by hand or ASMR preset. */
     val presetIndex: Int? = null,
+    /** ID of the selected built-in ASMR preset, or null if not active. */
+    val asmrPresetId: String? = null,
     /** Center frequency in Hz mapped to band level in millibels. */
     val levels: Map<Int, Int> = emptyMap(),
 ) {
@@ -40,6 +89,7 @@ data class EqualizerConfig(
         append(KEY_VERSION).append('=').append(VERSION).append('\n')
         append(KEY_ENABLED).append('=').append(if (enabled) "1" else "0").append('\n')
         append(KEY_PRESET).append('=').append(presetIndex?.toString().orEmpty()).append('\n')
+        append(KEY_ASMR_PRESET).append('=').append(asmrPresetId.orEmpty()).append('\n')
         append(KEY_BANDS).append('=')
         levels
             .filterKeys { it > 0 }
@@ -53,6 +103,7 @@ data class EqualizerConfig(
         private const val KEY_VERSION = "v"
         private const val KEY_ENABLED = "e"
         private const val KEY_PRESET = "p"
+        private const val KEY_ASMR_PRESET = "a"
         private const val KEY_BANDS = "b"
 
         fun decode(encoded: String?): EqualizerConfig {
@@ -62,6 +113,7 @@ data class EqualizerConfig(
 
             var enabled = false
             var presetIndex: Int? = null
+            var asmrPresetId: String? = null
             var levels: Map<Int, Int> = emptyMap()
 
             encoded.lineSequence().forEach { line ->
@@ -71,11 +123,12 @@ data class EqualizerConfig(
                 when (line.substring(0, separator)) {
                     KEY_ENABLED -> enabled = value == "1" || value.equals("true", ignoreCase = true)
                     KEY_PRESET -> presetIndex = value.toIntOrNull()?.takeIf { it >= 0 }
+                    KEY_ASMR_PRESET -> asmrPresetId = AsmrEqualizerPreset.fromId(value.trim())?.id
                     KEY_BANDS -> levels = decodeLevels(value)
                 }
             }
 
-            return EqualizerConfig(enabled, presetIndex, levels)
+            return EqualizerConfig(enabled, presetIndex, asmrPresetId, levels)
         }
 
         private fun decodeLevels(encoded: String): Map<Int, Int> {

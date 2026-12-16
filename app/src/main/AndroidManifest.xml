@@ -55,11 +55,9 @@
 
             <intent-filter>
                 <!-- Expose that we are a music player. -->
-                <action android:name="android.intent.action.MAIN" />
                 <action android:name="android.intent.action.MUSIC_PLAYER" />
 
                 <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.APP_MUSIC" />
             </intent-filter>
 
@@ -85,6 +83,58 @@
             </intent-filter>
         </activity>
 
+        <activity-alias
+            android:name=".LauncherDefault"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherCloud"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_cloud"
+            android:roundIcon="@drawable/ic_launcher_cloud"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherPastel"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_pastel"
+            android:roundIcon="@drawable/ic_launcher_pastel"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".LauncherRhythm"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher_rhythm"
+            android:roundIcon="@drawable/ic_launcher_rhythm"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
 
         <!--
         Service handling music playback, system components, and state saving.
@@ -109,6 +159,16 @@
             android:name=".webdav.WebDavDownloadService"
             android:foregroundServiceType="dataSync"
             android:exported="false" />
+
+        <service
+            android:name=".playback.reminder.ResumeReminderJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
+            android:name=".webdav.doujin.NewReleaseCheckJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!--
         Expose Auxio's cover data to the android system

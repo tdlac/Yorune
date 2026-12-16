@@ -33,6 +33,8 @@ class EqualizerViewModel @Inject constructor(private val controller: EqualizerCo
 
     fun selectPreset(index: Int) = controller.selectPreset(index)
 
+    fun selectAsmrPreset(preset: AsmrEqualizerPreset) = controller.selectAsmrPreset(preset)
+
     fun setBandLevel(bandIndex: Int, level: Int) = controller.setBandLevel(bandIndex, level)
 
     fun reset() = controller.reset()

@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@android:color/transparent">
+
+    <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:cardBackgroundColor="?attr/colorSurfaceContainer"
+        app:cardCornerRadius="@dimen/token_radius_modal"
+        app:cardElevation="0dp"
+        app:strokeColor="?attr/colorOutlineVariant"
+        app:strokeWidth="1dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- 顶栏 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/token_space_xl"
+                android:paddingTop="@dimen/token_space_lg"
+                android:paddingEnd="@dimen/token_space_md"
+                android:paddingBottom="@dimen/token_space_md">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/misans_semibold"
+                    android:text="@string/lbl_new_release_notifications"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="@dimen/token_text_title_md" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/release_close_btn"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:contentDescription="@string/lbl_close"
+                    app:icon="@drawable/ic_close_24"
+                    app:iconTint="?attr/colorOnSurfaceVariant" />
+
+            </LinearLayout>
+
+            <com.google.android.material.divider.MaterialDivider
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/token_divider_height"
+                app:dividerColor="?attr/colorOutlineVariant" />
+
+            <androidx.core.widget.NestedScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="@dimen/token_space_xl"
+                    android:paddingVertical="@dimen/token_space_lg">
+
+                    <!-- 深夜通知开关 -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/lbl_new_release_late_night"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="@dimen/token_text_body" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="@string/lbl_new_release_late_night_desc"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="@dimen/token_text_caption" />
+
+                        </LinearLayout>
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/release_late_night_switch"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="@dimen/token_space_sm" />
+
+                    </LinearLayout>
+
+                    <com.google.android.material.divider.MaterialDivider
+                        android:layout_width="match_parent"
+                        android:layout_height="@dimen/token_divider_height"
+                        android:layout_marginVertical="@dimen/token_space_md"
+                        app:dividerColor="?attr/colorOutlineVariant" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/misans_semibold"
+                        android:text="@string/lbl_followed_creators"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="@dimen/token_text_body_sm" />
+
+                    <TextView
+                        android:id="@+id/release_creators_empty"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/token_space_xs"
+                        android:text="@string/msg_followed_creators_empty"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="@dimen/token_text_caption"
+                        android:visibility="gone" />
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/release_creators_chips"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/token_space_sm" />
+
+                    <com.google.android.material.divider.MaterialDivider
+                        android:layout_width="match_parent"
+                        android:layout_height="@dimen/token_divider_height"
+                        android:layout_marginVertical="@dimen/token_space_md"
+                        app:dividerColor="?attr/colorOutlineVariant" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/misans_semibold"
+                        android:text="@string/lbl_discovered_new_releases"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="@dimen/token_text_body_sm" />
+
+                    <TextView
+                        android:id="@+id/release_items_empty"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/token_space_xs"
+                        android:text="@string/msg_new_releases_empty"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="@dimen/token_text_caption" />
+
+                    <LinearLayout
+                        android:id="@+id/release_items_container"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/token_space_sm"
+                        android:orientation="vertical" />
+
+                </LinearLayout>
+
+            </androidx.core.widget.NestedScrollView>
+
+            <com.google.android.material.divider.MaterialDivider
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/token_divider_height"
+                app:dividerColor="?attr/colorOutlineVariant" />
+
+            <!-- 底栏 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="end|center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="@dimen/token_space_xl"
+                android:paddingVertical="@dimen/token_space_md">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/release_close_footer_btn"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="@dimen/token_space_sm"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/lbl_close"
+                    app:cornerRadius="@dimen/token_radius_pill" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/release_check_now_btn"
+                    style="@style/Widget.Material3.Button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/lbl_check_new_releases_now"
+                    app:cornerRadius="@dimen/token_radius_pill" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+    </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+</FrameLayout>

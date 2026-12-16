@@ -28,6 +28,8 @@ import org.oxycblt.auxio.R
 import org.oxycblt.auxio.playback.PlaybackSettings
 import org.oxycblt.auxio.playback.lyrics.FloatingLyricsManager
 import org.oxycblt.auxio.playback.lyrics.FloatingLyricsStyle
+import org.oxycblt.auxio.playback.lyrics.StatusBarLyricsManager
+import org.oxycblt.auxio.playback.lyrics.StatusBarLyricsStyleDialog
 import org.oxycblt.auxio.settings.BasePreferenceFragment
 import org.oxycblt.auxio.settings.ui.BodyClickSwitchPreference
 import org.oxycblt.auxio.util.navigateSafe
@@ -41,6 +43,7 @@ import timber.log.Timber as L
 @AndroidEntryPoint
 class LyricsPreferenceFragment : BasePreferenceFragment(R.xml.preferences_lyrics) {
     @Inject lateinit var floatingLyricsManager: FloatingLyricsManager
+    @Inject lateinit var statusBarLyricsManager: StatusBarLyricsManager
     @Inject lateinit var playbackSettings: PlaybackSettings
 
     // 样式弹窗是 dialog destination，底下的本页不会重新 resume，只看 onResume 会一直显示旧值。
@@ -71,6 +74,38 @@ class LyricsPreferenceFragment : BasePreferenceFragment(R.xml.preferences_lyrics
                 findNavController()
                     .navigateSafe(LyricsPreferenceFragmentDirections.floatingLyricsStyleSettings())
             }
+        } else if (preference.key == getString(R.string.set_key_statusbar_overlay_lyrics)) {
+            val switchPref = preference as? BodyClickSwitchPreference ?: return
+            switchPref.onPreferenceChangeListener =
+                Preference.OnPreferenceChangeListener { _, newValue ->
+                    val enabling = newValue as? Boolean ?: false
+                    if (enabling && !statusBarLyricsManager.canDrawOverlays()) {
+                        statusBarLyricsManager.requestOverlayPermission(requireContext())
+                        false
+                    } else {
+                        statusBarLyricsManager.attach()
+                        true
+                    }
+                }
+            switchPref.onBodyClick = {
+                if (!statusBarLyricsManager.canDrawOverlays()) {
+                    statusBarLyricsManager.requestOverlayPermission(requireContext())
+                } else if (
+                    childFragmentManager.findFragmentByTag(StatusBarLyricsStyleDialog.TAG) == null
+                ) {
+                    statusBarLyricsManager.attach()
+                    StatusBarLyricsStyleDialog.newInstance()
+                        .show(childFragmentManager, StatusBarLyricsStyleDialog.TAG)
+                }
+            }
+        } else if (preference.key == getString(R.string.set_key_subtitle_ai)) {
+            preference.onPreferenceClickListener =
+                Preference.OnPreferenceClickListener {
+                    L.d("Navigating to subtitle AI settings fragment")
+                    findNavController()
+                        .navigateSafe(LyricsPreferenceFragmentDirections.subtitleAiSettings())
+                    true
+                }
         }
     }
 

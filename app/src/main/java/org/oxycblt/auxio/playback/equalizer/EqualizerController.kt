@@ -45,6 +45,7 @@ data class EqualizerState(
     val unsupported: Boolean = false,
     val enabled: Boolean = false,
     val presetIndex: Int? = null,
+    val asmrPresetId: String? = null,
     val presetNames: List<String> = emptyList(),
     val bands: List<EqualizerBand> = emptyList(),
 )
@@ -143,7 +144,31 @@ class EqualizerController @Inject constructor(@ApplicationContext context: Conte
             config.copy(
                 enabled = true,
                 presetIndex = index,
+                asmrPresetId = null,
                 levels = readBands(eq)?.associate { it.centerHz to it.level } ?: config.levels,
+            )
+        persist()
+        publish(eq)
+    }
+
+    @Synchronized
+    fun selectAsmrPreset(preset: AsmrEqualizerPreset) {
+        val eq = equalizer ?: return
+        val bands = readBands(eq) ?: return
+        val newLevels = mutableMapOf<Int, Int>()
+        bands.forEach { band ->
+            val target = preset.levelForHz(band.centerHz).coerceIn(band.levelMin, band.levelMax)
+            runCatching { eq.setBandLevel(band.index.toShort(), target.toShort()) }
+                .onFailure { L.e(it, "Unable to apply ASMR preset band ${band.index}") }
+            newLevels[band.centerHz] = target
+        }
+        runCatching { eq.setEnabled(true) }
+        config =
+            config.copy(
+                enabled = true,
+                presetIndex = null,
+                asmrPresetId = preset.id,
+                levels = newLevels,
             )
         persist()
         publish(eq)
@@ -165,6 +190,7 @@ class EqualizerController @Inject constructor(@ApplicationContext context: Conte
             config.copy(
                 enabled = true,
                 presetIndex = null,
+                asmrPresetId = null,
                 levels =
                     bands.associate {
                         it.centerHz to if (it.index == bandIndex) clamped else it.level
@@ -181,7 +207,12 @@ class EqualizerController @Inject constructor(@ApplicationContext context: Conte
         val bands = readBands(eq) ?: return
 
         bands.forEach { band -> runCatching { eq.setBandLevel(band.index.toShort(), 0) } }
-        config = config.copy(presetIndex = null, levels = bands.associate { it.centerHz to 0 })
+        config =
+            config.copy(
+                presetIndex = null,
+                asmrPresetId = null,
+                levels = bands.associate { it.centerHz to 0 },
+            )
         persist()
         publish(eq)
     }
@@ -261,6 +292,7 @@ class EqualizerController @Inject constructor(@ApplicationContext context: Conte
                 attached = true,
                 enabled = config.enabled,
                 presetIndex = config.presetIndex,
+                asmrPresetId = config.asmrPresetId,
                 presetNames = readPresetNames(eq),
                 bands = bands,
             )

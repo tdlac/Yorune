@@ -69,6 +69,24 @@
                     tools:text="特典PV.mp4" />
 
                 <com.google.android.material.button.MaterialButton
+                    android:id="@+id/video_btn_speed"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:fontFamily="@font/misans_semibold"
+                    android:fontFeatureSettings="tnum"
+                    android:minWidth="0dp"
+                    android:minHeight="40dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="1.0×"
+                    android:textColor="@android:color/white"
+                    android:textSize="13sp"
+                    app:backgroundTint="#33FFFFFF"
+                    app:cornerRadius="20dp" />
+
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/video_btn_playlist"
                     style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="wrap_content"

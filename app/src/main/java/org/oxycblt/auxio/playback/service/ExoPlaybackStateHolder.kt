@@ -99,6 +99,7 @@ class ExoPlaybackStateHolder(
     private val speakerMuteState: SpeakerMuteState,
     private val equalizerController: EqualizerController,
     private val workProgress: WorkProgressStore,
+    private val audioClipStore: org.oxycblt.auxio.playback.clip.AudioClipStore,
 ) :
     PlaybackStateHolder,
     Player.Listener,
@@ -116,6 +117,7 @@ class ExoPlaybackStateHolder(
     private var fetchLyricJob: Job? = null
     private var prefetchLyricJob: Job? = null
     private var lyricTimerJob: Job? = null
+    private var clipMonitorJob: Job? = null
     private var currentLyric: Lyric = Lyric()
     private var currentSongUid: org.oxycblt.musikr.Music.UID? = null
     private var loadedLyricSongUid: org.oxycblt.musikr.Music.UID? = null
@@ -163,6 +165,7 @@ class ExoPlaybackStateHolder(
         player.addListener(this)
         replayGainProcessor.attach()
         equalizerController.attach(player.audioSessionId)
+        player.setPlaybackSpeed(playbackSettings.playbackSpeed)
         playbackSettings.registerListener(this)
         imageSettings.registerListener(this)
         muteScope.launch { speakerMuteState.speakerAllowed.collect { updateSpeakerMute() } }
@@ -176,6 +179,53 @@ class ExoPlaybackStateHolder(
         onSongChanged(player.currentMediaItem?.song)
         updateLyricTimer(player.isPlaying)
         updateListenTimer(player.isPlaying)
+        startClipMonitor()
+    }
+
+    private fun startClipMonitor() {
+        clipMonitorJob?.cancel()
+        clipMonitorJob =
+            lyricScope.launch {
+                while (isActive) {
+                    delay(200)
+                    if (!player.isPlaying) continue
+                    val session = audioClipStore.activeSession.value ?: continue
+                    val clip = session.currentClip ?: continue
+                    val curSongUid = player.currentMediaItem?.song?.uid?.toString()
+                    if (curSongUid != clip.songUid) {
+                        audioClipStore.clearSession()
+                        continue
+                    }
+                    val pos = player.currentPosition
+                    if (pos >= clip.endMs) {
+                        if (session.loopSingle) {
+                            player.seekTo(clip.startMs)
+                        } else {
+                            val next = audioClipStore.advanceSession()
+                            if (next == null) {
+                                player.pause()
+                            } else if (next.songUid == curSongUid) {
+                                player.seekTo(next.startMs)
+                            } else {
+                                val nextSong =
+                                    musicRepository.library?.songs?.firstOrNull {
+                                        it.uid.toString() == next.songUid
+                                    }
+                                if (nextSong != null) {
+                                    commandFactory.song(nextSong, ShuffleMode.OFF)?.let { cmd ->
+                                        playbackManager.play(cmd)
+                                    }
+                                    delay(300)
+                                    player.seekTo(next.startMs)
+                                } else {
+                                    audioClipStore.clearSession()
+                                    player.pause()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
     }
 
     fun release() {
@@ -1075,6 +1125,11 @@ class ExoPlaybackStateHolder(
         updatePauseOnRepeat()
     }
 
+    override fun onPlaybackSpeedChanged() {
+        super.onPlaybackSpeedChanged()
+        player.setPlaybackSpeed(playbackSettings.playbackSpeed)
+    }
+
     private fun updatePauseOnRepeat() {
         player.pauseAtEndOfMediaItems =
             player.repeatMode == Player.REPEAT_MODE_ONE && playbackSettings.pauseOnRepeat
@@ -1207,6 +1262,7 @@ class ExoPlaybackStateHolder(
         private val speakerMuteState: SpeakerMuteState,
         private val equalizerController: EqualizerController,
         private val workProgress: WorkProgressStore,
+        private val audioClipStore: org.oxycblt.auxio.playback.clip.AudioClipStore,
     ) {
         fun create(): ExoPlaybackStateHolder {
             // Only specify Android standard MediaCodec audio renderer
@@ -1267,6 +1323,7 @@ class ExoPlaybackStateHolder(
                 speakerMuteState,
                 equalizerController,
                 workProgress,
+                audioClipStore,
             )
         }
     }

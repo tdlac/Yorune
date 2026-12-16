@@ -316,7 +316,37 @@ internal fun albumWorkRelations(
                 })
             .distinctBy { it.productId }
 
+    val evidence =
+        works.associate { it.productId to SeriesResolver.extractSeriesEvidence(it) }
+    val currentEvidence = evidence.getValue(current.productId)
+
+    fun isSameWork(a: DoujinMeta, b: DoujinMeta): Boolean {
+        if (a.productId == b.productId) return true
+        val evA = evidence[a.productId] ?: return false
+        val evB = evidence[b.productId] ?: return false
+        if (evA.identities.any { it in evB.identities }) return true
+        // 同社团且去掉语言前缀后标题完全一致，视为同一部作品的不同语言版本
+        if (
+            a.relationGroupKey.isNotEmpty() &&
+                a.relationGroupKey == b.relationGroupKey &&
+                a.title.isNotBlank() &&
+                b.title.isNotBlank()
+        ) {
+            val ta = SeriesResolver.canonicalTitleKey(a.title)
+            val tb = SeriesResolver.canonicalTitleKey(b.title)
+            if (ta.length >= 4 && ta == tb) return true
+        }
+        return false
+    }
+
+    val sameWorkIds =
+        works
+            .filter { it.productId != current.productId && isSameWork(current, it) }
+            .map { it.productId }
+            .toSet()
+
     val connected = mutableSetOf(current.productId)
+    var hasSeriesOrSequelEdge = false
     val currentOverride = current.seriesOverride.trim()
     if (currentOverride.isNotEmpty()) {
         val overrideKey = SeriesResolver.seriesKey(currentOverride)
@@ -327,14 +357,14 @@ internal fun albumWorkRelations(
                     SeriesResolver.seriesKey(wOverride) == overrideKey &&
                     work.relationGroupKey == currentGroupKey
             ) {
+                if (work.productId != current.productId && work.productId !in sameWorkIds) {
+                    hasSeriesOrSequelEdge = true
+                }
                 connected.add(work.productId)
             }
         }
     } else {
         val autoWorks = works.filter { it.seriesOverride.isBlank() }
-        val evidence =
-            autoWorks.associate { it.productId to SeriesResolver.extractSeriesEvidence(it) }
-        val currentEvidence = evidence.getValue(current.productId)
         val knownIds = currentEvidence.identities.toMutableSet()
         val knownSeries = currentEvidence.allSeriesKeys.toMutableSet()
         val knownOfficialIds =
@@ -361,19 +391,33 @@ internal fun albumWorkRelations(
                         candidate.officialSeriesId in knownOfficialIds
                 val sameGroup =
                     currentGroupKey.isNotEmpty() && work.relationGroupKey == currentGroupKey
-                val related =
+                val seriesEdge =
                     sameOfficialId ||
                         (sameGroup &&
-                            (candidate.identities.any { it in knownIds } ||
-                                candidate.references.any { it in knownIds } ||
+                            (candidate.references.any { it in knownIds } ||
                                 candidate.rosterIds.any { it in knownIds } ||
                                 candidate.allSeriesKeys.any { it in knownSeries } ||
                                 connected.any { id ->
                                     val conn = evidence.getValue(id)
+                                    val connMeta = works.firstOrNull { it.productId == id }
                                     conn.references.any { it in candidate.identities } ||
-                                        conn.rosterIds.any { it in candidate.identities }
+                                        conn.rosterIds.any { it in candidate.identities } ||
+                                        (connMeta != null &&
+                                            work.title.isNotBlank() &&
+                                            connMeta.seriesWorks.any { rw ->
+                                                rw.title.isNotBlank() &&
+                                                    SeriesResolver.titlesRepresentSameWork(
+                                                        work.title,
+                                                        rw.title,
+                                                    )
+                                            })
                                 }))
-                if (related && connected.add(work.productId)) {
+                val editionEdge =
+                    sameGroup && candidate.identities.any { it in knownIds }
+                if ((seriesEdge || editionEdge) && connected.add(work.productId)) {
+                    if (seriesEdge && work.productId !in sameWorkIds) {
+                        hasSeriesOrSequelEdge = true
+                    }
                     knownIds.addAll(candidate.identities)
                     knownSeries.addAll(candidate.allSeriesKeys)
                     if (candidate.officialSeriesId.isNotEmpty()) {
@@ -385,14 +429,33 @@ internal fun albumWorkRelations(
         } while (changed)
     }
 
+    // 排除同作品的其他语言版本，并对系列内其他作品按规范作品去重，避免同一部作品以多语言形式重复出现
+    val distinctSeriesIds = linkedSetOf<String>()
+    if (hasSeriesOrSequelEdge) {
+        val keptWorks = mutableListOf(current)
+        distinctSeriesIds.add(current.productId)
+        for (work in works) {
+            if (work.productId == current.productId) continue
+            if (work.productId !in connected || work.productId in sameWorkIds) continue
+            if (keptWorks.any { isSameWork(it, work) }) continue
+            keptWorks.add(work)
+            distinctSeriesIds.add(work.productId)
+        }
+    }
+
     val others =
         if (currentGroupKey.isBlank()) {
             emptySet()
         } else {
-            val identities = current.characterIdentities()
+            // 聚合当前作品及同系列已入库作品的角色，使番外篇（如主角换人但同属该系列）也能顺藤摸瓜找到本篇早期同人物作品
+            val seriesMetas = works.filter { it.productId in connected }
+            val identities =
+                (current.characterIdentities() + seriesMetas.flatMap { it.characterIdentities() })
+                    .distinct()
             works
                 .filter { work ->
                     work.productId !in connected &&
+                        work.productId !in sameWorkIds &&
                         work.relationGroupKey == currentGroupKey &&
                         work.characterIdentities().any { other ->
                             identities.any { sameCharacter(it, other) }
@@ -401,7 +464,10 @@ internal fun albumWorkRelations(
                 .map { it.productId }
                 .toSet()
         }
-    return AlbumWorkRelations(connected.takeIf { it.size > 1 }.orEmpty(), others)
+    return AlbumWorkRelations(
+        distinctSeriesIds.takeIf { it.size > 1 }.orEmpty(),
+        others,
+    )
 }
 
 /**
@@ -437,13 +503,15 @@ private fun sameCharacter(a: CharacterIdentity, b: CharacterIdentity): Boolean {
     }
     val cv = a.cvKey ?: return false
     if (cv != b.cvKey) return false
-    if (a.seriesKey != null || b.seriesKey != null) return false
     val fa = foldCjkVariants(a.nameKey)
     val fb = foldCjkVariants(b.nameKey)
     if (fa == fb) return true
     val shorter = if (fa.length <= fb.length) fa else fb
     val longer = if (fa.length <= fb.length) fb else fa
-    return shorter.length >= 3 && (longer.startsWith(shorter) || longer.endsWith(shorter))
+    // 同社团 + 同 CV：允许 2 字名后缀匹配（如「彩人」↔「藤村彩人」）或 ≥3 字前缀匹配（如「瀬戸内」↔「濑户内凛太郎」），
+    // 避免 2 字姓氏前缀导致同姓不同名角色（如「藤村瑠衣」vs「藤村彩人」）误连。
+    return (shorter.length >= 2 && longer.endsWith(shorter)) ||
+        (shorter.length >= 3 && longer.startsWith(shorter))
 }
 
 /**

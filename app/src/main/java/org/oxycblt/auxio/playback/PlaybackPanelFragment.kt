@@ -224,6 +224,11 @@ class PlaybackPanelFragment :
                     }
                 }
                 launch {
+                    playbackModel.subtitleTaskState.collect {
+                        updateLyricsLanguageBadge(playbackModel.resolvedLyric.value)
+                    }
+                }
+                launch {
                     playbackModel.currentLyricLine.collect { line ->
                         views?.lyricsView?.setCurrentLine(line)
                         updateLiveLyric(line)
@@ -585,6 +590,7 @@ class PlaybackPanelFragment :
                 fields = playbackModel.compactMetaFields.value,
                 workProgressStore = workProgressStore,
                 bookmarkStore = bookmarkStore,
+                libraryAlbums = musicRepository.library?.albums,
             )
 
         val inflater = LayoutInflater.from(ctx)
@@ -1146,7 +1152,7 @@ class PlaybackPanelFragment :
     }
 
     private fun showLyricTrackSheet() {
-        if (!playbackModel.currentLyricBundle.value.hasMultipleTracks) return
+        if (playbackModel.song.value == null) return
         if (childFragmentManager.findFragmentByTag(LyricTrackSheetDialog.TAG) == null) {
             LyricTrackSheetDialog.newInstance()
                 .show(childFragmentManager, LyricTrackSheetDialog.TAG)
@@ -1157,11 +1163,19 @@ class PlaybackPanelFragment :
         resolved: org.oxycblt.auxio.playback.lyrics.ResolvedLyric
     ) {
         val ctx = context ?: return
+        val song = playbackModel.song.value
+        val taskState = playbackModel.subtitleTaskState.value
         val badge =
-            if (playbackModel.currentLyricBundle.value.hasMultipleTracks) {
-                resolved.formatLanguageBadge(ctx)
-            } else {
-                null
+            when {
+                taskState.isRunningFor(song) && !taskState.badgeText.isNullOrBlank() ->
+                    taskState.badgeText
+                playbackModel.currentLyricBundle.value.hasMultipleTracks ->
+                    resolved.formatLanguageBadge(ctx)
+                playbackModel.currentLyricBundle.value.isNotEmpty ->
+                    ctx.getString(R.string.lbl_badge_ai_translate)
+                song != null ->
+                    ctx.getString(R.string.lbl_badge_generate_sub)
+                else -> null
             }
         views?.lyricsView?.setLanguageBadge(badge)
     }

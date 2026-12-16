@@ -79,15 +79,52 @@ class SeriesIndex(
     val groups: List<ResolvedSeriesGroup>,
     val byAlbumUid: Map<String, ResolvedAlbumSeries>,
     val japaneseReleaseDateByUid: Map<String, String>,
+    val identitiesByUid: Map<String, Set<String>> = emptyMap(),
 ) {
+    private val groupsByKey: Map<String, ResolvedSeriesGroup> = groups.associateBy { it.key }
+
     fun seriesOf(album: Album?): ResolvedAlbumSeries? =
         album?.let { byAlbumUid[it.uid.toString()] }
+
+    fun groupOf(key: String?): ResolvedSeriesGroup? = key?.let { groupsByKey[it] }
+
+    fun groupOf(album: Album?): ResolvedSeriesGroup? = seriesOf(album)?.let { groupsByKey[it.key] }
 
     fun japaneseReleaseDateOf(album: Album?): String? =
         album?.let { japaneseReleaseDateByUid[it.uid.toString()] }
 
+    fun identitiesOf(album: Album?): Set<String> =
+        album?.let { identitiesByUid[it.uid.toString()] }.orEmpty()
+
+    /**
+     * 按规范作品身份去重（同作品的不同语言版本只保留一部，优先保留 [preferredUid] 对应的专辑）。
+     * 用于「顺序连播本系列」避免把同一部作品的日文版和中文版连播两遍。
+     */
+    fun deduplicateCanonicalWorks(albums: List<Album>, preferredUid: String? = null): List<Album> {
+        if (albums.size <= 1) return albums
+        val kept = mutableListOf<Album>()
+        val keptIdentities = mutableListOf<MutableSet<String>>()
+        for (album in albums) {
+            val uid = album.uid.toString()
+            val ids = identitiesByUid[uid].orEmpty()
+            val matchIndex =
+                if (ids.isEmpty()) -1
+                else keptIdentities.indexOfFirst { existing -> ids.any { it in existing } }
+            if (matchIndex < 0) {
+                kept += album
+                keptIdentities += ids.toMutableSet()
+            } else {
+                keptIdentities[matchIndex].addAll(ids)
+                if (preferredUid != null && uid == preferredUid) {
+                    kept[matchIndex] = album
+                }
+            }
+        }
+        return kept
+    }
+
     companion object {
-        val EMPTY = SeriesIndex(emptyList(), emptyMap(), emptyMap())
+        val EMPTY = SeriesIndex(emptyList(), emptyMap(), emptyMap(), emptyMap())
     }
 }
 
@@ -115,19 +152,168 @@ internal data class SeriesEvidence(
  */
 internal object SeriesResolver {
 
+    private data class CacheKey(
+        val generation: Long,
+        val albumsSize: Int,
+        val albumsHash: Int,
+        val refSize: Int,
+        val refHash: Int,
+    )
+
+    private val cacheLock = Any()
+    @Volatile private var cacheGeneration = 0L
+    private var cachedFullKey: CacheKey? = null
+    private var cachedFullIndex: SeriesIndex? = null
+    private var cachedSubsetKey: CacheKey? = null
+    private var cachedSubsetIndex: SeriesIndex? = null
+
+    /** 当本地元数据或曲库发生变化时清空内存缓存。 */
+    fun invalidateCache() {
+        synchronized(cacheLock) {
+            cacheGeneration++
+            cachedFullKey = null
+            cachedFullIndex = null
+            cachedSubsetKey = null
+            cachedSubsetIndex = null
+        }
+    }
+
+    private fun collectionSignature(albums: Collection<Album>): Int {
+        var h = 1
+        var count = 0
+        for (album in albums) {
+            h = 31 * h + album.uid.hashCode()
+            val meta = DoujinAggregator.metaOf(album)
+            if (meta != null) {
+                h = 31 * h + meta.productId.hashCode()
+                h = 31 * h + meta.seriesId.hashCode()
+                h = 31 * h + meta.seriesName.hashCode()
+                h = 31 * h + meta.seriesOverride.hashCode()
+            }
+            count++
+        }
+        return 31 * h + count
+    }
+
     fun seriesKey(value: String): String =
         foldCjkVariants(Normalizer.normalize(value, Normalizer.Form.NFKC))
             .filter { it.isLetterOrDigit() }
             .lowercase(Locale.ROOT)
 
+    /** 去掉语言/版本前缀后的归一化标题键，用于识别同一部作品的不同语言版本。 */
+    fun canonicalTitleKey(title: String): String {
+        val cleaned = cleanFirstWorkSeriesTitle(title)
+        return seriesKey(CENSOR_MARKS.replace(cleaned, ""))
+    }
+
+    /** 判断标题是否显式带有外语/中文译制版标记，或为纯英文/韩文译制版标题。 */
+    fun isForeignEditionTitle(title: String): Boolean {
+        val clean = title.trim()
+        if (clean.isEmpty()) return false
+        if (FOREIGN_EDITION_MARKER.containsMatchIn(clean)) return true
+        // 包含韩文 Hangul 音节直接判为韩语译制版
+        if (clean.any { it in '\uAC00'..'\uD7A3' }) return true
+        // 纯拉丁字母（无任何假名与汉字）且包含空格英文短语，判为英语/欧语译制版
+        val hasCjkOrKana =
+            clean.any { c ->
+                c in '\u3040'..'\u30FF' || c in '\u4E00'..'\u9FFF'
+            }
+        if (!hasCjkOrKana && clean.count { it in 'a'..'z' || it in 'A'..'Z' } >= 8) return true
+        return false
+    }
+
+    /**
+     * 判断两个标题是否指向同一部作品（容忍审查打码如 `レ○プ`↔`レイプ` 以及译制标题偶发漏字如 `シェハウス`↔`シェアハウス`）。
+     */
+    fun titlesRepresentSameWork(titleA: String, titleB: String): Boolean {
+        val ka = canonicalTitleKey(titleA)
+        val kb = canonicalTitleKey(titleB)
+        if (ka.length < 4 || kb.length < 4) return false
+        if (ka == kb) return true
+        val maxLen = maxOf(ka.length, kb.length)
+        val minLen = minOf(ka.length, kb.length)
+        if (maxLen < 12 || minLen * 100 / maxLen < 75) return false
+        return bigramJaccard(ka, kb) >= 0.78
+    }
+
+    private fun bigramJaccard(a: String, b: String): Double {
+        if (a.length < 2 || b.length < 2) return 0.0
+        val setA = HashSet<String>(a.length)
+        for (i in 0 until a.length - 1) setA.add(a.substring(i, i + 2))
+        val setB = HashSet<String>(b.length)
+        for (i in 0 until b.length - 1) setB.add(b.substring(i, i + 2))
+        var inter = 0
+        for (bg in setA) {
+            if (bg in setB) inter++
+        }
+        val union = setA.size + setB.size - inter
+        return if (union <= 0) 0.0 else inter.toDouble() / union.toDouble()
+    }
+
     fun seriesOrdinal(title: String): Int {
-        val digits =
-            SERIES_ORDINAL.find(title)?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }
-                ?: return Int.MAX_VALUE
-        return digits
-            .map { if (it in '０'..'９') '0' + (it - '０') else it }
-            .joinToString("")
-            .toIntOrNull() ?: Int.MAX_VALUE
+        SERIES_ORDINAL.find(title)?.let { match ->
+            val digits = match.groupValues.drop(1).firstOrNull { it.isNotEmpty() }
+            if (digits != null) {
+                parseArabicOrCjkOrdinal(digits)?.let { return it }
+            }
+        }
+        PART_WORD_ORDINAL.find(title)?.let { match ->
+            when {
+                match.groupValues[1].isNotEmpty() -> return 1
+                match.groupValues[2].isNotEmpty() -> return 2
+                match.groupValues[3].isNotEmpty() -> return 3
+            }
+        }
+        HASH_OR_BRACKET_ORDINAL.find(title)?.let { match ->
+            val digits = match.groupValues.drop(1).firstOrNull { it.isNotEmpty() }
+            if (digits != null) {
+                val parsed = parseArabicOrCjkOrdinal(digits)
+                if (parsed != null && parsed in 1..99) return parsed
+            }
+        }
+        TRAILING_ORDINAL.find(title)?.let { match ->
+            val digits = match.groupValues.drop(1).firstOrNull { it.isNotEmpty() }
+            if (digits != null) {
+                val parsed = parseArabicOrCjkOrdinal(digits)
+                if (parsed != null && parsed in 1..99) return parsed
+            }
+        }
+        return Int.MAX_VALUE
+    }
+
+    private fun parseArabicOrCjkOrdinal(raw: String): Int? {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return null
+        val ascii = trimmed.map { if (it in '０'..'９') '0' + (it - '０') else it }.joinToString("")
+        ascii.toIntOrNull()?.let { return it }
+        return parseCjkNumber(trimmed)
+    }
+
+    private fun parseCjkNumber(raw: String): Int? {
+        val map =
+            mapOf(
+                '零' to 0,
+                '〇' to 0,
+                '一' to 1,
+                '二' to 2,
+                '三' to 3,
+                '四' to 4,
+                '五' to 5,
+                '六' to 6,
+                '七' to 7,
+                '八' to 8,
+                '九' to 9,
+            )
+        if (raw == "十") return 10
+        if (raw.contains('十')) {
+            val parts = raw.split('十')
+            if (parts.size != 2) return null
+            val tens = if (parts[0].isEmpty()) 1 else map[parts[0].singleOrNull()] ?: return null
+            val ones = if (parts[1].isEmpty()) 0 else map[parts[1].singleOrNull()] ?: return null
+            return tens * 10 + ones
+        }
+        if (raw.length == 1) return map[raw[0]]
+        return null
     }
 
     fun seriesPart(title: String): Int =
@@ -145,6 +331,10 @@ internal object SeriesResolver {
         }
         val origId = meta.origProductId.trim().uppercase()
         if (origId.isNotEmpty()) identities.add(origId)
+        for (ed in meta.editionIds) {
+            val clean = ed.trim().uppercase()
+            if (clean.isNotEmpty()) identities.add(clean)
+        }
 
         var editionTargetId: String? = null
         val references = linkedSetOf<String>()
@@ -271,12 +461,31 @@ internal object SeriesResolver {
     ): SeriesIndex {
         if (albums.isEmpty()) return SeriesIndex.EMPTY
 
+        val isFull = albums === referenceAlbums || albums.size == referenceAlbums.size
+        val key =
+            CacheKey(
+                generation = cacheGeneration,
+                albumsSize = albums.size,
+                albumsHash = collectionSignature(albums),
+                refSize = referenceAlbums.size,
+                refHash =
+                    if (albums === referenceAlbums) 0 else collectionSignature(referenceAlbums),
+            )
+        synchronized(cacheLock) {
+            if (isFull && cachedFullKey == key) {
+                cachedFullIndex?.let { return it }
+            } else if (!isFull && cachedSubsetKey == key) {
+                cachedSubsetIndex?.let { return it }
+            }
+        }
+
         val refMetas =
             referenceAlbums.mapNotNull { album -> DoujinAggregator.metaOf(album) }
         val (allMetasById, seriesWorkDateById) = buildReferenceMaps(refMetas)
 
         val entries = mutableListOf<Entry<Album>>()
         val jpDateByUid = LinkedHashMap<String, String>()
+        val identitiesByUid = LinkedHashMap<String, Set<String>>()
         for (album in albums) {
             val meta = DoujinAggregator.metaOf(album) ?: continue
             val evidence = extractSeriesEvidence(meta)
@@ -289,7 +498,9 @@ internal object SeriesResolver {
                     editionTargetId = evidence.editionTargetId,
                     albumFallbackDate = fallbackDate,
                 )
-            jpDateByUid[album.uid.toString()] = jpDate
+            val uid = album.uid.toString()
+            jpDateByUid[uid] = jpDate
+            identitiesByUid[uid] = evidence.identities
             val fallbackTitle = (album.name as? Name.Known)?.raw.orEmpty()
             entries +=
                 Entry(
@@ -328,7 +539,19 @@ internal object SeriesResolver {
                     )
             }
         }
-        return SeriesIndex(groups, byUid, jpDateByUid)
+        val index = SeriesIndex(groups, byUid, jpDateByUid, identitiesByUid)
+        synchronized(cacheLock) {
+            if (key.generation == cacheGeneration) {
+                if (isFull) {
+                    cachedFullKey = key
+                    cachedFullIndex = index
+                } else {
+                    cachedSubsetKey = key
+                    cachedSubsetIndex = index
+                }
+            }
+        }
+        return index
     }
 
     internal fun resolveMetaGroups(
@@ -438,9 +661,147 @@ internal object SeriesResolver {
                 )
         }
 
-        // 2. 自动图连通聚类（官方系列 + 非官方正文推断系列）
+        // 2. 自动图连通聚类（官方系列 + 非官方正文推断系列），基于倒排索引近线性建图
         val n = autoEntries.size
         if (n > 0) {
+            val adjacency = Array(n) { LinkedHashMap<Int, EdgeKind>() }
+            fun connect(i: Int, j: Int, kind: EdgeKind) {
+                if (i == j) return
+                val idA = autoEntries[i].evidence.officialSeriesId
+                val idB = autoEntries[j].evidence.officialSeriesId
+                // 明确携带不同官方 series_id 的两部作品禁止连边
+                if (idA.isNotEmpty() && idB.isNotEmpty() && idA != idB) return
+                val prev = adjacency[i][j]
+                if (prev == null || (prev == EdgeKind.EDITION_ONLY && kind == EdgeKind.SERIES_OR_SEQUEL)) {
+                    adjacency[i][j] = kind
+                    adjacency[j][i] = kind
+                }
+            }
+
+            // 2a. 相同官方 series_id 互连
+            val byOfficialId = LinkedHashMap<String, MutableList<Int>>()
+            val byGroup = LinkedHashMap<String, MutableList<Int>>()
+            for (i in 0 until n) {
+                val entry = autoEntries[i]
+                val oid = entry.evidence.officialSeriesId
+                if (oid.isNotEmpty()) {
+                    byOfficialId.getOrPut(oid) { mutableListOf() }.add(i)
+                }
+                val gk = entry.meta.relationGroupKey
+                if (gk.isNotBlank()) {
+                    byGroup.getOrPut(gk) { mutableListOf() }.add(i)
+                }
+            }
+            for (bucket in byOfficialId.values) {
+                if (bucket.size < 2) continue
+                val anchor = bucket[0]
+                for (k in 1 until bucket.size) {
+                    connect(anchor, bucket[k], EdgeKind.SERIES_OR_SEQUEL)
+                }
+            }
+
+            // 2b. 同社团内按 seriesKey / identities / references / rosterIds 建边
+            for (groupIndices in byGroup.values) {
+                if (groupIndices.size < 2) continue
+                val bySeriesKey = LinkedHashMap<String, MutableList<Int>>()
+                val byIdentity = LinkedHashMap<String, MutableList<Int>>()
+                for (i in groupIndices) {
+                    val ev = autoEntries[i].evidence
+                    for (sk in ev.allSeriesKeys) {
+                        bySeriesKey.getOrPut(sk) { mutableListOf() }.add(i)
+                    }
+                    for (id in ev.identities) {
+                        byIdentity.getOrPut(id) { mutableListOf() }.add(i)
+                    }
+                }
+                for (bucket in bySeriesKey.values) {
+                    if (bucket.size < 2) continue
+                    for (a in 0 until bucket.size) {
+                        for (b in a + 1 until bucket.size) {
+                            connect(bucket[a], bucket[b], EdgeKind.SERIES_OR_SEQUEL)
+                        }
+                    }
+                }
+                for (bucket in byIdentity.values) {
+                    if (bucket.size < 2) continue
+                    for (a in 0 until bucket.size) {
+                        for (b in a + 1 until bucket.size) {
+                            connect(bucket[a], bucket[b], EdgeKind.EDITION_ONLY)
+                        }
+                    }
+                }
+                for (i in groupIndices) {
+                    val ev = autoEntries[i].evidence
+                    for (ref in ev.references) {
+                        val targets = byIdentity[ref] ?: continue
+                        for (j in targets) {
+                            connect(i, j, EdgeKind.SERIES_OR_SEQUEL)
+                        }
+                    }
+                    for (rosterId in ev.rosterIds) {
+                        val targets = byIdentity[rosterId] ?: continue
+                        for (j in targets) {
+                            connect(i, j, EdgeKind.SERIES_OR_SEQUEL)
+                        }
+                    }
+                }
+                // 2c. 同社团内缺官方系列字段的译制版（如「大家一起来翻译」），若去掉语言前缀后的标题
+                // 直接以本社团某个官方系列名（归一化后 ≥4 字符）开头，自动归并至该官方系列。
+                val officialSeriesBuckets = LinkedHashMap<String, MutableList<Int>>()
+                for (i in groupIndices) {
+                    val officialName = autoEntries[i].evidence.officialSeriesName
+                    if (officialName.isNotEmpty()) {
+                        val sk = seriesKey(officialName)
+                        if (sk.length >= 4) {
+                            officialSeriesBuckets.getOrPut(sk) { mutableListOf() }.add(i)
+                        }
+                    }
+                }
+                if (officialSeriesBuckets.isNotEmpty()) {
+                    for (i in groupIndices) {
+                        val ev = autoEntries[i].evidence
+                        if (ev.officialSeriesId.isNotEmpty() || ev.officialSeriesName.isNotEmpty()) {
+                            continue
+                        }
+                        val titleKey = canonicalTitleKey(autoEntries[i].displayTitle)
+                        if (titleKey.length < 4) continue
+                        val matched =
+                            officialSeriesBuckets.entries
+                                .filter { (sk, _) -> titleKey.startsWith(sk) }
+                                .maxByOrNull { (sk, _) -> sk.length }
+                                ?.value
+                        if (!matched.isNullOrEmpty()) {
+                            connect(i, matched.first(), EdgeKind.SERIES_OR_SEQUEL)
+                        }
+                    }
+                }
+                // 2d. 同社团内缺官方系列字段的译制版，若其标题与本社团某部官方系列作品的 seriesWorks 名册条目
+                // 高度相似（容忍审查打码与漏字，如 RJ01386005 ↔ RJ01364161），自动并入该官方系列。
+                val rosterHolders =
+                    groupIndices.filter { idx ->
+                        autoEntries[idx].meta.seriesWorks.isNotEmpty()
+                    }
+                if (rosterHolders.isNotEmpty()) {
+                    for (i in groupIndices) {
+                        val ev = autoEntries[i].evidence
+                        if (ev.officialSeriesId.isNotEmpty() || ev.officialSeriesName.isNotEmpty()) {
+                            continue
+                        }
+                        val titleI = autoEntries[i].displayTitle
+                        if (titleI.isBlank()) continue
+                        val holder =
+                            rosterHolders.firstOrNull { h ->
+                                autoEntries[h].meta.seriesWorks.any { w ->
+                                    w.title.isNotBlank() && titlesRepresentSameWork(titleI, w.title)
+                                }
+                            }
+                        if (holder != null) {
+                            connect(i, holder, EdgeKind.SERIES_OR_SEQUEL)
+                        }
+                    }
+                }
+            }
+
             val visited = BooleanArray(n)
             for (start in 0 until n) {
                 if (visited[start]) continue
@@ -452,11 +813,8 @@ internal object SeriesResolver {
 
                 while (queue.isNotEmpty()) {
                     val idx = queue.removeFirst()
-                    val current = autoEntries[idx]
-                    component += current
-                    for (otherIdx in 0 until n) {
-                        if (otherIdx == idx) continue
-                        val edge = edgeKind(current, autoEntries[otherIdx]) ?: continue
+                    component += autoEntries[idx]
+                    for ((otherIdx, edge) in adjacency[idx]) {
                         if (edge == EdgeKind.SERIES_OR_SEQUEL) {
                             hasSeriesOrSequelEdge = true
                         }
@@ -472,8 +830,8 @@ internal object SeriesResolver {
                 val officialNames =
                     component.mapNotNull { it.evidence.officialSeriesName.takeIf(String::isNotEmpty) }
                 val hasOfficial = officialIds.isNotEmpty() || officialNames.isNotEmpty()
-                val distinctWorkCount =
-                    component.map { it.meta.productId.uppercase() }.distinct().size
+                // 按规范作品等价类计数（同一作品的日文版/中文版只算 1 部，避免双语版被误判为系列）
+                val distinctWorkCount = countDistinctCanonicalWorks(component)
 
                 val isValidSeries =
                     hasOfficial || (distinctWorkCount >= 2 && hasSeriesOrSequelEdge)
@@ -518,6 +876,38 @@ internal object SeriesResolver {
         )
     }
 
+    /** 按 `identities` 等价类合并同作品的不同语言版本，返回真实不同作品数。 */
+    private fun <T> countDistinctCanonicalWorks(entries: List<Entry<T>>): Int {
+        if (entries.size <= 1) return entries.size
+        val parent = IntArray(entries.size) { it }
+        fun find(x: Int): Int {
+            var cur = x
+            while (parent[cur] != cur) {
+                parent[cur] = parent[parent[cur]]
+                cur = parent[cur]
+            }
+            return cur
+        }
+        fun union(a: Int, b: Int) {
+            val ra = find(a)
+            val rb = find(b)
+            if (ra != rb) parent[ra] = rb
+        }
+        val firstByIdentity = HashMap<String, Int>()
+        for (i in entries.indices) {
+            val ids = entries[i].evidence.identities
+            for (id in ids) {
+                val prev = firstByIdentity[id]
+                if (prev == null) {
+                    firstByIdentity[id] = i
+                } else {
+                    union(prev, i)
+                }
+            }
+        }
+        return entries.indices.map { find(it) }.distinct().size
+    }
+
     private enum class EdgeKind {
         EDITION_ONLY,
         SERIES_OR_SEQUEL,
@@ -553,12 +943,42 @@ internal object SeriesResolver {
         return null
     }
 
-    private fun <T> sortGroupEntries(entries: List<Entry<T>>): List<Entry<T>> =
-        entries.sortedWith(
-            compareBy<Entry<T>> { seriesOrderKey(it.displayTitle, it.jpReleaseDate) }
+    private fun <T> sortGroupEntries(entries: List<Entry<T>>): List<Entry<T>> {
+        val minNumbered =
+            entries
+                .map { it to seriesOrdinal(it.displayTitle) }
+                .filter { (_, ord) -> ord != Int.MAX_VALUE }
+                .minByOrNull { (_, ord) -> ord }
+        val minNumberedDate =
+            if (minNumbered != null && minNumbered.second >= 2) {
+                minNumbered.first.jpReleaseDate.takeIf { it.isNotBlank() }
+            } else {
+                null
+            }
+        return entries.sortedWith(
+            compareBy<Entry<T>> { entry ->
+                    val rawOrd = seriesOrdinal(entry.displayTitle)
+                    val effectiveOrd =
+                        if (
+                            rawOrd == Int.MAX_VALUE &&
+                                minNumberedDate != null &&
+                                entry.jpReleaseDate.isNotBlank() &&
+                                entry.jpReleaseDate < minNumberedDate
+                        ) {
+                            1
+                        } else {
+                            rawOrd
+                        }
+                    SeriesOrder(
+                        seriesPart(entry.displayTitle),
+                        effectiveOrd,
+                        entry.jpReleaseDate.ifBlank { "9999" },
+                    )
+                }
                 .thenBy { it.jpReleaseDate.ifBlank { "9999" } }
                 .thenBy { it.meta.productId }
         )
+    }
 
     private fun pickMostFrequentName(candidates: List<String>): String {
         val counts = LinkedHashMap<String, Int>()
@@ -578,13 +998,30 @@ internal object SeriesResolver {
             if (next == current) break
             current = next
         }
+        while (true) {
+            val next = EDITION_SUFFIX.replaceFirst(current, "").trim()
+            if (next == current) break
+            current = next
+        }
         return current.ifBlank { title.trim() }
     }
 
     private val EDITION_PREFIX =
         Regex(
-            "^[\\s]*[【\\[](?:简体中文版?|繁體中文版?|繁体中文版?|中文版?|日本語版?|日文版?|中国語版?|韓国語版?|英語版?|官中)[】\\]]"
+            "^[\\s]*[【\\[（(][^】\\]）)]{0,24}?(?:简体中文|簡体中文|繁體中文|繁体中文|中文|中国語|中國語|繁中|简中|簡中|官中|日本語|日文|韓国語|韩国语|英語版?|英語|英语|英文|立体声|立體聲|身歷聲|身历声|Simplified Chinese|Traditional Chinese|English|Korean)[^】\\]）)]{0,12}[】\\]）)]",
+            RegexOption.IGNORE_CASE,
         )
+    private val EDITION_SUFFIX =
+        Regex(
+            "[\\s]*[【\\[（(](?:大家一起来翻译|大家一起來翻譯|みんなで翻訳|简体中文版?|簡体中文版?|繁體中文版?|繁体中文版?|中文版?|官中)[】\\]）)][\\s]*$",
+            RegexOption.IGNORE_CASE,
+        )
+    private val FOREIGN_EDITION_MARKER =
+        Regex(
+            "(?:[【\\[（(][^】\\]）)]{0,24}?(?:简体|簡体|繁体|繁體|繁中|简中|簡中|中文|中国語|中國語|华语|華語|官中|漢化|汉化|英語|英语|英文|韓国語|韩国语|韩文|韓文|韓語|西班牙語|スペイン語|English|Chinese|Korean|Spanish|Taiwanese|Simplified|Traditional)[^】\\]）)]{0,12}[】\\]）)]|\\[(?:ENG|CHI|KOR|TC|SC)\\])",
+            RegexOption.IGNORE_CASE,
+        )
+    private val CENSOR_MARKS = Regex("[○〇◯●×*＊]")
 
     private val CLAUSE_SPLIT = Regex("[。！？!?]+")
     private val PRODUCT_ID = Regex("(?i)(?<![a-z0-9])(?:RJ|BJ)[0-9]{6,}(?![a-z0-9])")
@@ -608,9 +1045,15 @@ internal object SeriesResolver {
                 "|(?:\\bno[.'’]?\\s*([0-9０-９]+))" +
                 "|(?:\\bvol(?:ume)?\\.?\\s*([0-9０-９]+))" +
                 "|(?:\\bpart\\.?\\s*([0-9０-９]+))" +
-                "|(?:第\\s*([0-9０-９]+)\\s*[話话回作部章弾弹巻卷篇集])" +
-                "|(?:その\\s*([0-9０-９]+))"
+                "|(?:第\\s*([0-9０-９一二三四五六七八九十]+)\\s*[話话回作部章弾弹巻卷篇集])" +
+                "|(?:その\\s*([0-9０-９一二三四五六七八九十]+))"
         )
+    private val PART_WORD_ORDINAL =
+        Regex("(前[編篇]|上[巻卷]|[(（\\[]上[)）\\]])|(中[編篇]|中[巻卷]|[(（\\[]中[)）\\]])|(後[編篇]|后[编篇]|下[巻卷]|[(（\\[]下[)）\\]])")
+    private val HASH_OR_BRACKET_ORDINAL =
+        Regex("(?:#|＃)\\s*([0-9０-９]{1,2})(?![0-9０-９])|[〜~]\\s*([0-9０-９]{1,2})\\s*[〜~]|[(（]\\s*([0-9０-９]{1,2})\\s*[)）](?=\\s*(?:$|【|\\[|\\(|（))")
+    private val TRAILING_ORDINAL =
+        Regex("(?:[\\s　・：:_-]+([0-9０-９]{1,2})|(?<![0-9０-９a-zA-Z])([2-9２-９]))(?=\\s*(?:$|〜|~|～|【|\\[|（|\\())")
     private const val ROMAN_PARTS = "ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩⅰⅱⅲⅳⅴⅵⅶⅷⅸⅹ"
     private const val PART_STRIDE = 10
 }

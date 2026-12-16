@@ -79,6 +79,7 @@ class MainActivity : AppCompatActivity() {
     private val playbackModel: PlaybackViewModel by viewModels()
     private val musicModel: MusicViewModel by viewModels()
     @Inject lateinit var uiSettings: UISettings
+    @Inject lateinit var privacyStore: org.oxycblt.auxio.privacy.PrivacyStore
     @Inject lateinit var webDavSyncNotificationManager: WebDavSyncNotificationManager
     private var systemFontScale = 1.0f
     private var appFontScale = FontScale.DEFAULT
@@ -110,6 +111,16 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        lifecycleScope.launch {
+            privacyStore.recentsBlur.collect { enabled ->
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    setRecentsScreenshotEnabled(!enabled)
+                }
+                if (!enabled) {
+                    applyRecentsPrivacyBlur(false)
+                }
+            }
+        }
         setupTheme()
         // Inflate the views after setting up the theme so that the theme attributes are applied.
         val binding = ActivityMainBinding.inflate(layoutInflater)
@@ -185,6 +196,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        applyRecentsPrivacyBlur(false)
 
         startService(
             Intent(this, AuxioService::class.java)
@@ -195,6 +207,61 @@ class MainActivity : AppCompatActivity() {
         if (!startIntentAction(intent)) {
             // No intent action to do, just restore the previously saved state.
             playbackModel.playDeferred(DeferredPlayback.RestoreState(false))
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            applyRecentsPrivacyBlur(false)
+        } else if (privacyStore.recentsBlur.value && !hasVisibleInAppDialog()) {
+            applyRecentsPrivacyBlur(true)
+        }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (privacyStore.recentsBlur.value) {
+            applyRecentsPrivacyBlur(true)
+        }
+    }
+
+    override fun onPause() {
+        if (privacyStore.recentsBlur.value) {
+            applyRecentsPrivacyBlur(true)
+        }
+        super.onPause()
+    }
+
+    private fun hasVisibleInAppDialog(): Boolean {
+        fun check(fm: androidx.fragment.app.FragmentManager): Boolean {
+            for (f in fm.fragments) {
+                if (f is androidx.fragment.app.DialogFragment && f.dialog?.isShowing == true) {
+                    return true
+                }
+                if (f.isAdded && check(f.childFragmentManager)) return true
+            }
+            return false
+        }
+        return check(supportFragmentManager)
+    }
+
+    private fun applyRecentsPrivacyBlur(blur: Boolean) {
+        val target = window?.decorView ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            target.setRenderEffect(
+                if (blur) {
+                    android.graphics.RenderEffect.createBlurEffect(
+                        56f,
+                        56f,
+                        android.graphics.Shader.TileMode.CLAMP,
+                    )
+                } else {
+                    null
+                }
+            )
+        } else {
+            target.alpha = if (blur) 0.06f else 1f
         }
     }
 

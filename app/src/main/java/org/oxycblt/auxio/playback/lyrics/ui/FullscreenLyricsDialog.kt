@@ -1295,19 +1295,12 @@ class FullscreenLyricsDialog : DialogFragment() {
                 launch { playbackModel.currentLyric.collectLatest { updateLyric(it) } }
                 launch {
                     playbackModel.resolvedLyric.collectLatest { resolved ->
-                        val ctx = context ?: return@collectLatest
-                        val badge =
-                            if (playbackModel.currentLyricBundle.value.hasMultipleTracks) {
-                                resolved.formatLanguageBadge(ctx)
-                            } else {
-                                null
-                            }
-                        if (badge.isNullOrBlank()) {
-                            binding.btnLyricLanguage.isVisible = false
-                        } else {
-                            binding.btnLyricLanguage.text = badge
-                            binding.btnLyricLanguage.isVisible = true
-                        }
+                        updateLanguageBadge(resolved)
+                    }
+                }
+                launch {
+                    playbackModel.subtitleTaskState.collectLatest {
+                        updateLanguageBadge(playbackModel.resolvedLyric.value)
                     }
                 }
                 launch { playbackModel.currentLyricLine.collectLatest { updateCurrentLine(it) } }
@@ -1376,6 +1369,31 @@ class FullscreenLyricsDialog : DialogFragment() {
             lastDurationDs = durDs
             binding.fullscreenProgress.durationDs = durDs
             syncCollapsedProgress()
+        }
+    }
+
+    private fun updateLanguageBadge(resolved: org.oxycblt.auxio.playback.lyrics.ResolvedLyric) {
+        val b = _binding ?: return
+        val ctx = context ?: return
+        val song = playbackModel.song.value
+        val taskState = playbackModel.subtitleTaskState.value
+        val badge =
+            when {
+                taskState.isRunningFor(song) && !taskState.badgeText.isNullOrBlank() ->
+                    taskState.badgeText
+                playbackModel.currentLyricBundle.value.hasMultipleTracks ->
+                    resolved.formatLanguageBadge(ctx)
+                playbackModel.currentLyricBundle.value.isNotEmpty ->
+                    ctx.getString(R.string.lbl_badge_ai_translate)
+                song != null ->
+                    ctx.getString(R.string.lbl_badge_generate_sub)
+                else -> null
+            }
+        if (badge.isNullOrBlank()) {
+            b.btnLyricLanguage.isVisible = false
+        } else {
+            b.btnLyricLanguage.text = badge
+            b.btnLyricLanguage.isVisible = true
         }
     }
 

@@ -94,4 +94,35 @@
 
     </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
 
+    <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
+        app:icon="@drawable/ic_lock_24"
+        app:summary="@string/set_group_privacy_desc"
+        app:title="@string/set_group_privacy">
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="yorune_lockscreen_privacy"
+            app:persistent="false"
+            app:summary="@string/set_lockscreen_privacy_desc"
+            app:title="@string/set_lockscreen_privacy" />
+
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="yorune_recents_blur"
+            app:persistent="false"
+            app:summary="@string/set_recents_blur_desc"
+            app:title="@string/set_recents_blur" />
+
+        <Preference
+            app:key="yorune_app_icon"
+            app:persistent="false"
+            app:title="@string/set_app_icon" />
+
+        <Preference
+            app:key="yorune_hidden_works"
+            app:persistent="false"
+            app:title="@string/set_hidden_works" />
+
+    </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
+
 </PreferenceScreen>

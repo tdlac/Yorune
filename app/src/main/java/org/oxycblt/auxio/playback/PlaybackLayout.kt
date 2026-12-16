@@ -53,7 +53,8 @@ enum class PlaybackBottomAction(val intCode: Int) {
     QUEUE(0xA143),
     SHUFFLE(0xA147),
     SLEEP_TIMER(0xA148),
-    BOOKMARK(0xA149);
+    BOOKMARK(0xA149),
+    SPEED(0xA14A);
 
     companion object {
         val DEFAULT = listOf(REPEAT, EQUALIZER, LYRICS, QUEUE)
@@ -79,6 +80,7 @@ val PlaybackBottomAction.labelRes: Int
             PlaybackBottomAction.SHUFFLE -> R.string.lbl_shuffle
             PlaybackBottomAction.SLEEP_TIMER -> R.string.lbl_sleep_timer
             PlaybackBottomAction.BOOKMARK -> R.string.lbl_scene_bookmarks
+            PlaybackBottomAction.SPEED -> R.string.lbl_playback_speed
         }
 
 /** Stable, human-readable storage codec for the ordered bottom-action selection. */

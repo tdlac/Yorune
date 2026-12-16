@@ -42,6 +42,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.oxycblt.auxio.playback.PlaybackSettings
+import org.oxycblt.auxio.playback.lyrics.ai.LocalSubtitleStore
+import org.oxycblt.auxio.playback.lyrics.ai.SubtitleSplitter
 import org.oxycblt.auxio.settings.WebDavSettings
 import org.oxycblt.auxio.webdav.WebDavLibraryCache
 import org.oxycblt.auxio.webdav.WebDavSong
@@ -67,6 +69,7 @@ internal constructor(
     private val playbackSettings: PlaybackSettings,
     private val cloud139Client: Cloud139Client,
     private val diskCache: LyricDiskCache?,
+    private val localSubtitleStore: LocalSubtitleStore? = null,
     private val smbClient: SmbClient = SmbClient(webDavSettings, registerAsGlobal = false),
     private val quarkClient: QuarkClient = QuarkClient(webDavSettings, registerAsGlobal = false),
 ) : PlaybackSettings.Listener {
@@ -77,6 +80,7 @@ internal constructor(
         webDavLibraryCache: WebDavLibraryCache,
         playbackSettings: PlaybackSettings,
         cloud139Client: Cloud139Client,
+        localSubtitleStore: LocalSubtitleStore,
         smbClient: SmbClient,
         quarkClient: QuarkClient,
     ) : this(
@@ -85,6 +89,7 @@ internal constructor(
         playbackSettings = playbackSettings,
         cloud139Client = cloud139Client,
         diskCache = LyricDiskCache(File(context.filesDir, LYRICS_CACHE_DIR_NAME)),
+        localSubtitleStore = localSubtitleStore,
         smbClient = smbClient,
         quarkClient = quarkClient,
     )
@@ -179,6 +184,160 @@ internal constructor(
 
     fun getCachedBundle(song: Song): LyricBundle? = bundleCache.get(song.uid.toString())
 
+    fun invalidateSong(song: Song) {
+        bundleCache.remove(song.uid.toString())
+    }
+
+    /** 清空单曲内存缓存并重新加载；若 [updateCurrent] 为 true，则立即刷新当前展示的歌词状态。 */
+    suspend fun reloadSong(song: Song, updateCurrent: Boolean = true): LyricBundle {
+        bundleCache.remove(song.uid.toString())
+        val bundle = getLyricBundle(song)
+        if (updateCurrent) {
+            setCurrentBundle(bundle)
+        }
+        return bundle
+    }
+
+    fun clearMemoryCache() {
+        bundleCache.evictAll()
+    }
+
+    /** 读取单曲时间轴偏移量（毫秒，正值延后、负值提前）。 */
+    fun getSongOffsetMs(song: Song): Long = localSubtitleStore?.getOffsetMs(song) ?: 0L
+
+    /** 更新单曲时间轴偏移量（无损持久化在 App 私有字幕库），并立即刷新当前歌词。 */
+    suspend fun setSongOffsetMs(song: Song, offsetMs: Long, updateCurrent: Boolean = true): Long {
+        val clamped = offsetMs.coerceIn(-MAX_OFFSET_MS, MAX_OFFSET_MS)
+        localSubtitleStore?.setOffsetMs(song, clamped)
+        reloadSong(song, updateCurrent = updateCurrent)
+        return clamped
+    }
+
+    data class ResplitOutcome(
+        val originalLines: Int,
+        val resultLines: Int,
+        val changed: Boolean,
+    )
+
+    /**
+     * 对当前曲目字幕执行纯本地 0 Token 长句重切分，并将结果保存到 App 私有字幕库（不改原文件/云端文件）。
+     */
+    suspend fun resplitSongSubtitles(
+        song: Song,
+        maxChars: Int = 26,
+        updateCurrent: Boolean = true,
+    ): ResplitOutcome =
+        withContext(Dispatchers.IO) {
+            val store = localSubtitleStore ?: return@withContext ResplitOutcome(0, 0, false)
+            // 先拿带偏移的 bundle，再用逆偏移还原出原始时间轴，避免把 offsetMs 烘焙进切分文件造成二次叠加
+            val offsetMs = store.getOffsetMs(song)
+            val bundle = getLyricBundle(song)
+            if (bundle.isEmpty) return@withContext ResplitOutcome(0, 0, false)
+
+            val rawBundle =
+                if (offsetMs != 0L) applyOffsetToBundle(bundle, -offsetMs) else bundle
+            val (primary, secondary) = rawBundle.pairPrimaryAndSecondary()
+            val meta = store.getMeta(song)
+
+            var origTotal = 0
+            var resTotal = 0
+            var anyChanged = false
+
+            if (primary != null) {
+                val res = SubtitleSplitter.splitLyricToSrt(primary.lyric, maxChars = maxChars)
+                origTotal += res.originalCount
+                resTotal += res.resultCount
+                if (res.changed) {
+                    anyChanged = true
+                    val kind =
+                        meta?.sourceKind?.takeIf { it.isNotBlank() }
+                            ?: LocalSubtitleStore.SOURCE_KIND_SPLIT
+                    store.saveSource(
+                        song = song,
+                        ext = "srt",
+                        content = res.srtText,
+                        sourceKind = kind,
+                        sourceLang = primary.language.code,
+                    )
+                }
+            }
+
+            if (secondary != null) {
+                val res = SubtitleSplitter.splitLyricToSrt(secondary.lyric, maxChars = maxChars)
+                origTotal += res.originalCount
+                resTotal += res.resultCount
+                if (res.changed) {
+                    anyChanged = true
+                    store.saveTranslation(
+                        song = song,
+                        srtContent = res.srtText,
+                        model = meta?.translationModel.orEmpty(),
+                    )
+                }
+            }
+
+            if (anyChanged) {
+                reloadSong(song, updateCurrent = updateCurrent)
+            }
+            ResplitOutcome(origTotal, resTotal, anyChanged)
+        }
+
+    private fun applyOffsetToBundle(bundle: LyricBundle, offsetMs: Long): LyricBundle {
+        if (offsetMs == 0L || bundle.isEmpty) return bundle
+        return LyricBundle(
+            bundle.tracks.map { track ->
+                track.copy(lyric = SubtitleSplitter.applyOffset(track.lyric, offsetMs))
+            }
+        )
+    }
+
+    /**
+     * 为 AI 翻译准备原文轨道：
+     * - 优先使用 App 私有库中已有的原文底稿；
+     * - 否则加载当前歌曲字幕，选出主原文轨；若是云端曲目，将其落地保存到 App 私有字幕库（原云端只读不改）。
+     */
+    suspend fun prepareSourceTrackForTranslation(song: Song): LyricTrack? =
+        withContext(Dispatchers.IO) {
+            val store = localSubtitleStore
+            val localTracks = store?.readTracks(song).orEmpty()
+            localTracks.firstOrNull { it.id == LocalSubtitleStore.TRACK_ID_SOURCE }?.let {
+                return@withContext it
+            }
+
+            val offsetMs = store?.getOffsetMs(song) ?: 0L
+            val bundle = getLyricBundle(song)
+            if (bundle.isEmpty) return@withContext null
+            val rawBundle =
+                if (offsetMs != 0L) applyOffsetToBundle(bundle, -offsetMs) else bundle
+            val nonAiTracks =
+                rawBundle.tracks.filter { it.id != LocalSubtitleStore.TRACK_ID_TRANSLATION }
+            val candidate =
+                LyricBundle(nonAiTracks).pairPrimaryAndSecondary().first
+                    ?: nonAiTracks.firstOrNull()
+                    ?: return@withContext null
+
+            val uriString = song.uri.toString()
+            val isRemote =
+                Cloud139Url.isCloud139Url(uriString) ||
+                    QuarkUrl.isQuarkUrl(uriString) ||
+                    SmbUrl.isSmbUrl(uriString) ||
+                    uriString.startsWith("http://", ignoreCase = true) ||
+                    uriString.startsWith("https://", ignoreCase = true)
+            if (isRemote && store != null && store.readSourceRaw(song) == null) {
+                val srtText = lyricToSrtText(candidate.lyric)
+                if (srtText.isNotBlank()) {
+                    store.saveSource(
+                        song = song,
+                        ext = "srt",
+                        content = srtText,
+                        sourceKind = LocalSubtitleStore.SOURCE_KIND_CLOUD_COPY,
+                        sourceLang = candidate.language.code,
+                    )
+                }
+            }
+            candidate
+        }
+
     suspend fun prefetchLyricBundle(song: Song) {
         runCatching { getLyricBundle(song) }
             .onFailure { L.w(it, "Failed to prefetch lyrics for ${song.name.raw}") }
@@ -255,12 +414,34 @@ internal constructor(
                         (uriString.startsWith("http://", ignoreCase = true) ||
                             uriString.startsWith("https://", ignoreCase = true))
 
+                // App 私有持久化字幕库（通义听悟 SRT / 云端落盘原文 / AI 译文）优先读取
+                val offsetMs = localSubtitleStore?.getOffsetMs(song) ?: 0L
+                val privateTracks = localSubtitleStore?.readTracks(song).orEmpty()
+                val hasPrivateSource =
+                    privateTracks.any { it.id == LocalSubtitleStore.TRACK_ID_SOURCE }
+                val hasPrivateTranslation =
+                    privateTracks.any { it.id == LocalSubtitleStore.TRACK_ID_TRANSLATION }
+                if (hasPrivateSource && hasPrivateTranslation) {
+                    val merged =
+                        applyOffsetToBundle(LyricBundle(deduplicateTracks(privateTracks)), offsetMs)
+                    bundleCache.put(cacheKey, merged)
+                    deferred.complete(merged)
+                    return@withContext merged
+                }
+
                 // 远端曲目优先命中本地磁盘缓存（<5ms）
                 if (isCloud139 || isQuark || isSmb || isNetwork) {
                     diskCache?.read(uriString)?.let { cached ->
-                        bundleCache.put(cacheKey, cached)
-                        deferred.complete(cached)
-                        return@withContext cached
+                        val rawMerged =
+                            if (privateTracks.isEmpty()) {
+                                cached
+                            } else {
+                                LyricBundle(deduplicateTracks(privateTracks + cached.tracks))
+                            }
+                        val merged = applyOffsetToBundle(rawMerged, offsetMs)
+                        bundleCache.put(cacheKey, merged)
+                        deferred.complete(merged)
+                        return@withContext merged
                     }
                 }
 
@@ -325,13 +506,14 @@ internal constructor(
                     }
                 }
 
-                val deduplicated = deduplicateTracks(tracks)
-                val bundle = LyricBundle(deduplicated)
+                val remoteOrLocalDeduplicated = deduplicateTracks(tracks)
+                if (remoteOrLocalDeduplicated.isNotEmpty() && (isCloud139 || isQuark || isSmb || isNetwork)) {
+                    diskCache?.write(uriString, LyricBundle(remoteOrLocalDeduplicated))
+                }
+                val combined = deduplicateTracks(privateTracks + remoteOrLocalDeduplicated)
+                val bundle = applyOffsetToBundle(LyricBundle(combined), offsetMs)
                 if (bundle.isNotEmpty) {
                     bundleCache.put(cacheKey, bundle)
-                    if (isCloud139 || isQuark || isSmb || isNetwork) {
-                        diskCache?.write(uriString, bundle)
-                    }
                 } else if (fetchSucceeded) {
                     // 仅在确认拉取成功且确实无歌词时写入本次会话内存缓存；网络失败不污染缓存
                     bundleCache.put(cacheKey, bundle)
@@ -768,6 +950,7 @@ internal constructor(
     private companion object {
         const val DIR_CACHE_TTL_MS = 120_000L
         const val LYRICS_CACHE_DIR_NAME = "lyrics_cache"
+        const val MAX_OFFSET_MS = 60_000L
     }
 }
 

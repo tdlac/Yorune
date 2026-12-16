@@ -25,6 +25,10 @@
         android:icon="@drawable/ic_playlist_add_24"
         android:title="@string/lbl_playlist_add" />
     <item
+        android:id="@+id/action_work_collection"
+        android:icon="@drawable/ic_bookmark_24"
+        android:title="@string/lbl_work_collections" />
+    <item
         android:id="@+id/action_download"
         android:icon="@drawable/ic_download_24"
         android:title="@string/lbl_download" />
@@ -32,6 +36,14 @@
         android:id="@+id/action_artist_details"
         android:icon="@drawable/ic_artist_24"
         android:title="@string/lbl_artist_details" />
+    <item
+        android:id="@+id/action_hide_album"
+        android:icon="@drawable/ic_visibility_off_24"
+        android:title="@string/lbl_hide_work" />
+    <item
+        android:id="@+id/action_edit_work_meta"
+        android:icon="@drawable/ic_edit_24"
+        android:title="@string/lbl_edit_work_title" />
     <item
         android:id="@+id/action_share"
         android:icon="@drawable/ic_share_24"

@@ -228,20 +228,17 @@ class WebDavScanner(
         val pending = LinkedHashMap<WebDavFileInfo, MutableList<ExtraMediaItem>>()
 
         for ((dirUrl, items) in orphanDirExtras) {
-            var ancestor = dirUrl.substringBeforeLast('/', missingDelimiterValue = "")
-            var hop = 1
-            var target: String? = null
-            while (ancestor.isNotEmpty() && hop <= MAX_EXTRA_DIR_DEPTH) {
-                // 到扫描根就收手：再往上会把服务器根当成目标，整库音频都会挂上这一批图
-                if (ancestor == scanRootUrl) break
-                if (ancestor in audioDirs || audioDirs.any { it.startsWith("$ancestor/") }) {
-                    target = ancestor
-                    break
-                }
-                ancestor = ancestor.substringBeforeLast('/', missingDelimiterValue = "")
-                hop++
-            }
-            if (target == null) continue
+            // 到扫描根或合集目录就收手，否则一批图会挂到整个分类下的每张专辑
+            val target =
+                OrphanExtrasOwner.resolve(
+                    orphanDir = dirUrl,
+                    audioDirs = audioDirs,
+                    stopAt = scanRootUrl,
+                    maxHops = MAX_EXTRA_DIR_DEPTH,
+                    decode = { seg ->
+                        runCatching { URLDecoder.decode(seg, "UTF-8") }.getOrDefault(seg)
+                    },
+                ) ?: continue
 
             val label = relativeDirLabel(target, dirUrl)
             val labelled =

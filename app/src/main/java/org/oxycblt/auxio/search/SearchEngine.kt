@@ -26,6 +26,9 @@ import javax.inject.Inject
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.webdav.WebDavAlbum
 import org.oxycblt.auxio.webdav.doujin.DoujinAggregator
+import org.oxycblt.auxio.webdav.doujin.SeriesResolver
+import org.oxycblt.auxio.webdav.doujin.foldCjkVariants
+import org.oxycblt.auxio.webdav.doujin.normalizeCircleKey
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Artist
 import org.oxycblt.musikr.Genre
@@ -74,6 +77,8 @@ class SearchEngineImpl @Inject constructor(@ApplicationContext private val conte
     SearchEngine {
     override suspend fun search(items: SearchEngine.Items, query: String): SearchEngine.Items {
         L.d("Launching search for $query")
+        val seriesIndex =
+            items.albums?.takeIf { it.isNotEmpty() }?.let { SeriesResolver.resolveIndex(it) }
         return SearchEngine.Items(
             songs =
                 items.songs?.searchListImpl(query) { q, song ->
@@ -81,7 +86,7 @@ class SearchEngineImpl @Inject constructor(@ApplicationContext private val conte
                 },
             albums =
                 items.albums?.searchListImpl(query) { q, album ->
-                    // 这批库的专辑大多按 RJ 号找，人物名也只存在于抓取来的人物表里，
+                    // 这批库的专辑大多按 RJ 号找，人物名和系列名也只存在于抓取来的元数据里，
                     // 标签名一条都覆盖不到。
                     val meta = DoujinAggregator.metaOf(album)
                     // 专辑目录号、记录的 product_id、以及改号产生的新旧别名都参与匹配：
@@ -91,9 +96,19 @@ class SearchEngineImpl @Inject constructor(@ApplicationContext private val conte
                         meta?.productId?.let { add(it) }
                         meta?.rjAliases?.let { addAll(it) }
                     }
+                    val seriesName =
+                        seriesIndex?.seriesOf(album)?.name ?: meta?.effectiveSeriesName.orEmpty()
+                    val qKey = foldCjkVariants(normalizeCircleKey(q))
+                    val seriesMatch =
+                        seriesName.isNotBlank() &&
+                            (seriesName.contains(q, ignoreCase = true) ||
+                                (qKey.isNotEmpty() &&
+                                    foldCjkVariants(normalizeCircleKey(seriesName))
+                                        .contains(qKey)))
                     ids.any { it.contains(q, ignoreCase = true) } ||
-                        meta?.castNames.orEmpty().any { it.contains(q, ignoreCase = true) } ||
-                        meta?.cv.orEmpty().any { it.contains(q, ignoreCase = true) }
+                        meta?.castNames.orEmpty().any { it.containsIgnoringSpaces(q, true) } ||
+                        meta?.cv.orEmpty().any { it.contains(q, ignoreCase = true) } ||
+                        seriesMatch
                 },
             artists = items.artists?.searchListImpl(query),
             albumArtists = items.albumArtists?.searchListImpl(query),
@@ -151,6 +166,21 @@ class SearchEngineImpl @Inject constructor(@ApplicationContext private val conte
                 fallback(query, it)
             }
             .ifEmpty { null }
+
+    /**
+     * Match a scraped character name against a search query without letting whitespace get in the
+     * way. The cast tables split given names with half-width or full-width spaces (e.g. 小宫 郁 /
+     * 垂水　優) that the user almost never types, so a plain [String.contains] silently drops
+     * otherwise perfect matches. Strip whitespace on both sides and compare what is left.
+     */
+    private fun String.containsIgnoringSpaces(query: String, ignoreCase: Boolean): Boolean {
+        val haystack = filterNot { it.isSearchWhitespace() }
+        val needle = query.filterNot { it.isSearchWhitespace() }
+        return needle.isNotEmpty() && haystack.contains(needle, ignoreCase = ignoreCase)
+    }
+
+    private fun Char.isSearchWhitespace(): Boolean =
+        isWhitespace() || this == '\u3000' || this == '\u00A0'
 
     private companion object {
         /**

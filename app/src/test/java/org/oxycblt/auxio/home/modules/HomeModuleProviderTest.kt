@@ -265,7 +265,7 @@ class HomeModuleProviderTest {
                 params = HomeModuleParams(series),
             ),
             snapshot,
-            expected,
+            matching,
         )
     }
 

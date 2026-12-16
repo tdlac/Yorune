@@ -14,6 +14,10 @@
         android:icon="@drawable/ic_equalizer_24"
         android:title="@string/lbl_equalizer" />
     <item
+        android:id="@+id/action_playback_speed"
+        android:icon="@drawable/ic_speed_24"
+        android:title="@string/lbl_playback_speed" />
+    <item
         android:id="@+id/action_toggle_lyrics"
         android:icon="@drawable/ic_lyrics_24"
         android:title="@string/lbl_lyrics" />
@@ -41,6 +45,18 @@
         android:id="@+id/action_bookmarks"
         android:icon="@drawable/ic_bookmark_24"
         android:title="@string/action_bookmarks" />
+    <item
+        android:id="@+id/action_clip_create"
+        android:icon="@drawable/ic_clip_24"
+        android:title="@string/lbl_clip_create" />
+    <item
+        android:id="@+id/action_clip_list"
+        android:icon="@drawable/ic_clip_24"
+        android:title="@string/lbl_clip_playlist" />
+    <item
+        android:id="@+id/action_edit_song_meta"
+        android:icon="@drawable/ic_edit_24"
+        android:title="@string/lbl_edit_song_title" />
     <item
         android:id="@+id/action_artist_details"
         android:icon="@drawable/ic_artist_24"

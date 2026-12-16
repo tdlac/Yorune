@@ -183,6 +183,9 @@ class HomeModulesDialog : ViewBindingMaterialDialogFragment<DialogHomeModulesBin
                 HomeModuleType.CIRCLE -> R.string.lbl_circle_module
                 HomeModuleType.CV -> R.string.lbl_cv_module
                 HomeModuleType.SERIES -> R.string.lbl_series_module
+                HomeModuleType.GENRE -> R.string.lbl_genre_module
+                HomeModuleType.LISTEN_LATER -> R.string.lbl_listen_later
+                HomeModuleType.COLLECTION -> R.string.lbl_work_collections
             }
     }
 }

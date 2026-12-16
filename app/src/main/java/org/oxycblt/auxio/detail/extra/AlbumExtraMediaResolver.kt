@@ -103,6 +103,7 @@ object AlbumExtraMediaResolver {
                                         )
                                 },
                                 authHeader = null,
+                                probeRootIsAlbumRoot = isRjDirName(relDir),
                             )
                         if (album is WebDavAlbum) {
                             album.extraMedia = merged
@@ -130,6 +131,7 @@ object AlbumExtraMediaResolver {
                                         )
                                 },
                                 authHeader = null,
+                                probeRootIsAlbumRoot = isRjDirName(relDir),
                             )
                         if (album is WebDavAlbum) {
                             album.extraMedia = merged
@@ -158,6 +160,7 @@ object AlbumExtraMediaResolver {
                                         )
                                 },
                                 authHeader = null,
+                                probeRootIsAlbumRoot = isRjDirName(relDir),
                             )
                         if (album is WebDavAlbum) {
                             album.extraMedia = merged
@@ -179,6 +182,13 @@ object AlbumExtraMediaResolver {
                                 item.uri.toString().startsWith("$cleanRoot/")
                             },
                             authHeader = authHeader,
+                            probeRootIsAlbumRoot =
+                                isRjDirName(
+                                    cleanRoot.substringAfterLast('/').let { seg ->
+                                        runCatching { java.net.URLDecoder.decode(seg, "UTF-8") }
+                                            .getOrDefault(seg)
+                                    }
+                                ),
                         )
                     if (album is WebDavAlbum) {
                         album.extraMedia = merged
@@ -195,10 +205,19 @@ object AlbumExtraMediaResolver {
         probed: List<ExtraMediaItem>?,
         isInProbedSubtree: (ExtraMediaItem) -> Boolean,
         authHeader: String? = null,
+        probeRootIsAlbumRoot: Boolean = false,
     ): List<ExtraMediaItem> {
         val supportedCached = cached.filter { it.hasSupportedExtension() }
         if (probed == null) {
             return supportedCached
+        }
+        // 探测根本身就是带 RJ 号的专辑根时，根外的缓存条目只可能是旧版扫描把合集目录里的图片误挂进来的，一律丢弃
+        if (probeRootIsAlbumRoot) {
+            return probed
+                .distinctBy { it.uri.toString() }
+                .sortedWith(
+                    compareBy<ExtraMediaItem> { it.type.ordinal }.thenBy { it.name.lowercase() }
+                )
         }
         val keptOutside =
             supportedCached
@@ -425,6 +444,10 @@ object AlbumExtraMediaResolver {
         }
         return split[0].take(commonCount).joinToString("/")
     }
+
+    private fun isRjDirName(path: String): Boolean =
+        path.isNotEmpty() &&
+            RjCodeExtractor.extractFromText(path.trimEnd('/').substringAfterLast('/')) != null
 
     private fun isUnderRelativeDir(fileRelPath: String, probeRelDir: String): Boolean {
         if (probeRelDir.isEmpty()) return true

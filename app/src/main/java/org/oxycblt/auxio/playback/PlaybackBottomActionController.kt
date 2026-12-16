@@ -59,6 +59,8 @@ internal class PlaybackBottomActionController(
                     launch { playbackModel.bottomActions.collect { render(container, it) } }
                     launch { playbackModel.repeatMode.collect(::updateRepeat) }
                     launch { playbackModel.isShuffled.collect(::updateShuffled) }
+                    launch { playbackModel.playbackSpeed.collect(::updateSpeed) }
+                    launch { playbackModel.sleepTimerConfig.collect(::updateSleepTimer) }
                 }
             }
         }
@@ -96,16 +98,34 @@ internal class PlaybackBottomActionController(
                 button.contentDescription = context.getString(R.string.lbl_shuffle)
             }
             PlaybackBottomAction.SLEEP_TIMER -> {
+                button.isCheckable = true
                 button.setIconResource(R.drawable.ic_timer_24)
+                button.setIconTint(
+                    ContextCompat.getColorStateList(context, R.color.sel_checkable_icon)
+                )
                 button.contentDescription = context.getString(R.string.lbl_sleep_timer)
+                button.setOnLongClickListener {
+                    openSleepTimerDialog()
+                    true
+                }
             }
             PlaybackBottomAction.BOOKMARK -> {
                 button.setIconResource(R.drawable.ic_bookmark_24)
                 button.contentDescription = context.getString(R.string.lbl_scene_bookmarks)
             }
+            PlaybackBottomAction.SPEED -> {
+                button.isCheckable = true
+                button.setIconResource(R.drawable.ic_speed_24)
+                button.setIconTint(
+                    ContextCompat.getColorStateList(context, R.color.sel_checkable_icon)
+                )
+                button.contentDescription = context.getString(R.string.lbl_playback_speed)
+            }
         }
         updateRepeat(playbackModel.repeatMode.value)
         updateShuffled(playbackModel.isShuffled.value)
+        updateSpeed(playbackModel.playbackSpeed.value)
+        updateSleepTimer(playbackModel.sleepTimerConfig.value)
         return button
     }
 
@@ -116,8 +136,9 @@ internal class PlaybackBottomActionController(
             PlaybackBottomAction.LYRICS -> lyricsAction()
             PlaybackBottomAction.QUEUE -> queueAction()
             PlaybackBottomAction.SHUFFLE -> playbackModel.toggleShuffled()
-            PlaybackBottomAction.SLEEP_TIMER -> openSleepTimer()
+            PlaybackBottomAction.SLEEP_TIMER -> handleSleepTimerClick()
             PlaybackBottomAction.BOOKMARK -> openBookmarks()
+            PlaybackBottomAction.SPEED -> openPlaybackSpeed()
         }
     }
 
@@ -130,6 +151,16 @@ internal class PlaybackBottomActionController(
 
     fun updateShuffled(isShuffled: Boolean) {
         buttons[PlaybackBottomAction.SHUFFLE]?.apply { isChecked = isShuffled }
+    }
+
+    fun updateSpeed(speed: Float) {
+        buttons[PlaybackBottomAction.SPEED]?.apply {
+            isChecked = kotlin.math.abs(speed - 1.0f) > 0.001f
+        }
+    }
+
+    fun updateSleepTimer(config: org.oxycblt.auxio.playback.timer.SleepTimerConfig) {
+        buttons[PlaybackBottomAction.SLEEP_TIMER]?.apply { isChecked = config.isActive }
     }
 
     /** Detach currently bound buttons before live-swapping the playback panel layout. */
@@ -200,12 +231,48 @@ internal class PlaybackBottomActionController(
         }
     }
 
-    private fun openSleepTimer() {
+    private fun handleSleepTimerClick() {
+        val quick = playbackModel.quickStartLastSleepTimer()
+        if (quick != null) {
+            val desc =
+                when {
+                    quick.enableAfterMins && quick.sleepAfterMin > 0 ->
+                        context.resources.getQuantityString(
+                            R.plurals.fmt_sleep_timer_set_mins,
+                            quick.sleepAfterMin,
+                            quick.sleepAfterMin,
+                        )
+                    quick.enableAfterItems && quick.sleepAfterItems > 0 ->
+                        context.resources.getQuantityString(
+                            R.plurals.fmt_sleep_timer_set_items,
+                            quick.sleepAfterItems,
+                            quick.sleepAfterItems,
+                        )
+                    else -> null
+                }
+            if (desc != null) {
+                context.showToast(context.getString(R.string.fmt_sleep_timer_quick_started, desc))
+                return
+            }
+        }
+        openSleepTimerDialog()
+    }
+
+    private fun openSleepTimerDialog() {
         val fm = fragment.parentFragmentManager
         if (fm.isStateSaved) return
         onBeforeOpenOverlay()
         if (fm.findFragmentByTag(SleepTimerDialogFragment.TAG) == null) {
             SleepTimerDialogFragment().show(fm, SleepTimerDialogFragment.TAG)
+        }
+    }
+
+    private fun openPlaybackSpeed() {
+        val fm = fragment.parentFragmentManager
+        if (fm.isStateSaved) return
+        onBeforeOpenOverlay()
+        if (fm.findFragmentByTag(PlaybackSpeedDialogFragment.TAG) == null) {
+            PlaybackSpeedDialogFragment().show(fm, PlaybackSpeedDialogFragment.TAG)
         }
     }
 

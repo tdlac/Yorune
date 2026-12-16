@@ -384,6 +384,24 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         bindImpl({ null }, desc, R.drawable.ic_album_24, squareishShapeAppearance)
 
     /**
+     * Load a public remote cover URL (e.g. a DLsite store thumbnail for a work not in the library)
+     * via [org.oxycblt.auxio.webdav.doujin.RemoteCover], which fetches without WebDAV credentials.
+     */
+    fun bindRemoteCover(url: String?, desc: String) {
+        val clean = url?.trim().orEmpty()
+        if (!clean.startsWith("http://") && !clean.startsWith("https://")) {
+            bindPlaceholder(desc)
+            return
+        }
+        bindImpl(
+            { org.oxycblt.auxio.webdav.doujin.RemoteCover(clean) },
+            desc,
+            R.drawable.ic_album_24,
+            squareishShapeAppearance,
+        )
+    }
+
+    /**
      * Bind an [Artist]'s image to this view.
      *
      * @param artist The [Artist] to bind to the view.

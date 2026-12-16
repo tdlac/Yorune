@@ -135,6 +135,8 @@ class SongMenuDialogFragment : MenuDialogFragment<Menu.ForSong>() {
         if (PlaybackBottomAction.QUEUE in visibleActions) hidden.add(R.id.action_open_queue)
         if (PlaybackBottomAction.SLEEP_TIMER in visibleActions)
             hidden.add(R.id.action_sleep_timer)
+        if (PlaybackBottomAction.SPEED in visibleActions)
+            hidden.add(R.id.action_playback_speed)
         return hidden
     }
 
@@ -164,6 +166,16 @@ class SongMenuDialogFragment : MenuDialogFragment<Menu.ForSong>() {
                         else -> R.string.set_playback_layout_cover
                     }
                 MenuTrailing(trailingText = getString(presetLabel))
+            }
+            R.id.action_playback_speed -> {
+                val speed = playbackModel.playbackSpeed.value
+                MenuTrailing(
+                    trailingText =
+                        org.oxycblt.auxio.playback.PlaybackSpeedDialogFragment.formatPlaybackSpeed(
+                            speed
+                        ),
+                    monospaceTrailing = true,
+                )
             }
             R.id.action_sleep_timer -> {
                 val cfg = sleepTimerState.config.value
@@ -262,6 +274,20 @@ class SongMenuDialogFragment : MenuDialogFragment<Menu.ForSong>() {
             }
             R.id.action_change_repeat -> actionController?.perform(PlaybackBottomAction.REPEAT)
             R.id.action_open_equalizer -> actionController?.perform(PlaybackBottomAction.EQUALIZER)
+            R.id.action_playback_speed -> {
+                dismiss()
+                if (
+                    parentFragmentManager.findFragmentByTag(
+                        org.oxycblt.auxio.playback.PlaybackSpeedDialogFragment.TAG
+                    ) == null
+                ) {
+                    org.oxycblt.auxio.playback.PlaybackSpeedDialogFragment()
+                        .show(
+                            parentFragmentManager,
+                            org.oxycblt.auxio.playback.PlaybackSpeedDialogFragment.TAG,
+                        )
+                }
+            }
             R.id.action_toggle_lyrics -> actionController?.perform(PlaybackBottomAction.LYRICS)
             R.id.action_open_queue -> actionController?.perform(PlaybackBottomAction.QUEUE)
             R.id.action_customize_playback -> {
@@ -269,6 +295,16 @@ class SongMenuDialogFragment : MenuDialogFragment<Menu.ForSong>() {
                 if (parentFragmentManager.findFragmentByTag(PlaybackCustomizeSheet.TAG) == null) {
                     PlaybackCustomizeSheet().show(parentFragmentManager, PlaybackCustomizeSheet.TAG)
                 }
+            }
+            R.id.action_playback_speed -> {
+                val speed = playbackModel.playbackSpeed.value
+                MenuTrailing(
+                    trailingText =
+                        org.oxycblt.auxio.playback.PlaybackSpeedDialogFragment.formatPlaybackSpeed(
+                            speed
+                        ),
+                    monospaceTrailing = true,
+                )
             }
             R.id.action_sleep_timer -> {
                 // Reachable from the playback panel overflow. Settings open the same dialog as a
@@ -317,6 +353,52 @@ class SongMenuDialogFragment : MenuDialogFragment<Menu.ForSong>() {
                     }
                 } else {
                     requireContext().showToast(R.string.msg_bookmark_not_playing)
+                }
+            }
+            R.id.action_clip_create -> {
+                dismiss()
+                if (
+                    parentFragmentManager.findFragmentByTag(
+                        org.oxycblt.auxio.playback.clip.CreateClipDialogFragment.TAG
+                    ) == null
+                ) {
+                    org.oxycblt.auxio.playback.clip
+                        .CreateClipDialogFragment()
+                        .show(
+                            parentFragmentManager,
+                            org.oxycblt.auxio.playback.clip.CreateClipDialogFragment.TAG,
+                        )
+                }
+            }
+            R.id.action_clip_list -> {
+                dismiss()
+                if (
+                    parentFragmentManager.findFragmentByTag(
+                        org.oxycblt.auxio.playback.clip.ClipPlaylistDialogFragment.TAG
+                    ) == null
+                ) {
+                    org.oxycblt.auxio.playback.clip
+                        .ClipPlaylistDialogFragment()
+                        .show(
+                            parentFragmentManager,
+                            org.oxycblt.auxio.playback.clip.ClipPlaylistDialogFragment.TAG,
+                        )
+                }
+            }
+            R.id.action_edit_song_meta -> {
+                val orig = menu.song.name.resolve(requireContext())
+                dismiss()
+                if (
+                    parentFragmentManager.findFragmentByTag(
+                        org.oxycblt.auxio.detail.EditMetadataDialogFragment.TAG
+                    ) == null
+                ) {
+                    org.oxycblt.auxio.detail.EditMetadataDialogFragment
+                        .forSong(menu.song.uid.toString(), orig)
+                        .show(
+                            parentFragmentManager,
+                            org.oxycblt.auxio.detail.EditMetadataDialogFragment.TAG,
+                        )
                 }
             }
             R.id.action_bookmarks -> {
@@ -439,6 +521,7 @@ class AlbumMenuDialogFragment : MenuDialogFragment<Menu.ForAlbum>() {
     private val args: AlbumMenuDialogFragmentArgs by navArgs()
 
     @Inject lateinit var webDavDownload: WebDavDownload
+    @Inject lateinit var privacyStore: org.oxycblt.auxio.privacy.PrivacyStore
 
     override val parcel
         get() = args.parcel
@@ -478,7 +561,42 @@ class AlbumMenuDialogFragment : MenuDialogFragment<Menu.ForAlbum>() {
             }
             R.id.action_artist_details -> detailModel.showArtist(menu.album)
             R.id.action_playlist_add -> musicModel.addToPlaylist(menu.album)
+            R.id.action_work_collection -> {
+                dismiss()
+                if (
+                    parentFragmentManager.findFragmentByTag(
+                        org.oxycblt.auxio.collection.WorkCollectionPickerDialogFragment.TAG
+                    ) == null
+                ) {
+                    org.oxycblt.auxio.collection.WorkCollectionPickerDialogFragment
+                        .newInstance(menu.album.uid)
+                        .show(
+                            parentFragmentManager,
+                            org.oxycblt.auxio.collection.WorkCollectionPickerDialogFragment.TAG,
+                        )
+                }
+            }
             R.id.action_download -> downloadAlbum(menu.album)
+            R.id.action_hide_album -> {
+                privacyStore.hideAlbum(menu.album)
+                requireContext().showToast(R.string.msg_work_hidden)
+            }
+            R.id.action_edit_work_meta -> {
+                val orig = menu.album.name.resolve(requireContext())
+                dismiss()
+                if (
+                    parentFragmentManager.findFragmentByTag(
+                        org.oxycblt.auxio.detail.EditMetadataDialogFragment.TAG
+                    ) == null
+                ) {
+                    org.oxycblt.auxio.detail.EditMetadataDialogFragment
+                        .forAlbum(menu.album.uid.toString(), orig)
+                        .show(
+                            parentFragmentManager,
+                            org.oxycblt.auxio.detail.EditMetadataDialogFragment.TAG,
+                        )
+                }
+            }
             R.id.action_share -> requireContext().share(menu.album)
             else -> error("Unexpected menu item selected $item")
         }

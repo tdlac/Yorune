@@ -34,6 +34,7 @@ import androidx.media.utils.MediaConstants
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import org.oxycblt.auxio.music.service.MusicServiceFragment
+import org.oxycblt.auxio.playback.lyrics.StatusBarLyricsManager
 import org.oxycblt.auxio.playback.service.PlaybackServiceFragment
 import timber.log.Timber
 
@@ -46,6 +47,8 @@ class AuxioService :
     @Inject lateinit var musicFragmentFactory: MusicServiceFragment.Factory
     private lateinit var musicFragment: MusicServiceFragment
 
+    @Inject lateinit var statusBarLyricsManager: StatusBarLyricsManager
+
     @SuppressLint("WrongConstant")
     override fun onCreate() {
         super.onCreate()
@@ -53,6 +56,7 @@ class AuxioService :
         musicFragment = musicFragmentFactory.create(this, this, this)
         sessionToken = playbackFragment.attach()
         musicFragment.attach()
+        statusBarLyricsManager.attach()
         Timber.d("Service Created")
     }
 
@@ -88,6 +92,7 @@ class AuxioService :
         super.onDestroy()
         musicFragment.release()
         playbackFragment.release()
+        statusBarLyricsManager.release()
     }
 
     override fun onGetRoot(

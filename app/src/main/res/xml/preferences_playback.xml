@@ -81,6 +81,19 @@
             app:summary="@string/set_task_exit_desc"
             app:title="@string/set_task_exit" />
 
+        <SwitchPreferenceCompat
+            app:defaultValue="false"
+            app:key="yorune_resume_reminder"
+            app:persistent="false"
+            app:summary="@string/set_resume_reminder_desc"
+            app:title="@string/set_resume_reminder" />
+
+        <Preference
+            app:key="yorune_new_release_notifications"
+            app:persistent="false"
+            app:summary="@string/set_new_release_notifications_desc"
+            app:title="@string/lbl_new_release_notifications" />
+
     </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
 
 </PreferenceScreen>

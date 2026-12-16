@@ -94,6 +94,7 @@ class EqualizerFragment : ViewBindingFragment<FragmentEqualizerBinding>() {
     override fun onDestroyBinding(binding: FragmentEqualizerBinding) {
         super.onDestroyBinding(binding)
         binding.equalizerToolbar.setOnMenuItemClickListener(null)
+        binding.equalizerAsmrPresets.removeAllViews()
         binding.equalizerPresets.removeAllViews()
         binding.equalizerBands.removeAllViews()
         bandRows.clear()
@@ -119,6 +120,8 @@ class EqualizerFragment : ViewBindingFragment<FragmentEqualizerBinding>() {
         binding.equalizerEnabled.isEnabled = available
         binding.equalizerEnabled.isChecked = state.enabled
 
+        binding.equalizerAsmrPresetsHeader.isVisible = available
+        binding.equalizerAsmrPresetsScroll.isVisible = available
         binding.equalizerPresetsHeader.isVisible = state.presetNames.isNotEmpty()
         binding.equalizerPresets.isVisible = state.presetNames.isNotEmpty()
         binding.equalizerBandsHeader.isVisible = available
@@ -133,9 +136,34 @@ class EqualizerFragment : ViewBindingFragment<FragmentEqualizerBinding>() {
                 )
         }
 
+        renderAsmrPresets(state)
         renderPresets(state)
         if (available) {
             renderBands(state.bands)
+        }
+    }
+
+    private fun renderAsmrPresets(state: EqualizerState) {
+        val binding = requireBinding()
+        if (binding.equalizerAsmrPresets.childCount == 0) {
+            AsmrEqualizerPreset.entries.forEach { preset ->
+                val chip =
+                    ChipEqualizerPresetBinding.inflate(
+                            layoutInflater,
+                            binding.equalizerAsmrPresets,
+                            false,
+                        )
+                        .root
+                chip.text = getString(preset.labelRes)
+                chip.tag = preset.id
+                chip.setOnClickListener { model.selectAsmrPreset(preset) }
+                binding.equalizerAsmrPresets.addView(chip)
+            }
+        }
+
+        for (index in 0 until binding.equalizerAsmrPresets.childCount) {
+            val chip = binding.equalizerAsmrPresets.getChildAt(index) as? Chip ?: continue
+            chip.isChecked = chip.tag == state.asmrPresetId
         }
     }
 

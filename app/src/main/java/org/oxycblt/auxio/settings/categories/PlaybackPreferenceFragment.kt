@@ -39,9 +39,45 @@ import timber.log.Timber as L
 @AndroidEntryPoint
 class PlaybackPreferenceFragment : BasePreferenceFragment(R.xml.preferences_playback) {
     @Inject lateinit var sleepTimerState: SleepTimerState
+    @Inject lateinit var resumeReminderManager: org.oxycblt.auxio.playback.reminder.ResumeReminderManager
+    @Inject lateinit var newReleaseTracker: org.oxycblt.auxio.webdav.doujin.NewReleaseTracker
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        findPreference<androidx.preference.SwitchPreferenceCompat>("yorune_resume_reminder")?.apply {
+            isChecked = resumeReminderManager.isEnabled(requireContext())
+            onPreferenceChangeListener =
+                Preference.OnPreferenceChangeListener { _, newValue ->
+                    resumeReminderManager.setEnabled(requireContext(), newValue as Boolean)
+                    true
+                }
+        }
+        findPreference<Preference>("yorune_new_release_notifications")?.apply {
+            setOnPreferenceClickListener {
+                if (
+                    parentFragmentManager.findFragmentByTag(
+                        org.oxycblt.auxio.webdav.doujin.NewReleaseCenterDialogFragment.TAG
+                    ) == null
+                ) {
+                    org.oxycblt.auxio.webdav.doujin
+                        .NewReleaseCenterDialogFragment()
+                        .show(
+                            parentFragmentManager,
+                            org.oxycblt.auxio.webdav.doujin.NewReleaseCenterDialogFragment.TAG,
+                        )
+                }
+                true
+            }
+        }
+        collectImmediately(newReleaseTracker.state) { st ->
+            findPreference<Preference>("yorune_new_release_notifications")?.summary =
+                if (st.creators.isEmpty()) {
+                    getString(R.string.set_new_release_notifications_desc)
+                } else {
+                    getString(R.string.fmt_new_release_tracking_summary, st.creators.size)
+                }
+        }
 
         val timerPreference = findPreference<Preference>(getString(R.string.set_key_sleep_timer))
         timerPreference?.setOnPreferenceClickListener {

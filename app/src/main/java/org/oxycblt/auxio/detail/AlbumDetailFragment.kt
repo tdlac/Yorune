@@ -110,10 +110,14 @@ import org.oxycblt.auxio.webdav.doujin.DoujinMeta
 import org.oxycblt.auxio.webdav.doujin.DoujinMetaLoader
 import org.oxycblt.auxio.webdav.doujin.DoujinPaidDialog
 import org.oxycblt.auxio.webdav.doujin.DoujinSectionKind
+import org.oxycblt.auxio.webdav.doujin.DoujinSeriesDialog
 import org.oxycblt.auxio.webdav.doujin.DoujinSeriesWork
 import org.oxycblt.auxio.webdav.doujin.DoujinTextDialogFragment
+import org.oxycblt.auxio.webdav.doujin.NewReleaseTracker
+import org.oxycblt.auxio.webdav.doujin.SeriesConfidence
 import org.oxycblt.auxio.webdav.doujin.SeriesOrder
 import org.oxycblt.auxio.webdav.doujin.SeriesResolver
+import org.oxycblt.auxio.webdav.doujin.SeriesRosterCache
 import org.oxycblt.auxio.webdav.doujin.normalizeCircleKey
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Artist
@@ -136,6 +140,8 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
     @Inject lateinit var webDavDownload: WebDavDownload
     @Inject lateinit var workProgress: WorkProgressStore
     @Inject lateinit var coverSetter: WebDavCoverSetter
+    @Inject lateinit var seriesRosterCache: SeriesRosterCache
+    @Inject lateinit var newReleaseTracker: NewReleaseTracker
 
     // Information about what album to display is initially within the navigation arguments
     // as a UID, as that is the only safe way to parcel an album.
@@ -146,6 +152,8 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
     private var isDetectingExtras: Boolean = false
     /** 已经对本专辑做过一次深度特典探测，避免每次重绑都打一轮 PROPFIND */
     private var probedExtraAlbumUid: Music.UID? = null
+    /** 避免同一 Fragment 实例对同一系列重复触发后台静默检查 */
+    private var autoRefreshedSeriesId: String? = null
     private var albumContent: ViewAlbumDetailContentBinding? = null
     // 常驻标签条只在竖屏布局里，共享的 FragmentDetailBinding 不带这些 id
     private var stickyTabs: LinearLayout? = null
@@ -547,6 +555,10 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
         }
         if (item.itemId == R.id.action_edit_paid) {
             detailModel.currentAlbum.value?.let { showPaidDialog(it) }
+            return true
+        }
+        if (item.itemId == R.id.action_edit_series) {
+            detailModel.currentAlbum.value?.let { showSeriesDialog(it) }
             return true
         }
         return super.onMenuItemClick(item)
@@ -1131,6 +1143,7 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
             card.doujinToggle.isVisible = false
             card.doujinActionsRow.isVisible = card.doujinFetch.isVisible
             requireBinding().detailNormalToolbar.setMenuItemVisible(R.id.action_edit_paid, false)
+            requireBinding().detailNormalToolbar.setMenuItemVisible(R.id.action_edit_series, false)
             if (webDavTarget == null) {
                 return
             }
@@ -1147,6 +1160,7 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
         card.doujinProduct.isVisible = true
         card.doujinPrices.isVisible = true
         requireBinding().detailNormalToolbar.setMenuItemVisible(R.id.action_edit_paid, true)
+        requireBinding().detailNormalToolbar.setMenuItemVisible(R.id.action_edit_series, true)
         if (meta.title.isNotBlank()) {
             content.detailName.text = meta.title
         }
@@ -1387,27 +1401,225 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
                     }
                 }
         val relations = albumWorkRelations(meta, albums.map { it.second })
-        val localByProductId = albums.associateBy { it.second.productId }
-        val officialWorks =
-            meta.seriesWorks
-                .filter { it.productId != meta.productId }
-                .sortedBy {
-                    val localDate =
-                        localByProductId[it.productId]
-                            ?.let { (cand, _) -> seriesIndex.japaneseReleaseDateOf(cand) }
-                            .orEmpty()
-                    seriesOrderKey(it.title, localDate.ifBlank { it.releaseDate })
+        val localByProductId = albums.associateBy { it.second.productId.uppercase() }
+        // 建立全身份（productId / origProductId / rjAliases / editionTargetId）到库内专辑的映射，
+        // 以及同社团去语言前缀标题映射与同系列分部+序号映射，确保“买了中文版时，官方名册里的日文版自动归并到已入库作品”。
+        val localByIdentity = LinkedHashMap<String, Pair<Album, DoujinMeta>>()
+        val localByCanonicalTitle = LinkedHashMap<String, Pair<Album, DoujinMeta>>()
+        val localBySeriesSlot = LinkedHashMap<Pair<Int, Int>, Pair<Album, DoujinMeta>>()
+        val currentSeriesKey = resolvedSeries?.key
+        for (pair in albums) {
+            val (cand, candMeta) = pair
+            for (id in seriesIndex.identitiesOf(cand)) {
+                localByIdentity.putIfAbsent(id.uppercase(), pair)
+            }
+            if (candMeta.relationGroupKey.isNotEmpty() && candMeta.title.isNotBlank()) {
+                val tk = SeriesResolver.canonicalTitleKey(candMeta.title)
+                if (tk.length >= 4) {
+                    localByCanonicalTitle.putIfAbsent("${candMeta.relationGroupKey}|$tk", pair)
                 }
+            }
+            if (
+                currentSeriesKey != null &&
+                    seriesIndex.seriesOf(cand)?.key == currentSeriesKey &&
+                    candMeta.title.isNotBlank()
+            ) {
+                val ord = SeriesResolver.seriesOrdinal(candMeta.title)
+                if (ord != Int.MAX_VALUE) {
+                    val slot = SeriesResolver.seriesPart(candMeta.title) to ord
+                    localBySeriesSlot.putIfAbsent(slot, pair)
+                }
+            }
+        }
+        val currentIdentities =
+            (seriesIndex.identitiesOf(album) +
+                    listOfNotNull(
+                        meta.productId.trim().uppercase().takeIf { it.isNotEmpty() },
+                        meta.origProductId.trim().uppercase().takeIf { it.isNotEmpty() },
+                    ))
+                .toSet()
+        val currentTitleKey = SeriesResolver.canonicalTitleKey(meta.title)
+        val currentSlot =
+            SeriesResolver.seriesOrdinal(meta.title)
+                .takeIf { it != Int.MAX_VALUE }
+                ?.let { SeriesResolver.seriesPart(meta.title) to it }
+
+        fun workAllIds(work: DoujinSeriesWork): List<String> =
+            (listOf(work.productId) + work.editionIds)
+                .map { it.trim().uppercase() }
+                .filter { it.isNotEmpty() }
+                .distinct()
+
+        fun resolveLocalForOfficialWork(work: DoujinSeriesWork): Pair<Album, DoujinMeta>? {
+            val allIds = workAllIds(work)
+            // 1. 精确 RJ 号双向匹配（当前 work 的 productId/editionIds ↔ 本库专辑的 productId/origProductId/editionIds）
+            for (id in allIds) {
+                localByProductId[id]?.let { return it }
+                localByIdentity[id]?.let { return it }
+            }
+            // 2. 仅当早期记录缺失 editionIds 时，才回退到标题/序号兜底匹配
+            if (work.title.isNotBlank()) {
+                val tk = SeriesResolver.canonicalTitleKey(work.title)
+                if (meta.relationGroupKey.isNotEmpty() && tk.length >= 4) {
+                    localByCanonicalTitle["${meta.relationGroupKey}|$tk"]?.let { return it }
+                }
+                albums
+                    .firstOrNull { (_, candMeta) ->
+                        candMeta.title.isNotBlank() &&
+                            SeriesResolver.titlesRepresentSameWork(candMeta.title, work.title)
+                    }
+                    ?.let { return it }
+                val ord = SeriesResolver.seriesOrdinal(work.title)
+                if (ord != Int.MAX_VALUE) {
+                    val slot = SeriesResolver.seriesPart(work.title) to ord
+                    localBySeriesSlot[slot]?.let { return it }
+                }
+            }
+            return null
+        }
+
+        // 过滤掉当前作品自身及其其他语言版本、过滤未入库的重复外语译制版，
+        // 并对官方系列中同一部作品的多语言条目严格去重（优先按精确 editionIds 与已入库版本归并，1 作品 = 1 卡片）。
+        data class ResolvedOfficialWork(
+            val work: DoujinSeriesWork,
+            val local: Pair<Album, DoujinMeta>?,
+            val dedupKey: String,
+            val allIds: Set<String>,
+        )
+        val officialSeriesId =
+            (resolvedSeries?.officialSeriesId?.ifBlank { null } ?: meta.seriesId).trim().uppercase()
+        val mergedOfficialSeriesWorks =
+            if (officialSeriesId.isNotEmpty()) {
+                seriesRosterCache.mergeWorks(officialSeriesId, meta.seriesWorks)
+            } else {
+                meta.seriesWorks
+            }
+        val officialCandidates =
+            mergedOfficialSeriesWorks.mapNotNull { work ->
+                val allIds = workAllIds(work)
+                val pid = allIds.firstOrNull().orEmpty()
+                if (allIds.any { it in currentIdentities }) return@mapNotNull null
+                val tk = SeriesResolver.canonicalTitleKey(work.title)
+                if (currentTitleKey.length >= 4 && tk == currentTitleKey) return@mapNotNull null
+                if (
+                    meta.title.isNotBlank() &&
+                        work.title.isNotBlank() &&
+                        SeriesResolver.titlesRepresentSameWork(meta.title, work.title)
+                ) {
+                    return@mapNotNull null
+                }
+                val workSlot =
+                    SeriesResolver.seriesOrdinal(work.title)
+                        .takeIf { it != Int.MAX_VALUE }
+                        ?.let { SeriesResolver.seriesPart(work.title) to it }
+                if (currentSlot != null && workSlot == currentSlot) return@mapNotNull null
+                val local = resolveLocalForOfficialWork(work)
+                if (local != null && local.first.uid == album.uid) return@mapNotNull null
+                // 未入库且显式标注为外语/中文译制版的条目不作为独立未入库卡片展示（兜底早期无 editionIds 的旧名册）
+                if (local == null && SeriesResolver.isForeignEditionTitle(work.title)) {
+                    return@mapNotNull null
+                }
+                val dedupKey =
+                    when {
+                        local != null -> "uid:${local.first.uid}"
+                        work.editionIds.isNotEmpty() -> "ed:${allIds.min()}"
+                        workSlot != null -> "slot:${workSlot.first}:${workSlot.second}"
+                        tk.length >= 4 -> "title:$tk"
+                        else -> "pid:$pid"
+                    }
+                ResolvedOfficialWork(work, local, dedupKey, allIds.toSet())
+            }
+        val deduplicatedOfficial = LinkedHashMap<String, ResolvedOfficialWork>()
+        for (item in officialCandidates) {
+            val prev = deduplicatedOfficial[item.dedupKey]
+            if (prev != null) {
+                if (prev.local == null && item.local != null) {
+                    deduplicatedOfficial[item.dedupKey] = item
+                }
+                continue
+            }
+            // 按精确 editionIds 集合重叠去重，其次才按模糊标题兜底去重（优先保留已入库）
+            val matchedKey =
+                deduplicatedOfficial.entries
+                    .firstOrNull { (_, existing) ->
+                        item.allIds.any { it in existing.allIds } ||
+                            SeriesResolver.titlesRepresentSameWork(existing.work.title, item.work.title)
+                    }
+                    ?.key
+            if (matchedKey != null) {
+                val existing = deduplicatedOfficial.getValue(matchedKey)
+                if (existing.local == null && item.local != null) {
+                    deduplicatedOfficial[matchedKey] = item
+                }
+            } else {
+                deduplicatedOfficial[item.dedupKey] = item
+            }
+        }
+        val officialWorks =
+            deduplicatedOfficial.values.sortedBy { item ->
+                val localDate =
+                    item.local
+                        ?.let { (cand, _) -> seriesIndex.japaneseReleaseDateOf(cand) }
+                        .orEmpty()
+                seriesOrderKey(item.work.title, localDate.ifBlank { item.work.releaseDate })
+            }
+
         val seriesTitle = resolvedSeries?.name?.ifBlank { null } ?: meta.effectiveSeriesName
         if (seriesTitle.isNotBlank()) {
-            content.albumSeries.text = getString(R.string.fmt_album_series, seriesTitle)
+            val formatRes =
+                when (resolvedSeries?.confidence) {
+                    SeriesConfidence.MANUAL_OVERRIDE -> R.string.fmt_album_series_custom
+                    SeriesConfidence.INFERRED -> R.string.fmt_album_series_inferred
+                    else ->
+                        if (meta.seriesOverride.isNotBlank()) R.string.fmt_album_series_custom
+                        else R.string.fmt_album_series
+                }
+            content.albumSeries.text = getString(formatRes, seriesTitle)
             content.albumSeries.isVisible = true
+            content.albumSeries.isClickable = true
+            content.albumSeries.isFocusable = true
+            content.albumSeries.setOnClickListener {
+                if (content.albumRelatedWorks.isVisible) {
+                    val rect = android.graphics.Rect(0, 0, content.albumRelatedWorks.width, content.albumRelatedWorks.height)
+                    content.albumRelatedWorks.requestRectangleOnScreen(rect, false)
+                } else {
+                    showSeriesDialog(album)
+                }
+            }
+            content.albumSeries.setOnLongClickListener {
+                showSeriesDialog(album)
+                true
+            }
         }
-        val officialIds = meta.seriesWorks.map { it.productId }.toSet()
+        val officialIds =
+            buildSet {
+                if (officialWorks.isNotEmpty()) {
+                    add(meta.productId)
+                }
+                for (item in officialWorks) {
+                    add(item.work.productId)
+                    item.local?.second?.productId?.let { add(it) }
+                }
+            }
 
         /** A drama series is one long listen; letting it play through beats tapping each work. */
         fun addSeriesPlayAction(shelf: LinearLayout, seriesAlbums: List<Album>) {
-            if (seriesAlbums.size < 2) return
+            val deduped =
+                seriesIndex.deduplicateCanonicalWorks(
+                    seriesAlbums,
+                    preferredUid = album.uid.toString(),
+                )
+            if (deduped.size < 2) return
+            val ordered =
+                deduped.sortedBy { cand ->
+                    val candMeta = DoujinAggregator.metaOf(cand)
+                    val title = candMeta?.title?.ifBlank { null } ?: cand.name.resolve(requireContext())
+                    val jpDate =
+                        seriesIndex.japaneseReleaseDateOf(cand).orEmpty().ifBlank {
+                            candMeta?.releaseDate.orEmpty()
+                        }
+                    seriesOrderKey(title, jpDate)
+                }
             val context = requireContext()
             val spacing = (12 * resources.displayMetrics.density).toInt()
             shelf.addView(
@@ -1418,17 +1630,52 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
                     setPadding(0, 0, 0, spacing)
                     isClickable = true
                     isFocusable = true
-                    setOnClickListener { playSeriesInOrder(seriesAlbums) }
+                    setOnClickListener { playSeriesInOrder(ordered) }
                 }
             )
         }
 
-        fun addOfficialShelf(works: List<DoujinSeriesWork>) {
+        fun styleSeriesActionPill(view: TextView, emphasized: Boolean) {
+            val context = requireContext()
+            val density = resources.displayMetrics.density
+            val bgColor =
+                context
+                    .getAttrColorCompat(
+                        if (emphasized) com.google.android.material.R.attr.colorPrimaryContainer
+                        else com.google.android.material.R.attr.colorSurfaceContainerHigh
+                    )
+                    .defaultColor
+            val strokeColor =
+                context
+                    .getAttrColorCompat(com.google.android.material.R.attr.colorOutlineVariant)
+                    .defaultColor
+            val fgColor =
+                context.getAttrColorCompat(
+                    if (emphasized) AppCompatR.attr.colorPrimary
+                    else com.google.android.material.R.attr.colorOnSurfaceVariant
+                )
+            view.setTextColor(fgColor)
+            view.background =
+                android.graphics.drawable.GradientDrawable().apply {
+                    setColor(bgColor)
+                    if (!emphasized) setStroke((1 * density).toInt().coerceAtLeast(1), strokeColor)
+                    cornerRadius = 999f * density
+                }
+        }
+
+        fun addOfficialShelf(works: List<ResolvedOfficialWork>) {
             if (works.isEmpty()) return
             val context = requireContext()
-            val spacing = (12 * resources.displayMetrics.density).toInt()
+            val density = resources.displayMetrics.density
+            val spacing = (12 * density).toInt()
             val shelf = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-            shelf.addView(
+            val headerRow =
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding(0, spacing * 2, 0, spacing / 2)
+                }
+            headerRow.addView(
                 TextView(context).apply {
                     setTextAppearance(R.style.TextAppearance_Auxio_TitleSmall_Emphasized)
                     setTextColor(
@@ -1437,9 +1684,117 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
                         )
                     )
                     text = getString(R.string.fmt_album_official_series_works, works.size)
-                    setPadding(0, spacing * 2, 0, spacing / 2)
+                    layoutParams =
+                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 }
             )
+            if (officialSeriesId.isNotEmpty()) {
+                val baselineIds =
+                    (mergedOfficialSeriesWorks.map { it.productId } + meta.productId)
+                        .map { it.trim().uppercase() }
+                        .filter { it.isNotEmpty() }
+                        .toSet()
+                val padH = (10 * density).toInt()
+                val padV = (4 * density).toInt()
+
+                val followPill =
+                    TextView(context).apply {
+                        setTextAppearance(R.style.TextAppearance_Auxio_LabelSmall)
+                        setPadding(padH, padV, padH, padV)
+                        isClickable = true
+                        isFocusable = true
+                        val following = newReleaseTracker.isFollowingSeries(officialSeriesId)
+                        text =
+                            getString(
+                                if (following) R.string.action_series_following
+                                else R.string.action_series_follow
+                            )
+                        styleSeriesActionPill(this, following)
+                        setOnClickListener {
+                            val nowFollowing =
+                                newReleaseTracker.toggleFollowSeries(
+                                    officialSeriesId,
+                                    seriesTitle.ifBlank { officialSeriesId },
+                                    baselineIds,
+                                )
+                            text =
+                                getString(
+                                    if (nowFollowing) R.string.action_series_following
+                                    else R.string.action_series_follow
+                                )
+                            styleSeriesActionPill(this, nowFollowing)
+                            context.showToast(
+                                if (nowFollowing) R.string.msg_series_followed
+                                else R.string.msg_series_unfollowed
+                            )
+                        }
+                    }
+                headerRow.addView(
+                    followPill,
+                    LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                        )
+                        .apply { marginStart = (6 * density).toInt() },
+                )
+
+                val refreshPill =
+                    TextView(context).apply {
+                        setTextAppearance(R.style.TextAppearance_Auxio_LabelSmall)
+                        setPadding(padH, padV, padH, padV)
+                        isClickable = true
+                        isFocusable = true
+                        text = getString(R.string.action_series_check_update)
+                        styleSeriesActionPill(this, emphasized = false)
+                        setOnClickListener {
+                            isEnabled = false
+                            text = getString(R.string.action_series_checking)
+                            viewLifecycleOwner.lifecycleScope.launch {
+                                val res =
+                                    seriesRosterCache.refreshSeries(
+                                        seriesId = officialSeriesId,
+                                        existingIds = baselineIds,
+                                        force = true,
+                                    )
+                                val ctx = this@AlbumDetailFragment.context ?: return@launch
+                                when (res) {
+                                    is SeriesRosterCache.RefreshResult.Updated -> {
+                                        ctx.showToast(
+                                            getString(R.string.fmt_series_new_found, res.addedCount)
+                                        )
+                                        if (detailModel.currentAlbum.value?.uid == album.uid) {
+                                            bindRelatedWorks(album, DoujinAggregator.metaOf(album))
+                                        }
+                                    }
+                                    is SeriesRosterCache.RefreshResult.UpToDate -> {
+                                        ctx.showToast(R.string.msg_series_up_to_date)
+                                        isEnabled = true
+                                        text = getString(R.string.action_series_check_update)
+                                    }
+                                    SeriesRosterCache.RefreshResult.Cooldown -> {
+                                        ctx.showToast(R.string.msg_series_check_cooldown)
+                                        isEnabled = true
+                                        text = getString(R.string.action_series_check_update)
+                                    }
+                                    SeriesRosterCache.RefreshResult.Failed -> {
+                                        ctx.showToast(R.string.msg_series_check_failed)
+                                        isEnabled = true
+                                        text = getString(R.string.action_series_check_update)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                headerRow.addView(
+                    refreshPill,
+                    LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                        )
+                        .apply { marginStart = (6 * density).toInt() },
+                )
+            }
+            shelf.addView(headerRow)
             shelf.addView(
                 TextView(context).apply {
                     setTextAppearance(R.style.TextAppearance_Auxio_BodySmall)
@@ -1452,13 +1807,17 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
                     setPadding(0, 0, 0, spacing)
                 }
             )
+            // 顺序连播必须包含当前正在浏览的作品本身 + 货架中所有已入库作品
             addSeriesPlayAction(
                 shelf,
-                works.mapNotNull { work -> localByProductId[work.productId]?.first },
+                listOf(album) + works.mapNotNull { it.local?.first },
             )
             val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-            for (work in works) {
-                val local = localByProductId[work.productId]
+            val badgeBgColor = android.graphics.Color.argb(184, 20, 20, 24)
+            val badgeRadius = 999f * resources.displayMetrics.density
+            for (item in works) {
+                val work = item.work
+                val local = item.local
                 val card = ItemDetailAlbumCardBinding.inflate(layoutInflater, row, false)
                 card.root.layoutParams =
                     LinearLayout.LayoutParams(
@@ -1468,11 +1827,22 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
                         .apply { marginEnd = spacing / 2 }
                 val title = local?.second?.title?.ifBlank { work.title } ?: work.title
                 if (local != null) {
+                    card.albumCover.alpha = 1f
                     card.albumCover.bind(local.first)
+                    card.albumCoverBadge.isVisible = false
                 } else {
-                    card.albumCover.bindPlaceholder(
-                        getString(R.string.desc_album_cover, title.ifBlank { work.productId })
+                    card.albumCover.alpha = 0.78f
+                    card.albumCover.bindRemoteCover(
+                        work.coverUrl,
+                        getString(R.string.desc_album_cover, title.ifBlank { work.productId }),
                     )
+                    card.albumCoverBadge.isVisible = true
+                    card.albumCoverBadge.text = getString(R.string.lbl_album_not_in_library)
+                    card.albumCoverBadge.background =
+                        android.graphics.drawable.GradientDrawable().apply {
+                            setColor(badgeBgColor)
+                            cornerRadius = badgeRadius
+                        }
                 }
                 card.albumTitle.text = title.ifBlank { work.productId }
                 card.albumArtist.text =
@@ -1480,7 +1850,7 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
                 card.albumSubArtist.isVisible = true
                 card.albumSubArtist.text =
                     if (local != null) {
-                        work.productId
+                        local.second.productId.ifBlank { work.productId }
                     } else {
                         "${work.productId} · ${getString(R.string.lbl_album_not_in_library)}"
                     }
@@ -1513,6 +1883,7 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
         ) {
             val visible = ids - skipIds
             if (visible.isEmpty()) return
+            if (playSeries && visible.all { it == meta.productId }) return
             val shown =
                 albums
                     .filter { it.second.productId in visible }
@@ -1601,6 +1972,42 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
             R.string.lbl_album_character_evidence,
             skipIds = officialIds,
         )
+
+        // 14 天 TTL + 活跃系列后台限速静默刷新（受全局单并发与每日上限 8 个系列保护）
+        val latestKnownDate =
+            listOfNotNull(
+                    resolvedSeries?.latestJapaneseReleaseDate?.takeIf { it.isNotBlank() },
+                    mergedOfficialSeriesWorks.mapNotNull { it.releaseDate.takeIf { d -> d.isNotBlank() } }.maxOrNull(),
+                    meta.releaseDate.takeIf { it.isNotBlank() },
+                )
+                .maxOrNull()
+                .orEmpty()
+        if (
+            officialSeriesId.isNotEmpty() &&
+                autoRefreshedSeriesId != officialSeriesId &&
+                seriesRosterCache.shouldAutoRefresh(officialSeriesId, latestKnownDate)
+        ) {
+            autoRefreshedSeriesId = officialSeriesId
+            val existingIds =
+                (mergedOfficialSeriesWorks.map { it.productId } + meta.productId)
+                    .map { it.trim().uppercase() }
+                    .filter { it.isNotEmpty() }
+                    .toSet()
+            viewLifecycleOwner.lifecycleScope.launch {
+                val res =
+                    seriesRosterCache.refreshSeries(
+                        seriesId = officialSeriesId,
+                        existingIds = existingIds,
+                        force = false,
+                    )
+                if (
+                    res is SeriesRosterCache.RefreshResult.Updated &&
+                        detailModel.currentAlbum.value?.uid == album.uid
+                ) {
+                    bindRelatedWorks(album, DoujinAggregator.metaOf(album))
+                }
+            }
+        }
     }
 
     /**
@@ -1611,6 +2018,49 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
         val songs = albums.flatMap { detailModel.albumSongSort.songs(it.songs) }
         if (songs.isEmpty()) return
         playbackModel.play(songs)
+    }
+
+    private fun showSeriesDialog(album: Album) {
+        val meta = DoujinAggregator.metaOf(album) ?: return
+        val libraryAlbums =
+            (listOf(album) + musicRepository.library?.albums.orEmpty()).distinctBy { it.uid }
+        val seriesIndex = SeriesResolver.resolveIndex(libraryAlbums)
+        val currentResolved = seriesIndex.seriesOf(album)?.name.orEmpty()
+        // 优先展示同社团已有系列，再补充全库其他系列
+        val sameGroup = meta.relationGroupKey
+        val existingSeries =
+            seriesIndex.groups
+                .sortedWith(
+                    compareByDescending<org.oxycblt.auxio.webdav.doujin.ResolvedSeriesGroup> { grp ->
+                            sameGroup.isNotEmpty() &&
+                                grp.albums.any {
+                                    DoujinAggregator.metaOf(it)?.relationGroupKey == sameGroup
+                                }
+                        }
+                        .thenByDescending { it.albums.size }
+                )
+                .map { it.name }
+        DoujinSeriesDialog.show(
+            host = this,
+            currentOverride = meta.seriesOverride,
+            currentResolvedName = currentResolved,
+            existingSeries = existingSeries,
+            onCommit = { target -> doujinMetaLoader.updateSeriesOverride(album, target) },
+            onCommitted = { target, result ->
+                val ctx = context ?: return@show
+                if (result is DoujinMetaLoader.PaidUpdate.Saved) {
+                    ctx.showToast(
+                        if (target.isNullOrBlank()) R.string.msg_series_cleared
+                        else R.string.msg_series_saved
+                    )
+                    if (detailModel.currentAlbum.value?.uid == album.uid) {
+                        bindDoujinCard(album)
+                    }
+                } else {
+                    ctx.showToast(R.string.msg_series_save_failed)
+                }
+            },
+        )
     }
 
     /** Open a work the library does not hold. The ID is validated before it reaches an intent. */

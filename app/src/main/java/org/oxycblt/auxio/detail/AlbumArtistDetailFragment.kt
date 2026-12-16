@@ -25,16 +25,18 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.recyclerview.widget.GridLayoutManager
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.transition.MaterialSharedAxis
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
-import javax.inject.Inject
+import kotlinx.coroutines.launch
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.FragmentAlbumArtistDetailBinding
 import org.oxycblt.auxio.home.discover.DiscoverAlbumCardAdapter
@@ -48,6 +50,7 @@ import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.getPlural
 import org.oxycblt.auxio.util.navigateSafe
+import org.oxycblt.auxio.util.showToast
 import org.oxycblt.auxio.util.systemBarInsetsCompat
 import org.oxycblt.auxio.webdav.doujin.CV_NAME_SPLIT
 import org.oxycblt.auxio.webdav.doujin.DoujinAggregator
@@ -63,6 +66,7 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
     @Inject lateinit var musicRepository: MusicRepository
 
     @Inject lateinit var reviewStore: ReviewStore
+    @Inject lateinit var newReleaseTracker: org.oxycblt.auxio.webdav.doujin.NewReleaseTracker
     private val playbackModel: PlaybackViewModel by activityViewModels()
 
     private lateinit var albumAdapter: DiscoverAlbumCardAdapter
@@ -173,9 +177,33 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
                 if (songs.isNotEmpty()) playbackModel.addToQueue(songs)
             }
         }
-        // 工具栏右上角「更多」：社团页不设排序/编辑入口，只做页头三键的等价操作
+        // 工具栏右上角「更多」：社团页不设排序/编辑入口，只做页头三键的等价操作 + 新作追踪开关
+        updateCircleFollowMenu(binding, artist.name.resolve(requireContext()))
         binding.toolbar.setOnMenuItemClickListener { item ->
             when (item.itemId) {
+                MENU_ID_CIRCLE_FOLLOW -> {
+                    val circleName = artist.name.resolve(requireContext())
+                    val followed =
+                        newReleaseTracker.toggleFollow(
+                            circleName,
+                            org.oxycblt.auxio.webdav.doujin.CreatorKind.CIRCLE,
+                        )
+                    requireContext()
+                        .showToast(
+                            getString(
+                                if (followed) R.string.fmt_release_follow_on
+                                else R.string.fmt_release_follow_off,
+                                circleName,
+                            )
+                        )
+                    if (followed) {
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            newReleaseTracker.checkForNewReleases(notify = false)
+                        }
+                    }
+                    updateCircleFollowMenu(binding, circleName)
+                    true
+                }
                 R.id.action_play -> {
                     binding.circlePlayButton.performClick()
                     true
@@ -322,9 +350,19 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
         if (series.isNotEmpty()) {
             container.addHeading(getString(R.string.lbl_circle_series), series.size.toString())
             for (group in series) {
+                val playable = seriesIndex.deduplicateCanonicalWorks(group.albums)
                 container.addGroupHeading(
                     group.name,
                     context.getPlural(R.plurals.fmt_album_count, group.albums.size),
+                    onPlay =
+                        if (playable.size >= 2) {
+                            {
+                                val songs = playable.flatMap { it.songs }
+                                if (songs.isNotEmpty()) {
+                                    playbackModel.play(songs)
+                                }
+                            }
+                        } else null,
                 )
                 for (album in group.albums) {
                     container.addEntry(
@@ -377,7 +415,33 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
             .map { it.trim() }
             .filter { it.isNotBlank() }
 
+    private fun updateCircleFollowMenu(
+        binding: org.oxycblt.auxio.databinding.FragmentAlbumArtistDetailBinding,
+        circleName: String,
+    ) {
+        val menu = binding.toolbar.menu
+        val following =
+            newReleaseTracker.isFollowing(
+                circleName,
+                org.oxycblt.auxio.webdav.doujin.CreatorKind.CIRCLE,
+            )
+        val item =
+            menu.findItem(MENU_ID_CIRCLE_FOLLOW)
+                ?: menu
+                    .add(0, MENU_ID_CIRCLE_FOLLOW, 0, R.string.lbl_follow_new_releases)
+                    .apply { setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM) }
+        item.setTitle(
+            if (following) R.string.lbl_following_new_releases else R.string.lbl_follow_new_releases
+        )
+        item.setIcon(
+            if (following) R.drawable.ic_notifications_active_24
+            else R.drawable.ic_notifications_24
+        )
+        binding.toolbar.refreshMenu()
+    }
+
     private companion object {
+        const val MENU_ID_CIRCLE_FOLLOW = 0x7F0A9022
         const val KEY_TAB = "circle.tab"
         const val KEY_CV = "circle.cv"
         const val TAB_ALBUMS = 0

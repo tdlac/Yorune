@@ -1,0 +1,331 @@
+<?xml version="1.0" encoding="utf-8"?>
+<org.oxycblt.auxio.ui.RoundModeMaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    app:cardBackgroundColor="?attr/colorSurfaceContainer"
+    app:cardCornerRadius="@dimen/token_radius_modal"
+    app:cardElevation="0dp"
+    app:strokeColor="?attr/colorOutlineVariant"
+    app:strokeWidth="1dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <!-- 顶栏 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/token_space_xl"
+            android:paddingTop="@dimen/token_space_lg"
+            android:paddingEnd="@dimen/token_space_md"
+            android:paddingBottom="@dimen/token_space_md">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="@font/misans_semibold"
+                android:text="@string/lbl_statusbar_lyrics_style_title"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="@dimen/token_text_title_md" />
+
+            <ImageButton
+                android:id="@+id/btn_close_statusbar_style"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/lbl_cancel"
+                android:src="@drawable/ic_close_24"
+                app:tint="?attr/colorOnSurfaceVariant" />
+        </LinearLayout>
+
+        <com.google.android.material.divider.MaterialDivider
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:dividerColor="?attr/colorOutlineVariant" />
+
+        <androidx.core.widget.NestedScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:fillViewport="true">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="@dimen/token_space_xl"
+                android:paddingVertical="@dimen/token_space_md">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/desc_statusbar_style_preview_hint"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="@dimen/token_text_caption" />
+
+                <!-- 位置模式 -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/token_space_md"
+                    android:fontFamily="@font/misans_semibold"
+                    android:text="@string/lbl_statusbar_position"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="@dimen/token_text_body_sm" />
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/statusbar_pos_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/token_space_xs"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chip_pos_left"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/lbl_statusbar_pos_left"
+                        app:chipCornerRadius="@dimen/token_radius_pill" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chip_pos_center"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/lbl_statusbar_pos_center"
+                        app:chipCornerRadius="@dimen/token_radius_pill" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chip_pos_right"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/lbl_statusbar_pos_right"
+                        app:chipCornerRadius="@dimen/token_radius_pill" />
+                </com.google.android.material.chip.ChipGroup>
+
+                <!-- 水平偏移 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/token_space_md"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/lbl_statusbar_offset_x"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="@dimen/token_text_body_sm" />
+
+                    <TextView
+                        android:id="@+id/val_offset_x"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="@dimen/token_text_caption"
+                        tools:text="68 dp" />
+                </LinearLayout>
+
+                <com.google.android.material.slider.Slider
+                    android:id="@+id/slider_offset_x"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:stepSize="2"
+                    android:valueFrom="-80"
+                    android:valueTo="220"
+                    app:labelBehavior="gone" />
+
+                <!-- 垂直偏移 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/token_space_xs"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/lbl_statusbar_offset_y"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="@dimen/token_text_body_sm" />
+
+                    <TextView
+                        android:id="@+id/val_offset_y"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="@dimen/token_text_caption"
+                        tools:text="0 dp" />
+                </LinearLayout>
+
+                <com.google.android.material.slider.Slider
+                    android:id="@+id/slider_offset_y"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:stepSize="1"
+                    android:valueFrom="-10"
+                    android:valueTo="40"
+                    app:labelBehavior="gone" />
+
+                <!-- 显示宽度 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/token_space_xs"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/lbl_statusbar_width"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="@dimen/token_text_body_sm" />
+
+                    <TextView
+                        android:id="@+id/val_width"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="@dimen/token_text_caption"
+                        tools:text="136 dp" />
+                </LinearLayout>
+
+                <com.google.android.material.slider.Slider
+                    android:id="@+id/slider_width"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:stepSize="4"
+                    android:valueFrom="60"
+                    android:valueTo="260"
+                    app:labelBehavior="gone" />
+
+                <!-- 字号 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/token_space_xs"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/lbl_statusbar_font_size"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="@dimen/token_text_body_sm" />
+
+                    <TextView
+                        android:id="@+id/val_font_size"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="@dimen/token_text_caption"
+                        tools:text="12 sp" />
+                </LinearLayout>
+
+                <com.google.android.material.slider.Slider
+                    android:id="@+id/slider_font_size"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:stepSize="1"
+                    android:valueFrom="9"
+                    android:valueTo="18"
+                    app:labelBehavior="gone" />
+
+                <!-- 文字颜色 -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/token_space_sm"
+                    android:fontFamily="@font/misans_semibold"
+                    android:text="@string/lbl_statusbar_text_color"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="@dimen/token_text_body_sm" />
+
+                <LinearLayout
+                    android:id="@+id/statusbar_color_row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/token_space_sm"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal" />
+
+                <!-- 胶囊底开关 -->
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switch_statusbar_bg"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/token_space_md"
+                    android:text="@string/lbl_statusbar_show_bg"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="@dimen/token_text_body" />
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+
+        <com.google.android.material.divider.MaterialDivider
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:dividerColor="?attr/colorOutlineVariant" />
+
+        <!-- 底栏操作 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="@dimen/token_space_xl"
+            android:paddingVertical="@dimen/token_space_md">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_reset_statusbar_style"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="40dp"
+                android:text="@string/lbl_reset"
+                android:textSize="@dimen/token_text_body_sm" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_cancel_statusbar_style"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="40dp"
+                android:text="@string/lbl_cancel"
+                android:textSize="@dimen/token_text_body_sm" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_save_statusbar_style"
+                style="@style/Widget.Material3.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/token_space_sm"
+                android:minHeight="40dp"
+                android:text="@string/lbl_save"
+                android:textSize="@dimen/token_text_body_sm"
+                app:cornerRadius="@dimen/token_radius_pill" />
+        </LinearLayout>
+    </LinearLayout>
+</org.oxycblt.auxio.ui.RoundModeMaterialCardView>

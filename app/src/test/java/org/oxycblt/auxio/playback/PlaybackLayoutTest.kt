@@ -72,6 +72,7 @@ class PlaybackLayoutTest {
                 PlaybackBottomAction.SHUFFLE,
                 PlaybackBottomAction.SLEEP_TIMER,
                 PlaybackBottomAction.BOOKMARK,
+                PlaybackBottomAction.SPEED,
             ),
             PlaybackBottomAction.withRemaining(saved),
         )

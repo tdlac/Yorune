@@ -96,6 +96,8 @@ constructor(
     private val workProgressStore: WorkProgressStore,
     private val bookmarkStore: BookmarkStore,
     private val musicRepository: MusicRepository,
+    private val privacyStore: org.oxycblt.auxio.privacy.PrivacyStore,
+    private val workCollectionStore: org.oxycblt.auxio.collection.WorkCollectionStore,
     homeGeneratorFactory: HomeGenerator.Factory,
 ) : ViewModel(), HomeGenerator.Invalidator {
     private val _allSongList = MutableStateFlow(listOf<Song>())
@@ -355,6 +357,17 @@ constructor(
         viewModelScope.launch {
             listenStatsStore.revision.drop(1).collect { invalidateHomeModules() }
         }
+        viewModelScope.launch {
+            privacyStore.hiddenAlbumIds
+                .drop(1)
+                .collect {
+                    refreshAlbums(UpdateInstructions.Replace(0))
+                    invalidateHomeModules()
+                }
+        }
+        viewModelScope.launch {
+            workCollectionStore.collections.drop(1).collect { invalidateHomeModules() }
+        }
     }
 
     private suspend fun loadHomeModules() {
@@ -425,7 +438,8 @@ constructor(
         val config = _albumViewConfig.value
         val filtered =
             _allAlbumList.value.filter { album ->
-                config.matches(album, progress[album.uid.toString()])
+                !privacyStore.isAlbumHidden(album) &&
+                    config.matches(album, progress[album.uid.toString()])
             }
         val grouped = AlbumGrouping.build(filtered, config.groupBy, _collapsedAlbumGroups.value)
         if (filtered != _albumList.value || grouped != _albumGrouped.value) {

@@ -123,6 +123,8 @@
 
     <string name="set_key_force_reload_workaround" translatable="false">auxio_force_reload</string>
     <string name="set_key_floating_lyrics" translatable="false">auxio_floating_lyrics</string>
+    <string name="set_key_subtitle_ai" translatable="false">auxio_subtitle_ai</string>
+    <string name="set_key_statusbar_overlay_lyrics" translatable="false">auxio_statusbar_overlay_lyrics</string>
     <string name="set_key_floating_lyrics_locked" translatable="false">auxio_floating_lyrics_locked</string>
     <string name="set_key_floating_lyrics_x" translatable="false">auxio_floating_lyrics_x</string>
     <string name="set_key_floating_lyrics_y" translatable="false">auxio_floating_lyrics_y</string>

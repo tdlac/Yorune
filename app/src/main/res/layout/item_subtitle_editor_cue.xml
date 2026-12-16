@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<org.oxycblt.auxio.ui.RoundModeMaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/cue_card"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="@dimen/token_space_sm"
+    app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+    app:cardCornerRadius="@dimen/token_radius_sm"
+    app:cardElevation="0dp"
+    app:strokeColor="?attr/colorOutlineVariant"
+    app:strokeWidth="1dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingVertical="@dimen/token_space_sm"
+        android:paddingStart="0dp"
+        android:paddingEnd="@dimen/token_space_sm">
+
+        <!-- 选中态左侧主色指示竖条 -->
+        <View
+            android:id="@+id/cue_selected_bar"
+            android:layout_width="3.5dp"
+            android:layout_height="match_parent"
+            android:layout_marginVertical="4dp"
+            android:background="?attr/colorPrimary"
+            android:visibility="invisible"
+            tools:visibility="visible" />
+
+        <!-- 左侧精确起止时间戳列 -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/token_space_sm"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/cue_start_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:fontFamily="monospace"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="4dp"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="@dimen/token_text_overline"
+                tools:text="00:08.000" />
+
+            <TextView
+                android:id="@+id/cue_end_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:background="?attr/selectableItemBackground"
+                android:fontFamily="monospace"
+                android:paddingHorizontal="6dp"
+                android:paddingVertical="4dp"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="@dimen/token_text_overline"
+                tools:text="00:13.983" />
+        </LinearLayout>
+
+        <!-- 中间可编辑句子文本框 -->
+        <EditText
+            android:id="@+id/cue_text_input"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="@dimen/token_space_sm"
+            android:layout_weight="1"
+            android:background="@android:color/transparent"
+            android:gravity="top|start"
+            android:hint="@string/hint_editor_cue_text"
+            android:importantForAutofill="no"
+            android:inputType="textMultiLine|textCapSentences"
+            android:lineSpacingExtra="2dp"
+            android:minHeight="44dp"
+            android:paddingVertical="4dp"
+            android:textColor="?attr/colorOnSurface"
+            android:textColorHint="?attr/colorOnSurfaceVariant"
+            android:textSize="@dimen/token_text_body"
+            tools:text="I've been waiting for you all this time." />
+
+        <!-- 右侧快捷操作（拆分 / 删除） -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_cue_split"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="30dp"
+                android:paddingHorizontal="8dp"
+                android:text="@string/lbl_cue_split"
+                android:textSize="@dimen/token_text_overline" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_cue_delete"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="30dp"
+                android:paddingHorizontal="8dp"
+                android:text="@string/lbl_delete"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="@dimen/token_text_overline" />
+        </LinearLayout>
+
+    </LinearLayout>
+</org.oxycblt.auxio.ui.RoundModeMaterialCardView>

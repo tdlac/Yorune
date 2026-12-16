@@ -69,6 +69,7 @@ data class HomeModuleSnapshot(
     val albumsTabAvailable: Boolean,
     /** Lifetime play counts, read at most once per recompute and only if a provider asks. */
     val trackPlays: Lazy<Map<String, TrackPlayStats>>,
+    val workCollections: List<org.oxycblt.auxio.collection.WorkCollection> = emptyList(),
 )
 
 /** Input and output of one module provider. A null [limit] returns every matching album. */
@@ -197,7 +198,7 @@ object CvModuleProvider : HomeModuleProvider {
     }
 }
 
-/** Albums belonging to one bound series. */
+/** Albums belonging to one bound series, ordered in series reading order. */
 object SeriesModuleProvider : HomeModuleProvider {
     override val type = HomeModuleType.SERIES
 
@@ -210,8 +211,8 @@ object SeriesModuleProvider : HomeModuleProvider {
         if (bound.isBlank()) return emptyList()
         val boundKey = SeriesResolver.seriesKey(bound)
         val index = SeriesResolver.resolveIndex(snapshot.albums)
-        return snapshot.albums
-            .filter { album ->
+        val matched =
+            snapshot.albums.filter { album ->
                 val resolved = index.seriesOf(album)
                 val metaName = DoujinAggregator.metaOf(album)?.effectiveSeriesName.orEmpty()
                 resolved?.name == bound ||
@@ -220,8 +221,102 @@ object SeriesModuleProvider : HomeModuleProvider {
                         SeriesResolver.seriesKey(resolved.name) == boundKey) ||
                     metaName == bound
             }
+        return matched
+            .sortedWith(
+                compareBy<Album> { album ->
+                        val meta = DoujinAggregator.metaOf(album)
+                        val title = meta?.title?.ifBlank { null } ?: album.name.toString()
+                        val jpDate =
+                            index.japaneseReleaseDateOf(album).orEmpty().ifBlank {
+                                meta?.releaseDate.orEmpty()
+                            }
+                        SeriesResolver.seriesOrderKey(title, jpDate)
+                    }
+                    .thenBy { index.japaneseReleaseDateOf(it).orEmpty().ifBlank { "9999" } }
+            )
+            .limited(limit)
+    }
+}
+
+/** Albums tagged with one bound genre. */
+object GenreModuleProvider : HomeModuleProvider {
+    override val type = HomeModuleType.GENRE
+
+    override fun load(
+        config: HomeModuleConfig,
+        snapshot: HomeModuleSnapshot,
+        limit: Int?,
+    ): List<Album> {
+        val bound = config.params.value.trim()
+        if (bound.isBlank()) return emptyList()
+        val library = snapshot.library ?: return emptyList()
+        val matchingGenre =
+            library.genres.firstOrNull { genre ->
+                val raw = genre.name.toString()
+                raw.equals(bound, ignoreCase = true) ||
+                    (genre.name is org.oxycblt.musikr.tag.Name.Known &&
+                        (genre.name as org.oxycblt.musikr.tag.Name.Known)
+                            .raw
+                            .equals(bound, ignoreCase = true))
+            }
+        val albumUids = matchingGenre?.songs?.map { it.album.uid }?.toSet()
+        return snapshot.albums
+            .filter { album ->
+                if (albumUids != null) {
+                    album.uid in albumUids
+                } else {
+                    album.songs.any { song ->
+                        song.genres.any { g ->
+                            g.name is org.oxycblt.musikr.tag.Name.Known &&
+                                (g.name as org.oxycblt.musikr.tag.Name.Known)
+                                    .raw
+                                    .equals(bound, ignoreCase = true)
+                        }
+                    }
+                }
+            }
             .sortedByDescending { album -> album.songs.maxOfOrNull { it.addedMs } ?: album.addedMs }
             .limited(limit)
+    }
+}
+
+/** Albums queued in the built-in "Listen Later" list. */
+object ListenLaterModuleProvider : HomeModuleProvider {
+    override val type = HomeModuleType.LISTEN_LATER
+
+    override fun load(
+        config: HomeModuleConfig,
+        snapshot: HomeModuleSnapshot,
+        limit: Int?,
+    ): List<Album> {
+        val ids =
+            snapshot.workCollections
+                .firstOrNull { it.id == org.oxycblt.auxio.collection.WorkCollectionStore.ID_LISTEN_LATER }
+                ?.albumIds
+                .orEmpty()
+        if (ids.isEmpty()) return emptyList()
+        val byUid = snapshot.albums.associateBy { it.uid.toString() }
+        return ids.mapNotNull { byUid[it] }.limited(limit)
+    }
+}
+
+/** Albums inside one user-created Work Collection. */
+object CollectionModuleProvider : HomeModuleProvider {
+    override val type = HomeModuleType.COLLECTION
+
+    override fun load(
+        config: HomeModuleConfig,
+        snapshot: HomeModuleSnapshot,
+        limit: Int?,
+    ): List<Album> {
+        val bound = config.params.value.trim()
+        if (bound.isBlank()) return emptyList()
+        val col =
+            snapshot.workCollections.firstOrNull {
+                it.id == bound || it.name.equals(bound, ignoreCase = true)
+            } ?: return emptyList()
+        val byUid = snapshot.albums.associateBy { it.uid.toString() }
+        return col.albumIds.mapNotNull { byUid[it] }.limited(limit)
     }
 }
 
@@ -237,6 +332,9 @@ object HomeModuleRegistry {
                 HomeModuleType.CIRCLE -> CircleModuleProvider
                 HomeModuleType.CV -> CvModuleProvider
                 HomeModuleType.SERIES -> SeriesModuleProvider
+                HomeModuleType.GENRE -> GenreModuleProvider
+                HomeModuleType.LISTEN_LATER -> ListenLaterModuleProvider
+                HomeModuleType.COLLECTION -> CollectionModuleProvider
             }
         }
 
@@ -275,6 +373,8 @@ constructor(
     private val listSettings: ListSettings,
     private val reviewStore: ReviewStore,
     private val listenStatsReader: ListenStatsReader,
+    private val privacyStore: org.oxycblt.auxio.privacy.PrivacyStore,
+    private val workCollectionStore: org.oxycblt.auxio.collection.WorkCollectionStore,
 ) {
     suspend fun load(layout: HomeLayout, albumsTabAvailable: Boolean): List<HomeModuleUiModel> =
         withContext(Dispatchers.IO) {
@@ -300,7 +400,11 @@ constructor(
         // Read the live library directly: HomeViewModel's album StateFlow starts empty and is
         // only pushed on a repository change, which would leave a cold start with no modules.
         val library = musicRepository.library
-        val albums = library?.let { listSettings.albumSort.albums(it.albums) }.orEmpty()
+        val albums =
+            library
+                ?.let { listSettings.albumSort.albums(it.albums) }
+                .orEmpty()
+                .filterNot { privacyStore.isAlbumHidden(it) }
         val ratings =
             if (reviewStore.loadState.value) {
                 reviewStore.reviews.value.mapValues { it.value.effectiveRating }
@@ -315,6 +419,7 @@ constructor(
             daySeed = localDaySeed(),
             albumsTabAvailable = albumsTabAvailable,
             trackPlays = lazy(LazyThreadSafetyMode.NONE) { listenStatsReader.readTrackPlays() },
+            workCollections = workCollectionStore.collections.value,
         )
     }
 
@@ -326,6 +431,19 @@ constructor(
             if (type == HomeModuleType.SERIES) {
                 return@withContext SeriesResolver.resolveIndex(library.albums)
                     .groups
+                    .map { it.name }
+                    .distinct()
+            }
+            if (type == HomeModuleType.GENRE) {
+                return@withContext library.genres
+                    .mapNotNull { (it.name as? org.oxycblt.musikr.tag.Name.Known)?.raw }
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .sorted()
+            }
+            if (type == HomeModuleType.COLLECTION) {
+                return@withContext workCollectionStore.collections.value
+                    .filterNot { it.isSystem }
                     .map { it.name }
                     .distinct()
             }
@@ -403,6 +521,9 @@ constructor(
                 HomeModuleType.CIRCLE -> R.string.lbl_circle_module
                 HomeModuleType.CV -> R.string.lbl_cv_module
                 HomeModuleType.SERIES -> R.string.lbl_series_module
+                HomeModuleType.GENRE -> R.string.lbl_genre_module
+                HomeModuleType.LISTEN_LATER -> R.string.lbl_listen_later
+                HomeModuleType.COLLECTION -> R.string.lbl_work_collections
             }
         )
 
@@ -438,6 +559,9 @@ private val RESULTS_TYPES =
         HomeModuleType.CIRCLE,
         HomeModuleType.CV,
         HomeModuleType.SERIES,
+        HomeModuleType.GENRE,
+        HomeModuleType.LISTEN_LATER,
+        HomeModuleType.COLLECTION,
     )
 
 /** Exposed for tests: maps a rating key back to an album without touching the UI layer. */

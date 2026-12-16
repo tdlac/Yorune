@@ -53,6 +53,8 @@ data class DoujinSeriesWork(
     val title: String,
     val releaseDate: String,
     val coverUrl: String,
+    /** 该作品的所有跨语言版本 RJ 号（来自 DLsite API `language_editions`），用于精确按 ID 匹配与去重。 */
+    val editionIds: List<String> = emptyList(),
 )
 
 /**
@@ -167,10 +169,13 @@ internal const val SERIES_ROSTER_VINTAGE = 2
 
 /**
  * Stamped on every cache line written after the phone started preserving `series_id`,
- * `series_override`, `orig_product_id` and `orig_release_date` in the `dm` cache record.
- * Lines written before this stamp re-fetch `dlsite.json` once to recover those fields.
+ * `series_override`, `orig_product_id`, `orig_release_date` and `language_editions` (`ed`)
+ * in the `dm` cache record.
+ * 1 = `series_id` / `series_override` / `orig_product_id` / `orig_release_date`.
+ * 2 = `editionIds` (`ed`) from `language_editions` so every sibling language RJ code is matched
+ *     precisely by ID rather than title heuristics.
  */
-internal const val SERIES_META_VINTAGE = "1"
+internal const val SERIES_META_VINTAGE = "2"
 
 /**
  * The DLsite record of one doujin audio work, as published by the material library's own
@@ -251,6 +256,8 @@ data class DoujinMeta(
     val origProductId: String = "",
     /** 日文原版发售日（`orig_release_date`），用于统一系列时间线与排序。 */
     val origReleaseDate: String = "",
+    /** 同一作品的所有其他语言版本 RJ 号（来自 `language_editions`），用于按精确 ID 去重与归并。 */
+    val editionIds: List<String> = emptyList(),
 ) {
     /** The body as one run, for the surfaces that show it unsegmented. */
     val intro: String
@@ -411,7 +418,8 @@ private const val CJK_VARIANT_PAIRS =
         "編编練练織织繼继継继續续続续羅罗義义聰聪聲声聽听聴听臨临興兴艶艳豔艳藝艺芸艺節节藏藏蔵藏蘇苏蘭兰螢萤蛍萤" +
         "衛卫裡里裏里見见親亲覺觉覚觉話话詩诗語语謙谦謹谨豐丰豊丰貞贞貴贵賀贺賢贤賴赖頼赖趙赵軒轩輕轻軽轻輪轮轉转転转" +
         "達达連连進进遊游運运遠远遼辽鄉乡郷乡鄭郑醉醉酔醉銳锐鋭锐錦锦鐘钟鍾钟鎮镇鏡镜閃闪陰阴陳陈隱隐隠隐難难霧雾" +
-        "靜静韓韩韻韵順顺領领頭头顏颜顔颜願愿顧顾顯显顕显飄飘館馆舘馆騎骑驚惊髪发髮发魚鱼鮮鲜鴻鸿黃黄龜龟亀龟園园輩辈執执醫医護护員员"
+        "靜静韓韩韻韵順顺領领頭头顏颜顔颜願愿顧顾顯显顕显飄飘館馆舘馆騎骑驚惊髪发髮发魚鱼鮮鲜鴻鸿黃黄龜龟亀龟園园輩辈執执醫医護护員员" +
+        "壊坏壞坏墮堕惡恶悪恶弾弹彈弹巻卷処处處处監监縛缚鎖锁調调誘诱囁嗫姉姐學学産产產产歳岁売卖賣卖買买無无雑杂雜杂瑠琉"
 
 private val CJK_VARIANT_MAP: Map<Char, Char> by lazy {
     HashMap<Char, Char>(CJK_VARIANT_PAIRS.length / 2).apply {
@@ -617,7 +625,39 @@ private fun doujinMetaFrom(json: Map<String, Any?>): Result<DoujinMeta> = runCat
         seriesOverride = json.str("series_override").orEmpty().trim(),
         origProductId = json.str("orig_product_id").orEmpty().trim().uppercase(),
         origReleaseDate = json.str("orig_release_date").orEmpty().trim().take(10),
+        editionIds = editionIdsFrom(json),
     )
+}
+
+/** 提取 `language_editions` 与 `translation_info` 中所有同作品跨语言 RJ 号。 */
+private fun editionIdsFrom(json: Map<String, Any?>): List<String> {
+    val ids = LinkedHashSet<String>()
+    for (entry in json.list("language_editions")) {
+        when (entry) {
+            is String -> entry.trim().uppercase().takeIf { it.isNotEmpty() }?.let { ids.add(it) }
+            is Map<*, *> -> {
+                val id =
+                    ((entry["workno"] as? String) ?: (entry["product_id"] as? String))
+                        .orEmpty()
+                        .trim()
+                        .uppercase()
+                if (id.isNotEmpty()) ids.add(id)
+            }
+        }
+    }
+    val trans = json["translation_info"] as? Map<*, *>
+    if (trans != null) {
+        (trans["original_workno"] as? String)?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }?.let {
+            ids.add(it)
+        }
+        (trans["parent_workno"] as? String)?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }?.let {
+            ids.add(it)
+        }
+        (trans["child_worknos"] as? List<*>)?.forEach { child ->
+            (child as? String)?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }?.let { ids.add(it) }
+        }
+    }
+    return ids.toList()
 }
 
 /**
@@ -678,6 +718,13 @@ private fun seriesWorksFrom(json: Map<String, Any?>): List<DoujinSeriesWork> =
                 title = (work["title"] as? String).orEmpty(),
                 releaseDate = (work["release_date"] as? String).orEmpty().take(10),
                 coverUrl = (work["cover_url"] as? String).orEmpty(),
+                editionIds =
+                    (work["edition_ids"] as? List<*>)
+                        ?.filterIsInstance<String>()
+                        ?.map { it.trim().uppercase() }
+                        ?.filter { it.isNotBlank() }
+                        ?.distinct()
+                        .orEmpty(),
             )
         }
         .distinctBy { it.productId }
@@ -790,6 +837,14 @@ internal fun encodeDoujinMeta(meta: DoujinMeta): String {
     if (meta.origReleaseDate.isNotBlank()) {
         parts.add(djField("or", NdJson.quote(meta.origReleaseDate)))
     }
+    if (meta.editionIds.isNotEmpty()) {
+        parts.add(
+            djField(
+                "ed",
+                meta.editionIds.joinToString(prefix = "[", postfix = "]") { NdJson.quote(it) },
+            )
+        )
+    }
     parts.add(djField("smv", NdJson.quote(SERIES_META_VINTAGE)))
     if (meta.coverUrl.isNotBlank()) {
         parts.add(djField("cu", NdJson.quote(meta.coverUrl)))
@@ -804,8 +859,17 @@ internal fun encodeDoujinMeta(meta: DoujinMeta): String {
             djField(
                 "sw",
                 meta.seriesWorks.joinToString(prefix = "[", postfix = "]") { work ->
+                    val edPart =
+                        if (work.editionIds.isNotEmpty()) {
+                            "," +
+                                work.editionIds.joinToString(prefix = "[", postfix = "]") {
+                                    NdJson.quote(it)
+                                }
+                        } else {
+                            ""
+                        }
                     "[${NdJson.quote(work.productId)},${NdJson.quote(work.title)}," +
-                        "${NdJson.quote(work.releaseDate)},${NdJson.quote(work.coverUrl)}]"
+                        "${NdJson.quote(work.releaseDate)},${NdJson.quote(work.coverUrl)}$edPart]"
                 },
             )
         )
@@ -918,6 +982,13 @@ internal fun decodeDoujinMeta(value: Any?): DoujinMeta? {
         seriesOverride = (map["so"] as? String).orEmpty().trim(),
         origProductId = (map["op"] as? String).orEmpty().trim().uppercase(),
         origReleaseDate = (map["or"] as? String).orEmpty().trim().take(10),
+        editionIds =
+            (map["ed"] as? List<*>)
+                ?.filterIsInstance<String>()
+                ?.map { it.trim().uppercase() }
+                ?.filter { it.isNotBlank() }
+                ?.distinct()
+                .orEmpty(),
     )
 }
 
@@ -960,6 +1031,13 @@ private fun decodeSeriesWorks(value: Any?): List<DoujinSeriesWork> {
                 title = row.getOrNull(1) as? String ?: "",
                 releaseDate = row.getOrNull(2) as? String ?: "",
                 coverUrl = row.getOrNull(3) as? String ?: "",
+                editionIds =
+                    (row.getOrNull(4) as? List<*>)
+                        ?.filterIsInstance<String>()
+                        ?.map { it.trim().uppercase() }
+                        ?.filter { it.isNotBlank() }
+                        ?.distinct()
+                        .orEmpty(),
             )
         }
         .distinctBy { it.productId }

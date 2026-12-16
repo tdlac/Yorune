@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -48,14 +49,374 @@
         android:fillViewport="true">
 
         <LinearLayout
-            android:id="@+id/lyric_track_options_container"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="@dimen/token_space_xl"
             android:paddingTop="@dimen/token_space_md"
-            android:paddingBottom="@dimen/token_space_xl" />
+            android:paddingBottom="@dimen/token_space_xl">
 
+            <LinearLayout
+                android:id="@+id/lyric_track_options_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <!-- AI 字幕识别与翻译语义分组卡片 -->
+            <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+                android:id="@+id/lyric_ai_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/token_space_sm"
+                app:cardBackgroundColor="@color/playback_surface_container"
+                app:cardCornerRadius="@dimen/token_radius_md"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorOutlineVariant"
+                app:strokeWidth="@dimen/token_divider_height">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="@dimen/token_space_lg">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/misans_semibold"
+                        android:text="@string/lbl_subtitle_ai_tools"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="@dimen/token_text_title_sm" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/desc_tingwu_sheet_risk"
+                        android:textColor="?attr/colorError"
+                        android:textSize="@dimen/token_text_overline" />
+
+                    <TextView
+                        android:id="@+id/lyric_ai_meta_label"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/token_space_xs"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="@dimen/token_text_caption"
+                        android:visibility="gone"
+                        tools:text="App 私有字幕：通义听悟 + AI 译文"
+                        tools:visibility="visible" />
+
+                    <!-- 运行中进度条区块 -->
+                    <LinearLayout
+                        android:id="@+id/lyric_ai_progress_box"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/token_space_md"
+                        android:orientation="vertical"
+                        android:visibility="gone"
+                        tools:visibility="visible">
+
+                        <com.google.android.material.progressindicator.LinearProgressIndicator
+                            android:id="@+id/lyric_ai_progress_bar"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:indeterminate="true" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="@dimen/token_space_sm"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/lyric_ai_status_text"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="@dimen/token_text_caption"
+                                tools:text="正在上传至通义听悟：62%" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btn_lyric_ai_cancel"
+                                style="@style/Widget.Material3.Button.TextButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:minHeight="36dp"
+                                android:text="@android:string/cancel"
+                                android:textSize="@dimen/token_text_caption" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- 任务完成/失败提示 -->
+                    <TextView
+                        android:id="@+id/lyric_ai_feedback_text"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/token_space_sm"
+                        android:textSize="@dimen/token_text_caption"
+                        android:visibility="gone"
+                        tools:text="翻译失败：API 认证失败" />
+
+                    <!-- 操作按钮 -->
+                    <LinearLayout
+                        android:id="@+id/lyric_ai_actions_row"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/token_space_md"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_lyric_tingwu"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:minHeight="42dp"
+                            android:text="@string/lbl_action_tingwu_generate"
+                            android:textSize="@dimen/token_text_body_sm"
+                            app:cornerRadius="@dimen/token_radius_pill" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_lyric_translate"
+                            style="@style/Widget.Material3.Button"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="@dimen/token_space_sm"
+                            android:layout_weight="1"
+                            android:minHeight="42dp"
+                            android:text="@string/lbl_action_ai_translate"
+                            android:textSize="@dimen/token_text_body_sm"
+                            app:cornerRadius="@dimen/token_radius_pill" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_lyric_delete_private"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="end"
+                        android:layout_marginTop="@dimen/token_space_xs"
+                        android:minHeight="36dp"
+                        android:text="@string/lbl_action_delete_private_sub"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="@dimen/token_text_caption"
+                        android:visibility="gone"
+                        tools:visibility="visible" />
+                </LinearLayout>
+            </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+            <!-- 时间轴偏移微调 & 长句重切分语义分组卡片 -->
+            <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+                android:id="@+id/lyric_tune_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/token_space_md"
+                app:cardBackgroundColor="@color/playback_surface_container"
+                app:cardCornerRadius="@dimen/token_radius_md"
+                app:cardElevation="0dp"
+                app:strokeColor="?attr/colorOutlineVariant"
+                app:strokeWidth="@dimen/token_divider_height">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="@dimen/token_space_lg">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:fontFamily="@font/misans_semibold"
+                            android:text="@string/lbl_subtitle_offset_title"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="@dimen/token_text_title_sm" />
+
+                        <TextView
+                            android:id="@+id/lyric_offset_value_badge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="3dp"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="@dimen/token_text_caption"
+                            android:textStyle="bold"
+                            tools:text="0.0s" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_lyric_offset_reset"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="2dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:minHeight="32dp"
+                            android:paddingHorizontal="8dp"
+                            android:text="@string/lbl_offset_reset"
+                            android:textSize="@dimen/token_text_caption"
+                            android:visibility="gone"
+                            tools:visibility="visible" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/desc_subtitle_offset_hint"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="@dimen/token_text_caption" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/token_space_sm"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_offset_minus_500"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:minHeight="36dp"
+                            android:paddingHorizontal="4dp"
+                            android:singleLine="true"
+                            android:text="-0.5s"
+                            android:textSize="@dimen/token_text_caption"
+                            app:cornerRadius="@dimen/token_radius_pill" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_offset_minus_100"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:minHeight="36dp"
+                            android:paddingHorizontal="4dp"
+                            android:singleLine="true"
+                            android:text="-0.1s"
+                            android:textSize="@dimen/token_text_caption"
+                            app:cornerRadius="@dimen/token_radius_pill" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_offset_plus_100"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:minHeight="36dp"
+                            android:paddingHorizontal="4dp"
+                            android:singleLine="true"
+                            android:text="+0.1s"
+                            android:textSize="@dimen/token_text_caption"
+                            app:cornerRadius="@dimen/token_radius_pill" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_offset_plus_500"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:minHeight="36dp"
+                            android:paddingHorizontal="4dp"
+                            android:singleLine="true"
+                            android:text="+0.5s"
+                            android:textSize="@dimen/token_text_caption"
+                            app:cornerRadius="@dimen/token_radius_pill" />
+                    </LinearLayout>
+
+                    <com.google.android.material.divider.MaterialDivider
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginVertical="@dimen/token_space_md"
+                        app:dividerColor="?attr/colorOutlineVariant" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="@dimen/token_space_md"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="@font/misans_semibold"
+                                android:text="@string/lbl_subtitle_resplit_title"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="@dimen/token_text_title_sm" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="@string/desc_subtitle_resplit_hint"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="@dimen/token_text_caption" />
+                        </LinearLayout>
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_lyric_resplit"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:minHeight="38dp"
+                            android:paddingHorizontal="16dp"
+                            android:singleLine="true"
+                            android:text="@string/lbl_action_resplit"
+                            android:textSize="@dimen/token_text_body_sm"
+                            app:cornerRadius="@dimen/token_radius_pill" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_open_subtitle_editor"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/token_space_md"
+                        android:minHeight="42dp"
+                        android:text="@string/lbl_open_timeline_editor"
+                        android:textSize="@dimen/token_text_body_sm"
+                        app:cornerRadius="@dimen/token_radius_pill" />
+                </LinearLayout>
+            </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+        </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
 </LinearLayout>

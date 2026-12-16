@@ -1,0 +1,258 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@android:color/transparent">
+
+    <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:cardBackgroundColor="?attr/colorSurfaceContainer"
+        app:cardCornerRadius="@dimen/token_radius_modal"
+        app:cardElevation="0dp"
+        app:strokeColor="?attr/colorOutlineVariant"
+        app:strokeWidth="1dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- 顶栏 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/token_space_xl"
+                android:paddingTop="@dimen/token_space_lg"
+                android:paddingEnd="@dimen/token_space_md"
+                android:paddingBottom="@dimen/token_space_md">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:fontFamily="@font/misans_semibold"
+                    android:text="@string/lbl_listening_recap"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="@dimen/token_text_title_md" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/recap_close_btn"
+                    style="@style/Widget.Material3.Button.IconButton"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:contentDescription="@string/lbl_close"
+                    app:icon="@drawable/ic_close_24"
+                    app:iconTint="?attr/colorOnSurfaceVariant" />
+
+            </LinearLayout>
+
+            <com.google.android.material.divider.MaterialDivider
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/token_divider_height"
+                app:dividerColor="?attr/colorOutlineVariant" />
+
+            <!-- 滚动区（内部 card 可整体导出为分享图） -->
+            <androidx.core.widget.NestedScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="@dimen/token_space_lg">
+
+                    <!-- 周期切换 -->
+                    <com.google.android.material.button.MaterialButtonToggleGroup
+                        android:id="@+id/recap_period_toggle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="@dimen/token_space_md"
+                        app:checkedButton="@id/recap_btn_month"
+                        app:selectionRequired="true"
+                        app:singleSelection="true">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/recap_btn_month"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="@string/lbl_recap_month" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/recap_btn_year"
+                            style="@style/Widget.Material3.Button.OutlinedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="@string/lbl_recap_year" />
+
+                    </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                    <!-- 可导出分享卡片容器 -->
+                    <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+                        android:id="@+id/recap_export_card"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+                        app:cardCornerRadius="@dimen/token_radius_lg"
+                        app:cardElevation="0dp"
+                        app:strokeColor="?attr/colorOutlineVariant"
+                        app:strokeWidth="1dp">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:padding="@dimen/token_space_xl">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    android:id="@+id/recap_brand"
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:fontFamily="serif"
+                                    android:text="Yorune"
+                                    android:textColor="?attr/colorPrimary"
+                                    android:textSize="@dimen/token_text_title_sm" />
+
+                                <TextView
+                                    android:id="@+id/recap_badge"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="@font/misans_semibold"
+                                    android:textColor="?attr/colorOnSurfaceVariant"
+                                    android:textSize="@dimen/token_text_caption"
+                                    tools:text="本月听音回顾" />
+
+                            </LinearLayout>
+
+                            <TextView
+                                android:id="@+id/recap_total_duration"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/token_space_md"
+                                android:fontFamily="@font/misans_semibold"
+                                android:fontFeatureSettings="tnum"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="28sp"
+                                tools:text="18 小时 42 分钟" />
+
+                            <TextView
+                                android:id="@+id/recap_persona"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/token_space_xs"
+                                android:textColor="?attr/colorPrimary"
+                                android:textSize="@dimen/token_text_body_sm"
+                                tools:text="深夜陪伴旅人 · 最常在 23:00–00:00 聆听" />
+
+                            <com.google.android.material.divider.MaterialDivider
+                                android:layout_width="match_parent"
+                                android:layout_height="@dimen/token_divider_height"
+                                android:layout_marginVertical="@dimen/token_space_md"
+                                app:dividerColor="?attr/colorOutlineVariant" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="@font/misans_semibold"
+                                android:text="@string/lbl_recap_top_works"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="@dimen/token_text_caption" />
+
+                            <TextView
+                                android:id="@+id/recap_top_works"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/token_space_xs"
+                                android:lineSpacingExtra="4dp"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="@dimen/token_text_body"
+                                tools:text="1. 作品 A · 4h 20m\n2. 作品 B · 2h 15m" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/token_space_md"
+                                android:fontFamily="@font/misans_semibold"
+                                android:text="@string/lbl_recap_top_cvs"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="@dimen/token_text_caption" />
+
+                            <TextView
+                                android:id="@+id/recap_top_cvs"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="@dimen/token_space_xs"
+                                android:lineSpacingExtra="4dp"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textSize="@dimen/token_text_body"
+                                tools:text="1. 声优 A · 6h 10m\n2. 声优 B · 3h 05m" />
+
+                        </LinearLayout>
+
+                    </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+                </LinearLayout>
+
+            </androidx.core.widget.NestedScrollView>
+
+            <com.google.android.material.divider.MaterialDivider
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/token_divider_height"
+                app:dividerColor="?attr/colorOutlineVariant" />
+
+            <!-- 底栏：关闭 + 保存卡片 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="end|center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="@dimen/token_space_xl"
+                android:paddingVertical="@dimen/token_space_md">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/recap_cancel_btn"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="@dimen/token_space_sm"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/lbl_close"
+                    app:cornerRadius="@dimen/token_radius_pill" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/recap_export_btn"
+                    style="@style/Widget.Material3.Button"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/lbl_recap_save_card"
+                    app:cornerRadius="@dimen/token_radius_pill" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+    </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+</FrameLayout>

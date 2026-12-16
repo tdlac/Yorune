@@ -26,6 +26,8 @@ import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
 import org.oxycblt.auxio.webdav.RjCodeExtractor
 import org.oxycblt.auxio.webdav.doujin.DoujinAggregator
+import org.oxycblt.auxio.webdav.doujin.SeriesResolver
+import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Song
 
 /** Action triggered when the user taps an interactive compact metadata row. */
@@ -57,8 +59,15 @@ internal object CompactMetaFormatter {
         fields: List<CompactMetaField>,
         workProgressStore: WorkProgressStore,
         bookmarkStore: BookmarkStore,
+        libraryAlbums: Collection<Album>? = null,
     ): List<CompactMetaItem> {
         val meta = DoujinAggregator.metaOf(song.album)
+        val seriesIndex =
+            if (CompactMetaField.SERIES in fields && !libraryAlbums.isNullOrEmpty()) {
+                SeriesResolver.resolveIndex(libraryAlbums)
+            } else {
+                null
+            }
         return fields.mapNotNull { field ->
             val label = context.getString(field.labelRes)
             when (field) {
@@ -108,16 +117,17 @@ internal object CompactMetaFormatter {
                     }
                 }
                 CompactMetaField.SERIES -> {
-                    meta?.effectiveSeriesName
-                        ?.takeIf { it.isNotEmpty() }
-                        ?.let {
-                            CompactMetaItem(
-                                field = field,
-                                label = label,
-                                value = it,
-                                action = CompactMetaAction.OPEN_ALBUM,
-                            )
-                        }
+                    val seriesName =
+                        seriesIndex?.seriesOf(song.album)?.name?.takeIf { it.isNotBlank() }
+                            ?: meta?.effectiveSeriesName?.takeIf { it.isNotEmpty() }
+                    seriesName?.let {
+                        CompactMetaItem(
+                            field = field,
+                            label = label,
+                            value = it,
+                            action = CompactMetaAction.OPEN_ALBUM,
+                        )
+                    }
                 }
                 CompactMetaField.GENRES -> {
                     val tags =

@@ -180,10 +180,7 @@ object SmartFilterEngine {
         if (filter.cv.isNotBlank() && !cvsMatch(filter.cv, subject.cvs)) {
             return false
         }
-        if (
-            filter.series.isNotBlank() &&
-                !subject.series.orEmpty().contains(filter.series, ignoreCase = true)
-        ) {
+        if (filter.series.isNotBlank() && !seriesMatches(filter.series, subject.series)) {
             return false
         }
         val minutes = subject.durationMs / MINUTE_MS
@@ -207,6 +204,16 @@ object SmartFilterEngine {
             }
         }
         return true
+    }
+
+    private fun seriesMatches(filter: String, subjectSeries: String?): Boolean {
+        val rawSubject = subjectSeries.orEmpty()
+        if (rawSubject.isBlank()) return false
+        if (rawSubject.contains(filter, ignoreCase = true)) return true
+        val filterKey = foldCjkVariants(normalizeCircleKey(filter))
+        if (filterKey.isEmpty()) return false
+        val subjectKey = foldCjkVariants(normalizeCircleKey(rawSubject))
+        return subjectKey.contains(filterKey)
     }
 
     /**

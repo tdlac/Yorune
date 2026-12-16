@@ -101,9 +101,36 @@
                         app:dividerColor="?attr/colorOutlineVariant" />
 
                     <TextView
+                        android:id="@+id/equalizer_asmr_presets_header"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/misans_semibold"
+                        android:text="@string/lbl_equalizer_asmr_presets"
+                        android:textColor="?attr/colorPrimary"
+                        android:textSize="@dimen/token_text_body_sm" />
+
+                    <HorizontalScrollView
+                        android:id="@+id/equalizer_asmr_presets_scroll"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/token_space_sm"
+                        android:clipToPadding="false"
+                        android:scrollbars="none">
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/equalizer_asmr_presets"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:singleLine="true"
+                            app:singleSelection="true" />
+
+                    </HorizontalScrollView>
+
+                    <TextView
                         android:id="@+id/equalizer_presets_header"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/token_space_md"
                         android:fontFamily="@font/misans_semibold"
                         android:text="@string/lbl_equalizer_presets"
                         android:textColor="?attr/colorOnSurfaceVariant"

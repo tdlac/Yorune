@@ -51,6 +51,7 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import coil3.ImageLoader
 import coil3.asDrawable
+import coil3.request.Disposable
 import coil3.request.ImageRequest
 import coil3.request.target
 import dagger.hilt.android.AndroidEntryPoint
@@ -557,7 +558,10 @@ class ImageViewerDialogFragment : DialogFragment() {
     ) : RecyclerView.Adapter<ImagePagerAdapter.ViewHolder>() {
 
         class ViewHolder(val binding: ItemImageViewerPageBinding) :
-            RecyclerView.ViewHolder(binding.root)
+            RecyclerView.ViewHolder(binding.root) {
+            /** 当前页在飞的加载句柄；重新绑定或回收时必须取消，否则旧图会盖到新页上 */
+            var request: Disposable? = null
+        }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
             val binding =
@@ -574,6 +578,14 @@ class ImageViewerDialogFragment : DialogFragment() {
             val context = holder.itemView.context
             val binding = holder.binding
 
+            // 复用的页会先取消上一次的加载：不取消的话，上一页的请求可能在下一页绑定之后才完成，
+            // 把上一张图画到这一页上，翻页时看起来就是每一页都是同一张图。
+            holder.request?.dispose()
+            holder.request = null
+
+            // 复用页必须先清掉上一页的位图：加载成功才 setImageDrawable，失败或仍在加载时
+            // 旧图会留在原位，翻页看到的每一页就都成了同一张。
+            binding.pageImage.setImageDrawable(null)
             binding.pageImage.resetZoom()
             binding.pageImage.onSingleTapListener = onSingleTap
             binding.pageProgress.visibility = View.VISIBLE
@@ -627,7 +639,11 @@ class ImageViewerDialogFragment : DialogFragment() {
                             binding.pageProgress.visibility = View.VISIBLE
                             binding.debugErrorText.visibility = View.GONE
                         },
-                        onSuccess = { image ->
+                        onSuccess = success@{ image ->
+                            // 回收竞态兜底：结果回来时这一页要仍是这个条目才落地，否则丢弃
+                            if (holder.bindingAdapterPosition != position) {
+                                return@success
+                            }
                             binding.pageProgress.visibility = View.GONE
                             binding.debugErrorText.visibility = View.GONE
                             val imageView = binding.pageImage
@@ -646,7 +662,13 @@ class ImageViewerDialogFragment : DialogFragment() {
                     )
                     .build()
 
-            imageLoader.enqueue(request)
+            holder.request = imageLoader.enqueue(request)
+        }
+
+        override fun onViewRecycled(holder: ViewHolder) {
+            holder.request?.dispose()
+            holder.request = null
+            super.onViewRecycled(holder)
         }
 
         override fun getItemCount() = list.size

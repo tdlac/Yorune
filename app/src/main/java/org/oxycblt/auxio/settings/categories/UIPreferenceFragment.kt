@@ -55,6 +55,7 @@ class UIPreferenceFragment : BasePreferenceFragment(R.xml.preferences_ui) {
     private val playbackModel: PlaybackViewModel by activityViewModels()
     @Inject lateinit var uiSettings: UISettings
     @Inject lateinit var imageLoader: ImageLoader
+    @Inject lateinit var privacyStore: org.oxycblt.auxio.privacy.PrivacyStore
     private var initialCornerScale: CornerScale? = null
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
@@ -72,6 +73,18 @@ class UIPreferenceFragment : BasePreferenceFragment(R.xml.preferences_ui) {
             playbackModel.compactMetaFields,
         ) { preset, actions, fields ->
             updatePlaybackSummaries(preset, actions, fields)
+        }
+        collectImmediately(
+            privacyStore.appIcon,
+            privacyStore.hiddenAlbumIds,
+        ) { icon, hiddenIds ->
+            findPreference<Preference>("yorune_app_icon")?.summary = getString(icon.labelRes)
+            findPreference<Preference>("yorune_hidden_works")?.summary =
+                if (hiddenIds.isEmpty()) {
+                    getString(R.string.msg_hidden_works_empty)
+                } else {
+                    getString(R.string.fmt_hidden_works_count, hiddenIds.size)
+                }
         }
     }
 
@@ -221,6 +234,58 @@ class UIPreferenceFragment : BasePreferenceFragment(R.xml.preferences_ui) {
                         requireActivity().recreate()
                         true
                     }
+            }
+            "yorune_lockscreen_privacy" -> {
+                val sw = preference as? androidx.preference.SwitchPreferenceCompat
+                sw?.isChecked = privacyStore.lockscreenPrivacy.value
+                preference.onPreferenceChangeListener =
+                    Preference.OnPreferenceChangeListener { _, newValue ->
+                        privacyStore.setLockscreenPrivacy(newValue as Boolean)
+                        true
+                    }
+            }
+            "yorune_recents_blur" -> {
+                val sw = preference as? androidx.preference.SwitchPreferenceCompat
+                sw?.isChecked = privacyStore.recentsBlur.value
+                preference.onPreferenceChangeListener =
+                    Preference.OnPreferenceChangeListener { _, newValue ->
+                        privacyStore.setRecentsBlur(newValue as Boolean)
+                        true
+                    }
+            }
+            "yorune_app_icon" -> {
+                preference.setOnPreferenceClickListener {
+                    if (
+                        parentFragmentManager.findFragmentByTag(
+                            org.oxycblt.auxio.privacy.AppIconDialogFragment.TAG
+                        ) == null
+                    ) {
+                        org.oxycblt.auxio.privacy
+                            .AppIconDialogFragment()
+                            .show(
+                                parentFragmentManager,
+                                org.oxycblt.auxio.privacy.AppIconDialogFragment.TAG,
+                            )
+                    }
+                    true
+                }
+            }
+            "yorune_hidden_works" -> {
+                preference.setOnPreferenceClickListener {
+                    if (
+                        parentFragmentManager.findFragmentByTag(
+                            org.oxycblt.auxio.privacy.HiddenWorksDialogFragment.TAG
+                        ) == null
+                    ) {
+                        org.oxycblt.auxio.privacy
+                            .HiddenWorksDialogFragment()
+                            .show(
+                                parentFragmentManager,
+                                org.oxycblt.auxio.privacy.HiddenWorksDialogFragment.TAG,
+                            )
+                    }
+                    true
+                }
             }
         }
     }

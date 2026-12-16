@@ -18,6 +18,9 @@
  
 package org.oxycblt.auxio.playback.timer
 
+import android.content.Context
+import androidx.core.content.edit
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -88,10 +91,25 @@ fun <T> reanchorStopIndex(anchor: T, keys: List<T>, fromIndex: Int): Int? {
  * UI（Dialog、Preference、Queue、Menu）共享。
  */
 @Singleton
-class SleepTimerState @Inject constructor() {
+class SleepTimerState @Inject constructor(@ApplicationContext context: Context) {
+    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
     private val _config = MutableStateFlow(SleepTimerConfig())
     /** 当前生效的睡眠定时器配置 */
     val config: StateFlow<SleepTimerConfig> = _config.asStateFlow()
+
+    /** 上一次成功启动的定时设置（用于一键复开） */
+    val lastSavedConfig: SleepTimerConfig?
+        get() {
+            val mode = prefs.getString(KEY_LAST_MODE, null) ?: return null
+            val value = prefs.getInt(KEY_LAST_VALUE, 0)
+            if (value <= 0) return null
+            return when (mode) {
+                MODE_MINS -> SleepTimerConfig(enableAfterMins = true, sleepAfterMin = value)
+                MODE_ITEMS -> SleepTimerConfig(enableAfterItems = true, sleepAfterItems = value)
+                else -> null
+            }
+        }
 
     private val _remainingSeconds = MutableStateFlow(0)
     /** 分钟模式下剩余的秒数（供 UI 动态显示），未处于分钟模式倒计时时为 0 */
@@ -118,6 +136,7 @@ class SleepTimerState @Inject constructor() {
     ) {
         if (newConfig.enableAfterMins && newConfig.sleepAfterMin > 0) {
             L.d("SleepTimer: enabled minute mode with ${newConfig.sleepAfterMin} mins")
+            saveLastConfig(MODE_MINS, newConfig.sleepAfterMin)
             _config.value =
                 SleepTimerConfig(
                     enableAfterMins = true,
@@ -133,6 +152,7 @@ class SleepTimerState @Inject constructor() {
             L.d(
                 "SleepTimer: enabled items mode with ${newConfig.sleepAfterItems} items, current=$currentIndex, stopIndex=$stop"
             )
+            saveLastConfig(MODE_ITEMS, newConfig.sleepAfterItems)
             _config.value =
                 SleepTimerConfig(
                     enableAfterMins = false,
@@ -146,6 +166,23 @@ class SleepTimerState @Inject constructor() {
         } else {
             L.d("SleepTimer: cleared config")
             cancel()
+        }
+    }
+
+    /** 按上次记住的配置直接一键复开；无历史记录时返回 null。 */
+    fun quickStartLast(
+        currentIndex: Int = 0,
+        queueUids: List<Music.UID> = emptyList(),
+    ): SleepTimerConfig? {
+        val last = lastSavedConfig ?: return null
+        updateSleepTimer(last, currentIndex, queueUids)
+        return last
+    }
+
+    private fun saveLastConfig(mode: String, value: Int) {
+        prefs.edit {
+            putString(KEY_LAST_MODE, mode)
+            putInt(KEY_LAST_VALUE, value)
         }
     }
 
@@ -186,5 +223,13 @@ class SleepTimerState @Inject constructor() {
         _remainingSeconds.value = 0
         _targetStopIndex.value = null
         stopUid = null
+    }
+
+    private companion object {
+        const val PREFS_NAME = "sleep_timer_prefs"
+        const val KEY_LAST_MODE = "last_mode"
+        const val KEY_LAST_VALUE = "last_value"
+        const val MODE_MINS = "mins"
+        const val MODE_ITEMS = "items"
     }
 }
