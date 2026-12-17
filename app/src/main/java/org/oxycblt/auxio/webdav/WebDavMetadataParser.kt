@@ -32,6 +32,7 @@ import org.oxycblt.auxio.webdav.quark.QuarkClient
 import org.oxycblt.auxio.webdav.quark.QuarkUrl
 import org.oxycblt.auxio.webdav.smb.SmbClient
 import org.oxycblt.auxio.webdav.smb.SmbUrl
+import org.oxycblt.auxio.webdav.zip.ZipUrl
 import timber.log.Timber as L
 
 class WebDavMetadataParser(
@@ -460,6 +461,9 @@ class WebDavMetadataParser(
         authHeader: String?,
         file: WebDavFileInfo,
     ): WebDavParsedMetadata {
+        if (ZipUrl.isZipUrl(url)) {
+            return parseTags(file, ByteArray(0))
+        }
         var effectiveUrl = url
         var effectiveFile = file
         var head = fetchHeader(effectiveUrl, authHeader)

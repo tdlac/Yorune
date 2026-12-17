@@ -19,6 +19,7 @@
 package org.oxycblt.auxio.webdav
 
 import android.content.Context
+import android.net.Uri
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
@@ -33,6 +34,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import okhttp3.Credentials
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.detail.extra.ExtraMediaItem
 import org.oxycblt.auxio.settings.RemoteBackendMode
 import org.oxycblt.auxio.settings.WebDavSettings
 import org.oxycblt.auxio.webdav.cloud139.Cloud139Client
@@ -43,6 +45,9 @@ import org.oxycblt.auxio.webdav.quark.QuarkScanner
 import org.oxycblt.auxio.webdav.quark.QuarkUrl
 import org.oxycblt.auxio.webdav.smb.SmbClient
 import org.oxycblt.auxio.webdav.smb.SmbScanner
+import org.oxycblt.auxio.webdav.zip.RemoteZipReader
+import org.oxycblt.auxio.webdav.zip.ZipPasswordStore
+import org.oxycblt.auxio.webdav.zip.ZipUrl
 import timber.log.Timber as L
 
 @Singleton
@@ -55,6 +60,8 @@ internal constructor(
     private val cloud139Client: Cloud139Client = Cloud139Client(webDavSettings),
     private val smbClient: SmbClient = SmbClient(webDavSettings, registerAsGlobal = false),
     private val quarkClient: QuarkClient = QuarkClient(webDavSettings, registerAsGlobal = false),
+    private val remoteZipReader: RemoteZipReader =
+        RemoteZipReader(context, webDavSettings, ZipPasswordStore(context)),
     internal val scanner: WebDavScanner = WebDavScanner(),
     internal val parser: WebDavMetadataParser = WebDavMetadataParser(),
 ) {
@@ -67,6 +74,7 @@ internal constructor(
         cloud139Client: Cloud139Client,
         smbClient: SmbClient,
         quarkClient: QuarkClient,
+        remoteZipReader: RemoteZipReader,
     ) : this(
         context,
         webDavSettings,
@@ -75,6 +83,7 @@ internal constructor(
         cloud139Client,
         smbClient,
         quarkClient,
+        remoteZipReader,
         WebDavScanner(),
         WebDavMetadataParser(),
     )
@@ -320,7 +329,12 @@ internal constructor(
                         throw IllegalStateException(msg)
                     }
 
-                    val modeFiles = scanResult.files
+                    val modeFiles =
+                        expandZipArchives(
+                            files = scanResult.files,
+                            cachedMap = cachedMapForTargets,
+                            forceRescan = forceRescan,
+                        )
                     val modeCachedCount =
                         if (!forceRescan) {
                             cachedByMode[mode]?.size ?: 0
@@ -393,12 +407,12 @@ internal constructor(
                     }
 
                     val cached = cachedMapForTargets[file.url]
-                    // 时长为 0 的缓存条目也要重解析：解析失败/旧逻辑算不出来时，靠后续同步自愈
+                    // 时长为 0 的缓存条目也要重解析（ZIP 音轨按文件名/目录零流量解析，允许 durationMs == 0 命中缓存）
                     val isUnchanged =
                         !forceRescan &&
                             !metadataOutdated &&
                             cached != null &&
-                            cached.second.durationMs > 0L &&
+                            (cached.second.durationMs > 0L || ZipUrl.isZipUrl(file.url)) &&
                             run {
                                 val fileEtag = file.etag
                                 val cachedEtag = cached.first.etag
@@ -590,4 +604,229 @@ internal constructor(
                 failedModes = failedModes,
             )
         }
+
+    /**
+     * 将扫描发现的 `.zip` 压缩包展开为虚拟音轨 [WebDavFileInfo] 列表，
+     * 使压缩包与普通文件夹专辑一样直接入库并在专辑页/发现页/社团页展示。
+     * 仅通过 HTTP Range / SMB Seek 拉取尾部 Central Directory，不下载整包；
+     * 未变更的压缩包直接复用本地缓存。
+     */
+    private suspend fun expandZipArchives(
+        files: List<WebDavFileInfo>,
+        cachedMap: Map<String, Pair<WebDavFileInfo, WebDavParsedMetadata>>,
+        forceRescan: Boolean,
+    ): List<WebDavFileInfo> {
+        val zipFiles = files.filter { ZipUrl.isZipFileName(it.name) }
+        if (zipFiles.isEmpty()) return files
+
+        val normalFiles = files.filterNot { ZipUrl.isZipFileName(it.name) }
+        val cachedByArchive = HashMap<String, MutableList<WebDavFileInfo>>()
+        if (!forceRescan) {
+            for ((url, pair) in cachedMap) {
+                val archive = ZipUrl.extractRootArchiveUrl(url) ?: continue
+                cachedByArchive.getOrPut(archive) { mutableListOf() }.add(pair.first)
+            }
+        }
+
+        val audioExts =
+            setOf("mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "wma", "ape", "alac")
+        val imageExts = setOf("jpg", "jpeg", "png", "webp")
+        val docExts = setOf("pdf", "txt")
+
+        data class FlatZipEntry(
+            val entryUrl: String,
+            val logicalPath: String,
+            val fileName: String,
+            val parentDir: String,
+            val uncompressedSize: Long,
+            val crc32: Long,
+        )
+
+        fun collectNestedZipEntries(
+            archiveUrl: String,
+            prefixPath: String,
+            depth: Int,
+            out: MutableList<FlatZipEntry>,
+        ) {
+            if (depth > 3) return
+            val entries =
+                runCatching { remoteZipReader.loadIndex(archiveUrl).entries }
+                    .onFailure { e ->
+                        L.w(e, "Failed to read ZIP central directory (depth=%d): %s", depth, archiveUrl)
+                    }
+                    .getOrNull()
+                    ?.filterNot { it.isDirectory || it.fileName.startsWith("._") }
+                    ?: return
+
+            for (entry in entries) {
+                val entryUrl = ZipUrl.build(archiveUrl, entry.path)
+                val cleanEntryPath = entry.path.trimStart('/')
+                val logical =
+                    if (prefixPath.isEmpty()) cleanEntryPath else "$prefixPath/$cleanEntryPath"
+                if (ZipUrl.isZipFileName(entry.fileName) && depth < 3) {
+                    // 仅对未压缩且未加密的 STORE 内层 ZIP 做零拷贝 64KB 递归展开；
+                    // DEFLATE/加密内层 ZIP 绝不在曲库扫描期整包下载，改为保留占位条目，点进专辑时按需展开。
+                    if (entry.isPlainStore) {
+                        val innerFolderPrefix =
+                            logical.substringBeforeLast('.').ifBlank { logical }
+                        collectNestedZipEntries(entryUrl, innerFolderPrefix, depth + 1, out)
+                    } else {
+                        out.add(
+                            FlatZipEntry(
+                                entryUrl = entryUrl,
+                                logicalPath = logical,
+                                fileName = entry.fileName,
+                                parentDir = logical.substringBeforeLast('/', ""),
+                                uncompressedSize = entry.uncompressedSize,
+                                crc32 = entry.crc32,
+                            )
+                        )
+                    }
+                } else {
+                    out.add(
+                        FlatZipEntry(
+                            entryUrl = entryUrl,
+                            logicalPath = logical,
+                            fileName = entry.fileName,
+                            parentDir = logical.substringBeforeLast('/', ""),
+                            uncompressedSize = entry.uncompressedSize,
+                            crc32 = entry.crc32,
+                        )
+                    )
+                }
+            }
+        }
+
+        val expanded =
+            coroutineScope {
+                val sem = Semaphore(4)
+                zipFiles
+                    .map { zipFile ->
+                        async(Dispatchers.IO) {
+                            sem.withPermit {
+                                yield()
+                                val archiveStamp =
+                                    zipFile.etag?.takeIf { it.isNotBlank() }
+                                        ?: "${zipFile.size}:${zipFile.modifiedMs}"
+                                val stampPrefix = "z3:$archiveStamp#"
+                                val cachedEntries = cachedByArchive[zipFile.url]
+                                if (
+                                    !forceRescan &&
+                                        !cachedEntries.isNullOrEmpty() &&
+                                        cachedEntries.all { it.etag?.startsWith(stampPrefix) == true }
+                                ) {
+                                    return@withPermit cachedEntries.map { old ->
+                                        old.copy(
+                                            coverUrl = zipFile.coverUrl ?: old.coverUrl,
+                                            coverStamp = zipFile.coverStamp ?: old.coverStamp,
+                                            scannedDoujinUrl =
+                                                zipFile.scannedDoujinUrl ?: old.scannedDoujinUrl,
+                                            scannedDoujinStamp =
+                                                zipFile.scannedDoujinStamp ?: old.scannedDoujinStamp,
+                                        )
+                                    }
+                                }
+
+                                val flatEntries = mutableListOf<FlatZipEntry>()
+                                collectNestedZipEntries(zipFile.url, "", 0, flatEntries)
+                                if (flatEntries.isEmpty()) return@withPermit emptyList()
+
+                                val audioEntries =
+                                    flatEntries.filter { entry ->
+                                        val ext = entry.fileName.substringAfterLast('.', "").lowercase()
+                                        ext in audioExts || ext == "zip"
+                                    }
+                                if (audioEntries.isEmpty()) return@withPermit emptyList()
+
+                                val imageEntries =
+                                    flatEntries.filter { entry ->
+                                        val ext = entry.fileName.substringAfterLast('.', "").lowercase()
+                                        ext in imageExts
+                                    }
+                                val bestInnerCover =
+                                    imageEntries.firstOrNull { entry ->
+                                        val base = entry.fileName.substringBeforeLast('.').lowercase()
+                                        base == "cover" ||
+                                            base == "folder" ||
+                                            base == "front" ||
+                                            base == "jacket" ||
+                                            base.contains("cover") ||
+                                            base.contains("main")
+                                    } ?: imageEntries.firstOrNull()
+                                val effectiveCoverUrl =
+                                    zipFile.coverUrl ?: bestInnerCover?.entryUrl
+                                val effectiveCoverStamp =
+                                    zipFile.coverStamp
+                                        ?: bestInnerCover?.let { "$archiveStamp#${it.crc32}" }
+
+                                val innerExtras =
+                                    buildList {
+                                        for (img in imageEntries) {
+                                            add(
+                                                ExtraMediaItem(
+                                                    name = img.fileName,
+                                                    uri = Uri.parse(img.entryUrl),
+                                                    type = ExtraMediaItem.MediaType.IMAGE,
+                                                    sizeBytes = img.uncompressedSize,
+                                                    parentDirName = img.parentDir,
+                                                )
+                                            )
+                                        }
+                                        for (entry in flatEntries) {
+                                            val ext = entry.fileName.substringAfterLast('.', "").lowercase()
+                                            if (ext !in docExts) continue
+                                            val type =
+                                                if (ext == "pdf") ExtraMediaItem.MediaType.PDF
+                                                else ExtraMediaItem.MediaType.TXT
+                                            add(
+                                                ExtraMediaItem(
+                                                    name = entry.fileName,
+                                                    uri = Uri.parse(entry.entryUrl),
+                                                    type = type,
+                                                    sizeBytes = entry.uncompressedSize,
+                                                    parentDirName = entry.parentDir,
+                                                )
+                                            )
+                                        }
+                                    }
+
+                                val archiveBaseName =
+                                    zipFile.name.substringBeforeLast('.').ifBlank { zipFile.parentDirName }
+                                val archiveDirPath = zipFile.path.substringBeforeLast('/', "")
+                                val combinedExtras = (zipFile.extraMedia + innerExtras).distinctBy { it.uri.toString() }
+
+                                audioEntries.mapIndexed { idx, entry ->
+                                    val fullPath =
+                                        if (archiveDirPath.isNotEmpty()) {
+                                            "$archiveDirPath/$archiveBaseName/${entry.logicalPath}"
+                                        } else {
+                                            "/$archiveBaseName/${entry.logicalPath}"
+                                        }
+                                    WebDavFileInfo(
+                                        url = entry.entryUrl,
+                                        name = entry.fileName,
+                                        size = entry.uncompressedSize,
+                                        parentDirName = archiveBaseName,
+                                        modifiedMs = zipFile.modifiedMs,
+                                        coverUrl = effectiveCoverUrl,
+                                        coverStamp = effectiveCoverStamp,
+                                        etag = "$stampPrefix${entry.crc32}",
+                                        path = fullPath,
+                                        extraMedia = if (idx == 0) combinedExtras else emptyList(),
+                                        doujinMeta = zipFile.doujinMeta,
+                                        doujinStamp = zipFile.doujinStamp,
+                                        scannedDoujinUrl = zipFile.scannedDoujinUrl,
+                                        scannedDoujinStamp = zipFile.scannedDoujinStamp,
+                                        addedMs = zipFile.addedMs,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    .awaitAll()
+                    .flatten()
+            }
+
+        return normalFiles + expanded
+    }
 }

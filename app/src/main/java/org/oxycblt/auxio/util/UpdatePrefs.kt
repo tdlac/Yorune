@@ -25,6 +25,8 @@ import androidx.preference.PreferenceManager
 object UpdatePrefs {
     private const val KEY_LAST_CHECK = "yorune.update.last_check_ms"
     private const val KEY_IGNORED_TAG = "yorune.update.ignored_tag"
+    private const val KEY_PENDING_DOWNLOAD = "yorune.update.pending_download_id"
+    private const val KEY_PENDING_SHA256 = "yorune.update.pending_sha256"
 
     /** Automatic checks run at most once per 24 hours. */
     const val CHECK_INTERVAL_MS = 24L * 60 * 60 * 1000
@@ -46,5 +48,26 @@ object UpdatePrefs {
 
     fun clearIgnoredTag(context: Context) {
         prefs(context).edit().remove(KEY_IGNORED_TAG).apply()
+    }
+
+    /** Remember the single in-flight APK download so only our own completion event is handled. */
+    fun recordPendingDownload(context: Context, id: Long, sha256: String?) {
+        prefs(context)
+            .edit()
+            .putLong(KEY_PENDING_DOWNLOAD, id)
+            .putString(KEY_PENDING_SHA256, sha256)
+            .apply()
+    }
+
+    fun pendingDownloadId(context: Context): Long = prefs(context).getLong(KEY_PENDING_DOWNLOAD, -1L)
+
+    fun pendingSha256(context: Context): String? = prefs(context).getString(KEY_PENDING_SHA256, null)
+
+    fun clearPendingDownload(context: Context) {
+        prefs(context)
+            .edit()
+            .remove(KEY_PENDING_DOWNLOAD)
+            .remove(KEY_PENDING_SHA256)
+            .apply()
     }
 }

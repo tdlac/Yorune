@@ -115,6 +115,89 @@ class WebDavDataSource(
 
         val uri = dataSpec.uri
         val originalUrl = uri.toString()
+        if (org.oxycblt.auxio.webdav.zip.ZipUrl.isZipUrl(originalUrl)) {
+            val archiveUrl =
+                org.oxycblt.auxio.webdav.zip.ZipUrl.extractArchiveUrl(originalUrl)
+                    ?: throw DataSourceException(
+                        IOException("无效的 ZIP 归档路径: $originalUrl"),
+                        PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE,
+                    )
+            val entryPath =
+                org.oxycblt.auxio.webdav.zip.ZipUrl.extractEntryPath(originalUrl)
+                    ?: throw DataSourceException(
+                        IOException("无效的 ZIP 条目路径: $originalUrl"),
+                        PlaybackException.ERROR_CODE_IO_INVALID_HTTP_CONTENT_TYPE,
+                    )
+            val reader =
+                org.oxycblt.auxio.webdav.zip.RemoteZipReader.instance
+                    ?: throw DataSourceException(
+                        IOException("ZIP 读取器尚未初始化"),
+                        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                    )
+            try {
+                val index = reader.loadIndex(archiveUrl)
+                val entry =
+                    index.findEntry(entryPath)
+                        ?: throw IOException("ZIP 中未找到音频条目: $entryPath")
+                val seekPos = dataSpec.position.coerceAtLeast(0L)
+                if (entry.isPlainStore) {
+                    // Fast path: zero-copy HTTP Range / SMB Seek streaming directly inside the archive
+                    val dataOffset = reader.resolveDataOffset(archiveUrl, entry)
+                    val remaining = (entry.uncompressedSize - seekPos).coerceAtLeast(0L)
+                    val reqLen =
+                        if (dataSpec.length != C.LENGTH_UNSET.toLong()) {
+                            minOf(dataSpec.length, remaining)
+                        } else {
+                            remaining
+                        }
+                    val openedStream = reader.openRangeStream(archiveUrl, dataOffset + seekPos, reqLen)
+                    this.inputStream = openedStream.stream
+                    this.smbCloseable = openedStream.closeable
+                    this.bytesRemaining = reqLen
+                } else {
+                    // Compressed (DEFLATE) or encrypted entry: extract only this single track on demand
+                    val cached = reader.getOrExtractCachedFile(archiveUrl, entry)
+                    val raf = java.io.RandomAccessFile(cached, "r")
+                    val total = raf.length()
+                    val clampedPos = seekPos.coerceAtMost(total)
+                    val remaining = (total - clampedPos).coerceAtLeast(0L)
+                    val reqLen =
+                        if (dataSpec.length != C.LENGTH_UNSET.toLong()) {
+                            minOf(dataSpec.length, remaining)
+                        } else {
+                            remaining
+                        }
+                    raf.seek(clampedPos)
+                    var left = reqLen
+                    this.inputStream =
+                        object : InputStream() {
+                            override fun read(): Int {
+                                if (left <= 0L) return -1
+                                val b = raf.read()
+                                if (b >= 0) left--
+                                return b
+                            }
+
+                            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                                if (left <= 0L) return -1
+                                val n = raf.read(b, off, minOf(len.toLong(), left).toInt())
+                                if (n > 0) left -= n
+                                return n
+                            }
+                        }
+                    this.smbCloseable = Closeable { runCatching { raf.close() } }
+                    this.bytesRemaining = reqLen
+                }
+                opened = true
+                transferStarted(dataSpec)
+                return bytesRemaining
+            } catch (e: Exception) {
+                throw DataSourceException(
+                    e as? IOException ?: IOException(e),
+                    PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                )
+            }
+        }
         if (SmbUrl.isSmbUrl(originalUrl)) {
             val share =
                 SmbUrl.extractShare(originalUrl)

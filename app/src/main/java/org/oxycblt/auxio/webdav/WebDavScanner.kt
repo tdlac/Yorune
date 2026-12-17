@@ -527,7 +527,7 @@ class WebDavScanner(
                                                                             if (
                                                                                 AUDIO_EXTS.contains(
                                                                                     ext
-                                                                                )
+                                                                                ) || ext == "zip"
                                                                             ) {
                                                                                 dirAudios.add(
                                                                                     WebDavFileInfo(

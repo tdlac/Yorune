@@ -80,7 +80,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:background="@drawable/bg_album_rj_chip"
-                    android:fontFamily="monospace"
+                    android:fontFamily="@font/maple_mono_semibold"
                     android:paddingHorizontal="10dp"
                     android:paddingVertical="3dp"
                     android:textAppearance="?attr/textAppearanceLabelSmall"

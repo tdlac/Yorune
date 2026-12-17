@@ -557,8 +557,9 @@ constructor(
         if (!webDavSong?.year.isNullOrEmpty()) {
             parts.add(field("year", quote(webDavSong.year)))
         }
-        if (!webDavSong?.audioFormat.isNullOrEmpty()) {
-            parts.add(field("format", quote(webDavSong.audioFormat)))
+        val audioFmt = webDavSong?.audioFormat
+        if (!audioFmt.isNullOrEmpty()) {
+            parts.add(field("format", quote(audioFmt)))
         }
         parts.add(field("bitrateKbps", song.bitrateKbps.toString()))
         parts.add(field("sampleRateHz", song.sampleRateHz.toString()))

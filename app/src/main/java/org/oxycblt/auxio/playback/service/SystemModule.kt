@@ -65,8 +65,11 @@ class SystemModule {
         webDavSettings: WebDavSettings,
         webDavCache: WebDavCache,
         networkMonitor: NetworkMonitor,
+        remoteZipReader: org.oxycblt.auxio.webdav.zip.RemoteZipReader,
     ): DataSource.Factory =
         DataSource.Factory {
+            // Ensure RemoteZipReader singleton is initialized before any yorune-zip:// playback
+            @Suppress("UNUSED_VARIABLE") val zipReaderRef = remoteZipReader
             val contentDataSource = ContentDataSource(context)
             // Only the network branch is cached; content:// (local and SAF) keeps its old path.
             val webDavDataSource =
@@ -90,7 +93,11 @@ class SystemModule {
                 override fun open(dataSpec: DataSpec): Long {
                     val scheme = dataSpec.uri.scheme?.lowercase()
                     val selected =
-                        if (scheme == "http" || scheme == "https") {
+                        if (
+                            scheme == "http" ||
+                                scheme == "https" ||
+                                scheme == org.oxycblt.auxio.webdav.zip.ZipUrl.SCHEME
+                        ) {
                             val blocked = webDavSettings.wifiOnly && !networkMonitor.isOnWifi.value
                             if (blocked) readOnlyDataSource else webDavDataSource
                         } else {

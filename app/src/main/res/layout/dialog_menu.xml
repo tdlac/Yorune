@@ -85,7 +85,7 @@
                         android:id="@+id/menu_spec_badge"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="monospace"
+                        android:fontFamily="@font/maple_mono_semibold"
                         android:paddingHorizontal="6dp"
                         android:paddingVertical="2dp"
                         android:singleLine="true"

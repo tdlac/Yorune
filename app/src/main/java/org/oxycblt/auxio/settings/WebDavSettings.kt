@@ -46,13 +46,20 @@ enum class RemoteBackendMode(val key: String) {
         fun fromKey(raw: String?): RemoteBackendMode =
             entries.firstOrNull { it.key.equals(raw?.trim(), ignoreCase = true) } ?: WEBDAV
 
-        fun fromUrl(url: String?): RemoteBackendMode =
-            when {
-                org.oxycblt.auxio.webdav.cloud139.Cloud139Url.isCloud139Url(url) -> CLOUD139
-                org.oxycblt.auxio.webdav.quark.QuarkUrl.isQuarkUrl(url) -> QUARK
-                org.oxycblt.auxio.webdav.smb.SmbUrl.isSmbUrl(url) -> SMB
+        fun fromUrl(url: String?): RemoteBackendMode {
+            val effective =
+                if (url != null && org.oxycblt.auxio.webdav.zip.ZipUrl.isZipUrl(url)) {
+                    org.oxycblt.auxio.webdav.zip.ZipUrl.extractRootArchiveUrl(url) ?: url
+                } else {
+                    url
+                }
+            return when {
+                org.oxycblt.auxio.webdav.cloud139.Cloud139Url.isCloud139Url(effective) -> CLOUD139
+                org.oxycblt.auxio.webdav.quark.QuarkUrl.isQuarkUrl(effective) -> QUARK
+                org.oxycblt.auxio.webdav.smb.SmbUrl.isSmbUrl(effective) -> SMB
                 else -> WEBDAV
             }
+        }
     }
 }
 

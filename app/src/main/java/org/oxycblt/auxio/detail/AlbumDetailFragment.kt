@@ -36,6 +36,7 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.R as AppCompatR
 import androidx.core.view.ViewCompat
 import androidx.core.view.doOnPreDraw
@@ -71,6 +72,8 @@ import org.oxycblt.auxio.detail.extra.extraDominantType
 import org.oxycblt.auxio.detail.extra.extraMediaCategories
 import org.oxycblt.auxio.detail.extra.labelRes
 import org.oxycblt.auxio.detail.list.AlbumDetailListAdapter
+import org.oxycblt.auxio.detail.list.AlbumFolderEntry
+import org.oxycblt.auxio.detail.list.AlbumFolderPathHeader
 import org.oxycblt.auxio.list.Item
 import org.oxycblt.auxio.list.ListFragment
 import org.oxycblt.auxio.list.menu.Menu
@@ -119,6 +122,9 @@ import org.oxycblt.auxio.webdav.doujin.SeriesOrder
 import org.oxycblt.auxio.webdav.doujin.SeriesResolver
 import org.oxycblt.auxio.webdav.doujin.SeriesRosterCache
 import org.oxycblt.auxio.webdav.doujin.normalizeCircleKey
+import org.oxycblt.auxio.webdav.zip.RemoteZipReader
+import org.oxycblt.auxio.webdav.zip.ZipPasswordStore
+import org.oxycblt.auxio.webdav.zip.ZipUrl
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Artist
 import org.oxycblt.musikr.Music
@@ -132,7 +138,7 @@ import timber.log.Timber as L
  * @author Alexander Capehart (OxygenCobalt)
  */
 @AndroidEntryPoint
-class AlbumDetailFragment : DetailFragment<Album, Song>() {
+class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapter.FolderListener {
     @Inject lateinit var webDavSettings: WebDavSettings
     @Inject lateinit var reviewStore: ReviewStore
     @Inject lateinit var musicRepository: MusicRepository
@@ -142,11 +148,33 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
     @Inject lateinit var coverSetter: WebDavCoverSetter
     @Inject lateinit var seriesRosterCache: SeriesRosterCache
     @Inject lateinit var newReleaseTracker: NewReleaseTracker
+    @Inject lateinit var remoteZipReader: RemoteZipReader
+    @Inject lateinit var zipPasswordStore: ZipPasswordStore
 
     // Information about what album to display is initially within the navigation arguments
     // as a UID, as that is the only safe way to parcel an album.
     private val args: AlbumDetailFragmentArgs by navArgs()
-    private val albumListAdapter = AlbumDetailListAdapter(this)
+    private val albumListAdapter = AlbumDetailListAdapter(this, this)
+
+    // 压缩包专辑文件夹层级视图状态
+    private var rawAlbumItems: List<Item> = emptyList()
+    private var folderAlbumUid: Music.UID? = null
+    private var folderModeAvailable: Boolean = false
+    private var folderModeEnabled: Boolean = false
+    private var currentFolderPath: List<String> = emptyList()
+    private var currentFolderSongs: List<Song> = emptyList()
+    private var currentZipArchiveUrl: String? = null
+    private var zipEncryptedLocked: Boolean = false
+    /** 点进嵌套压缩包（DEFLATE/加密内层 ZIP）时按需展开出的虚拟音轨缓存。 */
+    private val expandedNestedZipSongs = LinkedHashMap<String, List<Song>>()
+    private var zipDurationProbeJob: kotlinx.coroutines.Job? = null
+    private val zipMetadataParser by lazy { org.oxycblt.auxio.webdav.WebDavMetadataParser() }
+    private val folderBackCallback =
+        object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() {
+                onFolderNavigateUp()
+            }
+        }
 
     private var currentExtraMedia: List<ExtraMediaItem>? = null
     private var isDetectingExtras: Boolean = false
@@ -282,6 +310,8 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
                 ReviewCard.render(b.reviewCard, reviews[ReviewKeys.album(current)])
             }
         }
+
+        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, folderBackCallback)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -509,6 +539,8 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
     }
 
     override fun onDestroyBinding(binding: FragmentDetailBinding) {
+        zipDurationProbeJob?.cancel()
+        zipDurationProbeJob = null
         binding.detailRecycler.removeOnScrollListener(stickyTabsScrollListener)
         tabSwipeListener?.let(binding.detailRecycler::removeOnItemTouchListener)
         tabSwipeListener = null
@@ -524,7 +556,16 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
     }
 
     override fun onPlayParent(parent: Album) {
-        playbackModel.play(parent)
+        val archiveUrl = currentZipArchiveUrl
+        if (archiveUrl != null && zipEncryptedLocked) {
+            showZipUnlockDialog(archiveUrl) { onPlayParent(parent) }
+            return
+        }
+        if (folderModeEnabled && currentFolderSongs.isNotEmpty()) {
+            playbackModel.playFromAlbumSubset(currentFolderSongs.first(), parent, currentFolderSongs)
+        } else {
+            playbackModel.play(parent)
+        }
     }
 
     override fun onShuffleParent(parent: Album) {
@@ -532,7 +573,81 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
     }
 
     override fun onRealClick(item: Song) {
-        playbackModel.play(item, detailModel.playInAlbumWith)
+        val uriStr = item.uri.toString()
+        if (ZipUrl.isZipUrl(uriStr)) {
+            val layerArchiveUrl = ZipUrl.extractArchiveUrl(uriStr)
+            val entryPath = ZipUrl.extractEntryPath(uriStr)
+            if (layerArchiveUrl != null && entryPath != null) {
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val check =
+                        withContext(Dispatchers.IO) {
+                            runCatching {
+                                val index = remoteZipReader.loadIndex(layerArchiveUrl)
+                                val meta = index.findEntry(entryPath)
+                                if (meta == null || !meta.encrypted) {
+                                    Triple(false, false, meta)
+                                } else {
+                                    val saved = remoteZipReader.resolveSavedPassword(layerArchiveUrl)
+                                    val ok =
+                                        saved != null &&
+                                            remoteZipReader.verifyPassword(
+                                                index,
+                                                saved,
+                                                targetEntry = meta,
+                                            )
+                                    if (!ok && saved != null) {
+                                        remoteZipReader.removePassword(layerArchiveUrl)
+                                    }
+                                    Triple(true, ok, meta)
+                                }
+                            }
+                        }
+                    if (!isAdded) return@launch
+                    val (isEncrypted, unlocked, meta) =
+                        check.getOrElse { err ->
+                            val isPwdErr =
+                                err is org.oxycblt.auxio.webdav.zip.ZipPasswordException ||
+                                    err.cause is org.oxycblt.auxio.webdav.zip.ZipPasswordException
+                            if (isPwdErr) {
+                                val outerUrl =
+                                    ZipUrl.extractArchiveUrl(layerArchiveUrl) ?: layerArchiveUrl
+                                remoteZipReader.removePassword(outerUrl)
+                                showZipUnlockDialog(outerUrl) { onRealClick(item) }
+                            } else {
+                                context?.showToast(R.string.err_zip_open_failed)
+                            }
+                            return@launch
+                        }
+                    if (isEncrypted && !unlocked) {
+                        zipEncryptedLocked = true
+                        renderAlbumSongList(null)
+                        showZipUnlockDialog(layerArchiveUrl, targetEntry = meta) {
+                            onRealClick(item)
+                        }
+                    } else if (ZipUrl.isZipFileName(entryPath)) {
+                        expandNestedZipInAlbum(uriStr, item)
+                    } else {
+                        playAlbumOrFolderSong(item)
+                    }
+                }
+                return
+            }
+        }
+        playAlbumOrFolderSong(item)
+    }
+
+    private fun playAlbumOrFolderSong(item: Song) {
+        val album = detailModel.currentAlbum.value
+        if (
+            folderModeEnabled &&
+                album != null &&
+                currentFolderSongs.isNotEmpty() &&
+                currentFolderSongs.any { it.uid == item.uid }
+        ) {
+            playbackModel.playFromAlbumSubset(item, album, currentFolderSongs)
+        } else {
+            playbackModel.play(item, detailModel.playInAlbumWith)
+        }
     }
 
     override fun onOpenParentMenu() {
@@ -679,6 +794,7 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
         // 元数据第 2 行：曲目数 · 发行日期 · 离线/体积
         updateDetailInfoLine(album)
         bindAlbumProgress(album)
+        initFolderStateForAlbum(album)
 
         binding.detailCover.setOnClickListener { openCoverFullscreen(album) }
         binding.detailCover.setOnLongClickListener {
@@ -1089,9 +1205,18 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
             val openFetch =
                 View.OnClickListener {
                     L.d("Doujin fetch entry clicked for %s", album.uid)
+                    val firstUriStr = firstSong?.uri?.toString()
+                    val rootZipUrl =
+                        firstUriStr
+                            ?.takeIf { ZipUrl.isZipUrl(it) }
+                            ?.let { ZipUrl.extractRootArchiveUrl(it) }
                     val initial =
-                        RjCodeExtractor.extract(firstSong?.uri?.toString())
+                        meta?.productId?.takeIf { it.isNotBlank() }
+                            ?: webDavTarget?.rjCode?.takeIf { it.isNotBlank() }
+                            ?: RjCodeExtractor.extract(rootZipUrl)
+                            ?: RjCodeExtractor.extract(firstUriStr)
                             ?: RjCodeExtractor.extract(folderName)
+                            ?: RjCodeExtractor.extractFromText(album.name.resolve(requireContext()))
                             ?: ""
                     DoujinFetchDialog.show(
                         this,
@@ -1100,28 +1225,39 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
                         initial,
                         onFetched = {
                             if (webDavTarget != null) {
-                                // writeBack 已把正式资料挂到专辑实例上。从缓存重建曲库（不重扫网络）：
-                                // 这样专辑名才会从 RJ 号变成 dlsite 正式作品名，作品也会进入社团/CV 实体。
-                                // 重建后 uid 不变（album.key 仍按目录派生），播放历史/评分/歌单不受影响。
-                                viewLifecycleOwner.lifecycleScope.launch {
-                                    musicRepository.reloadWebDavLibrary()
-                                    bindDoujinCard(webDavTarget)
-                                }
+                                kotlinx.coroutines.CoroutineScope(
+                                        kotlinx.coroutines.SupervisorJob() +
+                                            kotlinx.coroutines.Dispatchers.Main.immediate
+                                    )
+                                    .launch {
+                                        musicRepository.reloadWebDavLibrary()
+                                        if (isAdded && view != null) {
+                                            bindDoujinCard(webDavTarget)
+                                        }
+                                    }
                             } else {
-                                // 本地专辑的记录已写进私有索引；把名称/封面覆盖重新贴到实体上，
-                                // 并重建一次社团/CV 实体，列表、排序、通知与两个实体页都立刻生效。
-                                viewLifecycleOwner.lifecycleScope.launch {
-                                    musicRepository.reapplyLocalDoujinMeta(album)
-                                    updateAlbum(album)
-                                    bindDoujinCard(album)
-                                }
+                                kotlinx.coroutines.CoroutineScope(
+                                        kotlinx.coroutines.SupervisorJob() +
+                                            kotlinx.coroutines.Dispatchers.Main.immediate
+                                    )
+                                    .launch {
+                                        musicRepository.reapplyLocalDoujinMeta(album)
+                                        if (isAdded && view != null) {
+                                            updateAlbum(album)
+                                            bindDoujinCard(album)
+                                        }
+                                    }
                             }
                         },
                         onCoverReady = { coverUrl ->
                             if (webDavTarget != null) {
-                                viewLifecycleOwner.lifecycleScope.launch {
-                                    coverSetter.applyFetchedCover(webDavTarget, coverUrl)
-                                }
+                                kotlinx.coroutines.CoroutineScope(
+                                        kotlinx.coroutines.SupervisorJob() +
+                                            kotlinx.coroutines.Dispatchers.Main.immediate
+                                    )
+                                    .launch {
+                                        coverSetter.applyFetchedCover(webDavTarget, coverUrl)
+                                    }
                             }
                         },
                     )
@@ -2099,7 +2235,628 @@ class AlbumDetailFragment : DetailFragment<Album, Song>() {
     }
 
     private fun updateList(list: List<Item>) {
-        albumListAdapter.update(list, detailModel.albumSongInstructions.consume())
+        rawAlbumItems = list
+        renderAlbumSongList(detailModel.albumSongInstructions.consume())
+    }
+
+    private fun initFolderStateForAlbum(album: Album) {
+        if (folderAlbumUid == album.uid) return
+        folderAlbumUid = album.uid
+        currentFolderPath = emptyList()
+        currentFolderSongs = emptyList()
+        expandedNestedZipSongs.clear()
+        zipEncryptedLocked = false
+
+        val firstZipUrl =
+            album.songs
+                .asSequence()
+                .map { it.uri.toString() }
+                .firstOrNull { ZipUrl.isZipUrl(it) }
+        val archiveUrl = firstZipUrl?.let { ZipUrl.extractRootArchiveUrl(it) }
+        currentZipArchiveUrl = archiveUrl
+        folderModeAvailable = archiveUrl != null
+        folderModeEnabled = archiveUrl != null
+        folderBackCallback.isEnabled = false
+
+        if (archiveUrl != null && !zipPasswordStore.hasPassword(archiveUrl)) {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val isEncrypted =
+                    withContext(Dispatchers.IO) {
+                        runCatching { remoteZipReader.loadIndex(archiveUrl).hasEncryptedEntries }
+                            .getOrDefault(false)
+                    }
+                if (
+                    isAdded &&
+                        detailModel.currentAlbum.value?.uid == album.uid &&
+                        isEncrypted &&
+                        !zipPasswordStore.hasPassword(archiveUrl)
+                ) {
+                    zipEncryptedLocked = true
+                    renderAlbumSongList(null)
+                }
+            }
+        }
+        // 若内层嵌套压缩包已在本地缓存或为无压缩 STORE，进详情页自动静默展开为真实文件夹视图
+        val nestedPlaceholders =
+            album.songs
+                .distinctBy { it.uri.toString() }
+                .filter { song ->
+                    val u = song.uri.toString()
+                    ZipUrl.isZipUrl(u) && ZipUrl.isZipFileName(ZipUrl.extractEntryPath(u).orEmpty())
+                }
+        if (nestedPlaceholders.isNotEmpty()) {
+            viewLifecycleOwner.lifecycleScope.launch {
+                for (placeholder in nestedPlaceholders) {
+                    val innerUrl = placeholder.uri.toString()
+                    val ready =
+                        withContext(Dispatchers.IO) {
+                            remoteZipReader.isNestedZipReadyInstantly(innerUrl)
+                        }
+                    if (ready && isAdded && detailModel.currentAlbum.value?.uid == album.uid) {
+                        expandNestedZipInAlbum(innerUrl, placeholder, silent = true)
+                    }
+                }
+            }
+        }
+        if (rawAlbumItems.isNotEmpty()) {
+            renderAlbumSongList(null)
+        }
+        if (archiveUrl != null) {
+            probeMissingZipTrackDurations(album, album.songs.toList())
+        }
+    }
+
+    /**
+     * 打开压缩包专辑详情页时，后台拉取缺失时长的 ZIP 音轨头部（WAV 读 64B / MP3·FLAC·M4A·OGG 读前 128KB）
+     * 计算精确时长、采样率、码率与格式并实时刷新列表与总时长。
+     */
+    private fun probeMissingZipTrackDurations(album: Album, songs: List<Song>) {
+        val targets =
+            songs
+                .distinctBy { it.uri.toString() }
+                .filterIsInstance<org.oxycblt.auxio.webdav.WebDavSong>()
+                .filter { song ->
+                    val u = song.uri.toString()
+                    song.durationMs <= 0L &&
+                        ZipUrl.isZipUrl(u) &&
+                        !ZipUrl.isZipFileName(ZipUrl.extractEntryPath(u).orEmpty())
+                }
+        if (targets.isEmpty()) return
+
+        zipDurationProbeJob?.cancel()
+        zipDurationProbeJob =
+            viewLifecycleOwner.lifecycleScope.launch {
+                val sem = kotlinx.coroutines.sync.Semaphore(3)
+                var updatedAny = false
+                withContext(Dispatchers.IO) {
+                    kotlinx.coroutines.coroutineScope {
+                        targets
+                            .map { song ->
+                                launch {
+                                    sem.acquire()
+                                    try {
+                                        val uriStr = song.uri.toString()
+                                        val layerArchive =
+                                            ZipUrl.extractArchiveUrl(uriStr) ?: return@launch
+                                        val entryPath =
+                                            ZipUrl.extractEntryPath(uriStr) ?: return@launch
+                                        val index =
+                                            runCatching { remoteZipReader.loadIndex(layerArchive) }
+                                                .getOrNull() ?: return@launch
+                                        val entry = index.findEntry(entryPath) ?: return@launch
+                                        if (
+                                            entry.encrypted &&
+                                                remoteZipReader.resolveSavedPassword(layerArchive) ==
+                                                    null
+                                        ) {
+                                            return@launch
+                                        }
+                                        val ext =
+                                            entry.fileName.substringAfterLast('.', "").lowercase()
+                                        val parsed =
+                                            remoteZipReader.probeAudioMeta(
+                                                archiveUrl = layerArchive,
+                                                entry = entry,
+                                                zipEntryUrl = uriStr,
+                                                parser = zipMetadataParser,
+                                            ) ?: return@launch
+                                        if (parsed.durationMs > 0L) {
+                                            song.durationMs = parsed.durationMs
+                                            if (parsed.bitrateKbps > 0) {
+                                                song.bitrateKbps = parsed.bitrateKbps
+                                            }
+                                            if (parsed.sampleRateHz > 0) {
+                                                song.sampleRateHz = parsed.sampleRateHz
+                                            }
+                                            song.audioFormat =
+                                                parsed.format?.takeIf { it.isNotBlank() }
+                                                    ?: ext.uppercase()
+                                            updatedAny = true
+                                        } else if (song.audioFormat.isNullOrBlank() && ext.isNotEmpty()) {
+                                            song.audioFormat = ext.uppercase()
+                                            updatedAny = true
+                                        }
+                                    } finally {
+                                        sem.release()
+                                    }
+                                }
+                            }
+                            .forEach { it.join() }
+                    }
+                }
+                if (updatedAny && isAdded && detailModel.currentAlbum.value?.uid == album.uid) {
+                    albumListAdapter.notifyDataSetChanged()
+                    updateDetailInfoLine(album)
+                    if (album is WebDavAlbum && expandedNestedZipSongs.isEmpty()) {
+                        musicRepository.persistWebDavLibrary()
+                    }
+                }
+            }
+    }
+
+    private fun renderAlbumSongList(instructions: org.oxycblt.auxio.list.adapter.UpdateInstructions?) {
+        if (!folderModeAvailable) {
+            currentFolderSongs = emptyList()
+            folderBackCallback.isEnabled = false
+            albumListAdapter.update(rawAlbumItems, instructions)
+            return
+        }
+
+        val header =
+            AlbumFolderPathHeader(
+                segments = currentFolderPath,
+                isZip = currentZipArchiveUrl != null,
+                isFolderMode = folderModeEnabled,
+                isEncryptedLocked = zipEncryptedLocked,
+            )
+
+        if (!folderModeEnabled) {
+            currentFolderSongs = emptyList()
+            folderBackCallback.isEnabled = false
+            albumListAdapter.update(listOf(header) + rawAlbumItems, instructions)
+            return
+        }
+
+        val baseSongs = rawAlbumItems.filterIsInstance<Song>().distinctBy { it.uri.toString() }
+        val allSongs =
+            baseSongs
+                .flatMap { song ->
+                    expandedNestedZipSongs[song.uri.toString()] ?: listOf(song)
+                }
+                .distinctBy { it.uri.toString() }
+        val songDirs =
+            allSongs.map { song ->
+                val raw =
+                    ZipUrl.extractFullNestedPath(song.uri.toString())
+                        ?.trim('/')
+                        ?.split('/')
+                        ?.dropLast(1)
+                        ?.filter { it.isNotEmpty() }
+                        .orEmpty()
+                song to raw
+            }
+        val commonPrefixLen = computeCommonDirPrefixLength(songDirs.map { it.second })
+        val normalized =
+            songDirs.map { (song, dirs) ->
+                song to if (commonPrefixLen > 0) dirs.drop(commonPrefixLen) else dirs
+            }
+
+        // 若当前路径已失效则回退根目录
+        val activePrefix =
+            if (
+                currentFolderPath.isNotEmpty() &&
+                    normalized.none { (_, dirs) -> dirs.startsWithSegments(currentFolderPath) }
+            ) {
+                currentFolderPath = emptyList()
+                emptyList()
+            } else {
+                currentFolderPath
+            }
+        folderBackCallback.isEnabled = activePrefix.isNotEmpty()
+
+        val childFolderCounts = LinkedHashMap<String, Pair<MutableSet<String>, Int>>()
+        val nestedArchiveRows = mutableListOf<AlbumFolderEntry>()
+        val directSongs = mutableListOf<Song>()
+
+        for ((song, dirs) in normalized) {
+            if (!dirs.startsWithSegments(activePrefix)) continue
+            val rest = dirs.drop(activePrefix.size)
+            if (rest.isEmpty()) {
+                val uriStr = song.uri.toString()
+                val entryPath = ZipUrl.extractEntryPath(uriStr).orEmpty()
+                if (ZipUrl.isZipUrl(uriStr) && ZipUrl.isZipFileName(entryPath)) {
+                    val ctx = context
+                    val sizeLabel =
+                        if (ctx != null && song.size > 0L) {
+                            "${Formatter.formatFileSize(ctx, song.size)} · 点击展开压缩包文件夹"
+                        } else {
+                            "点击展开压缩包文件夹"
+                        }
+                    nestedArchiveRows.add(
+                        AlbumFolderEntry(
+                            name = entryPath.substringAfterLast('/'),
+                            fullPath = activePrefix,
+                            songCount = 0,
+                            subFolderCount = 0,
+                            customSubtitle = sizeLabel,
+                            nestedZipUrl = uriStr,
+                        )
+                    )
+                } else {
+                    directSongs.add(song)
+                }
+            } else {
+                val childName = rest.first()
+                val prev = childFolderCounts.getOrPut(childName) { LinkedHashSet<String>() to 0 }
+                if (rest.size > 1) {
+                    prev.first.add(rest[1])
+                }
+                childFolderCounts[childName] = prev.first to (prev.second + 1)
+            }
+        }
+
+        val folderItems =
+            childFolderCounts.entries
+                .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.key })
+                .map { (name, counts) ->
+                    AlbumFolderEntry(
+                        name = name,
+                        fullPath = activePrefix + name,
+                        songCount = counts.second,
+                        subFolderCount = counts.first.size,
+                    )
+                } + nestedArchiveRows
+
+        currentFolderSongs = directSongs
+        val displayItems = ArrayList<Item>(1 + folderItems.size + directSongs.size)
+        displayItems.add(header)
+        displayItems.addAll(folderItems)
+        displayItems.addAll(directSongs)
+        albumListAdapter.update(displayItems, null)
+    }
+
+    private fun computeCommonDirPrefixLength(dirLists: List<List<String>>): Int {
+        if (dirLists.isEmpty()) return 0
+        val minLen = dirLists.minOf { it.size }
+        if (minLen == 0) return 0
+        var prefix = 0
+        while (prefix < minLen) {
+            val candidate = dirLists[0][prefix]
+            if (dirLists.all { it[prefix] == candidate }) {
+                prefix++
+            } else {
+                break
+            }
+        }
+        return prefix
+    }
+
+    private fun List<String>.startsWithSegments(prefix: List<String>): Boolean {
+        if (size < prefix.size) return false
+        for (i in prefix.indices) {
+            if (this[i] != prefix[i]) return false
+        }
+        return true
+    }
+
+    override fun onFolderClick(folder: AlbumFolderEntry) {
+        val nestedUrl = folder.nestedZipUrl
+        if (nestedUrl != null) {
+            val placeholder =
+                rawAlbumItems.filterIsInstance<Song>().firstOrNull {
+                    it.uri.toString() == nestedUrl
+                } ?: return
+            onRealClick(placeholder)
+            return
+        }
+        currentFolderPath = folder.fullPath
+        renderAlbumSongList(null)
+    }
+
+    override fun onFolderNavigateUp() {
+        if (currentFolderPath.isEmpty()) return
+        currentFolderPath = currentFolderPath.dropLast(1)
+        renderAlbumSongList(null)
+    }
+
+    override fun onToggleFolderMode() {
+        folderModeEnabled = !folderModeEnabled
+        renderAlbumSongList(null)
+    }
+
+    override fun onUnlockEncryptedZip() {
+        val archiveUrl = currentZipArchiveUrl ?: return
+        showZipUnlockDialog(archiveUrl, onUnlocked = null)
+    }
+
+    private fun expandNestedZipInAlbum(
+        innerZipUrl: String,
+        placeholderSong: Song,
+        silent: Boolean = false,
+    ) {
+        val album = detailModel.currentAlbum.value ?: return
+        val ctx = context ?: return
+        var expandJob: kotlinx.coroutines.Job? = null
+        val progressDialog =
+            if (silent) {
+                null
+            } else {
+                val sizeStr =
+                    if (placeholderSong.size > 0L) {
+                        Formatter.formatFileSize(ctx, placeholderSong.size)
+                    } else {
+                        ""
+                    }
+                val density = resources.displayMetrics.density
+                val pad = (20 * density).toInt()
+                val progressBar =
+                    com.google.android.material.progressindicator.LinearProgressIndicator(ctx)
+                        .apply { isIndeterminate = true }
+                val msgView =
+                    TextView(ctx).apply {
+                        text =
+                            if (sizeStr.isNotEmpty()) {
+                                "正在展开内层压缩包（$sizeStr），首次展开压缩格式内层包需拉取到本地缓存，请稍候…"
+                            } else {
+                                "正在展开内层压缩包，请稍候…"
+                            }
+                        setTextAppearance(R.style.TextAppearance_Auxio_BodyMedium)
+                        setPadding(0, 0, 0, (12 * density).toInt())
+                    }
+                val container =
+                    LinearLayout(ctx).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(pad, (12 * density).toInt(), pad, pad / 2)
+                        addView(msgView)
+                        addView(progressBar)
+                    }
+                MaterialAlertDialogBuilder(ctx)
+                    .setTitle(placeholderSong.name.resolve(ctx))
+                    .setView(container)
+                    .setCancelable(false)
+                    .setNegativeButton(R.string.lbl_cancel) { d, _ ->
+                        expandJob?.cancel()
+                        d.dismiss()
+                    }
+                    .show()
+            }
+
+        expandJob =
+            viewLifecycleOwner.lifecycleScope.launch {
+                val audioExts =
+                    setOf("mp3", "flac", "m4a", "aac", "ogg", "opus", "wav", "wma", "ape", "alac")
+                val imageExts = setOf("jpg", "jpeg", "png", "webp")
+                val docExts = setOf("pdf", "txt")
+                val result =
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            val index = remoteZipReader.loadIndex(innerZipUrl)
+                            val naming = org.oxycblt.musikr.tag.interpret.Naming.simple()
+                            val cleanEntries =
+                                index.entries.filterNot {
+                                    it.isDirectory || it.fileName.startsWith("._")
+                                }
+                            val innerExtras =
+                                buildList {
+                                    for (entry in cleanEntries) {
+                                        val ext =
+                                            entry.fileName.substringAfterLast('.', "").lowercase()
+                                        val mediaType =
+                                            when {
+                                                ext in imageExts -> ExtraMediaItem.MediaType.IMAGE
+                                                ext == "pdf" -> ExtraMediaItem.MediaType.PDF
+                                                ext in docExts -> ExtraMediaItem.MediaType.TXT
+                                                else -> null
+                                            } ?: continue
+                                        add(
+                                            ExtraMediaItem(
+                                                name = entry.fileName,
+                                                uri = Uri.parse(ZipUrl.build(innerZipUrl, entry.path)),
+                                                type = mediaType,
+                                                sizeBytes = entry.uncompressedSize,
+                                                parentDirName = entry.parentDir,
+                                            )
+                                        )
+                                    }
+                                }
+                            val songs =
+                                cleanEntries
+                                    .filter { e ->
+                                        val ext = e.fileName.substringAfterLast('.', "").lowercase()
+                                        ext in audioExts || ext == "zip"
+                                    }
+                                    .mapIndexed { idx, entry ->
+                                        val childUrl = ZipUrl.build(innerZipUrl, entry.path)
+                                        val uri = Uri.parse(childUrl)
+                                        val ext = entry.fileName.substringAfterLast('.', "").lowercase()
+                                        val format =
+                                            when (ext) {
+                                                "mp3" -> org.oxycblt.musikr.fs.Format.MPEG3
+                                                "flac" -> org.oxycblt.musikr.fs.Format.FLAC
+                                                "wav" -> org.oxycblt.musikr.fs.Format.Wav
+                                                "m4a", "mp4" -> org.oxycblt.musikr.fs.Format.MPEG4(null)
+                                                "aac" -> org.oxycblt.musikr.fs.Format.AAC
+                                                "ogg" ->
+                                                    org.oxycblt.musikr.fs.Format.Ogg(
+                                                        org.oxycblt.musikr.fs.Format.Vorbis
+                                                    )
+                                                "opus" -> org.oxycblt.musikr.fs.Format.Opus
+                                                else -> org.oxycblt.musikr.fs.Format.MPEG3
+                                            }
+                                        val wavMeta =
+                                            if (ext == "wav") {
+                                                remoteZipReader.probeWavQuickMeta(innerZipUrl, entry)
+                                            } else {
+                                                null
+                                            }
+                                        org.oxycblt.auxio.webdav.WebDavSong(
+                                            uid =
+                                                org.oxycblt.auxio.webdav.createMusicUid(
+                                                    's',
+                                                    "nested_zip:$childUrl",
+                                                ),
+                                            name =
+                                                naming.name(
+                                                    if (ext == "zip") entry.fileName
+                                                    else entry.fileName.substringBeforeLast('.'),
+                                                    null,
+                                                ),
+                                            track = idx + 1,
+                                            uri = uri,
+                                            path =
+                                                org.oxycblt.musikr.fs.Path(
+                                                    org.oxycblt.musikr.fs.Volume.ThirdParty(uri),
+                                                    org.oxycblt.musikr.fs.Components.parseUnix(
+                                                        "/${entry.path.trimStart('/')}"
+                                                    ),
+                                                ),
+                                            format = format,
+                                            size = entry.uncompressedSize,
+                                            durationMs = wavMeta?.first ?: 0L,
+                                            album = album,
+                                            artists = placeholderSong.artists,
+                                            bitrateKbps = wavMeta?.third ?: 320,
+                                            sampleRateHz = wavMeta?.second ?: 44100,
+                                            cover = placeholderSong.cover,
+                                            audioFormat = ext.uppercase(),
+                                        )
+                                    }
+                            songs to innerExtras
+                        }
+                    }
+                progressDialog?.dismiss()
+                if (!isAdded) return@launch
+                val (innerSongs, innerExtras) =
+                    result.getOrElse { err ->
+                        if (silent) return@launch
+                        val isPwdErr =
+                            err is org.oxycblt.auxio.webdav.zip.ZipPasswordException ||
+                                err.cause is org.oxycblt.auxio.webdav.zip.ZipPasswordException
+                        if (isPwdErr) {
+                            val outerUrl = ZipUrl.extractArchiveUrl(innerZipUrl) ?: innerZipUrl
+                            remoteZipReader.removePassword(outerUrl)
+                            showZipUnlockDialog(outerUrl) {
+                                expandNestedZipInAlbum(innerZipUrl, placeholderSong)
+                            }
+                        } else {
+                            context?.showToast(R.string.err_zip_open_failed)
+                        }
+                        return@launch
+                    }
+                if (innerExtras.isNotEmpty()) {
+                    val mergedExtras =
+                        (currentExtraMedia.orEmpty() + innerExtras).distinctBy { it.uri.toString() }
+                    currentExtraMedia = mergedExtras
+                    if (album is WebDavAlbum) {
+                        album.extraMedia = mergedExtras
+                    }
+                    binding?.detailNormalToolbar?.setMenuItemVisible(R.id.action_extra_media, true)
+                    bindExtraSection(album, mergedExtras)
+                    updateAlbumTabTitles(
+                        innerSongs.size.coerceAtLeast(album.songs.size),
+                        mergedExtras.size,
+                    )
+                }
+                if (innerSongs.isEmpty()) {
+                    if (innerExtras.isEmpty()) {
+                        context?.showToast(R.string.err_zip_open_failed)
+                    }
+                    return@launch
+                }
+                expandedNestedZipSongs[innerZipUrl] = innerSongs
+                renderAlbumSongList(null)
+                probeMissingZipTrackDurations(album, innerSongs)
+            }
+    }
+
+    private fun showZipUnlockDialog(
+        archiveUrl: String,
+        targetEntry: org.oxycblt.auxio.webdav.zip.ZipEntryMeta? = null,
+        onUnlocked: (() -> Unit)?,
+    ) {
+        val ctx = context ?: return
+        val albumName =
+            ZipUrl.extractEntryPath(archiveUrl)?.substringAfterLast('/')
+                ?: detailModel.currentAlbum.value?.name?.resolve(ctx)
+                ?: archiveUrl.substringAfterLast('/')
+        val density = resources.displayMetrics.density
+        val padH = (20 * density).toInt()
+        val padV = (12 * density).toInt()
+        val inputLayout =
+            com.google.android.material.textfield.TextInputLayout(
+                    ctx,
+                    null,
+                    com.google.android.material.R.attr.textInputOutlinedStyle,
+                )
+                .apply {
+                    hint = getString(R.string.hint_zip_password)
+                    endIconMode =
+                        com.google.android.material.textfield.TextInputLayout.END_ICON_PASSWORD_TOGGLE
+                    val r = 14f * density
+                    setBoxCornerRadii(r, r, r, r)
+                    setPadding(padH, padV, padH, 0)
+                }
+        val editText =
+            com.google.android.material.textfield.TextInputEditText(inputLayout.context).apply {
+                inputType =
+                    android.text.InputType.TYPE_CLASS_TEXT or
+                        android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                isSingleLine = true
+            }
+        inputLayout.addView(editText)
+
+        val dialog =
+            MaterialAlertDialogBuilder(ctx)
+                .setTitle(getString(R.string.fmt_zip_password_title, albumName))
+                .setView(inputLayout)
+                .setNegativeButton(R.string.lbl_cancel, null)
+                .setPositiveButton(R.string.lbl_unlock, null)
+                .create()
+        dialog.setOnShowListener {
+            val unlockBtn = dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
+            unlockBtn.setOnClickListener {
+                val pwd = editText.text?.toString().orEmpty()
+                if (pwd.isEmpty()) {
+                    inputLayout.error = getString(R.string.err_zip_wrong_password)
+                    return@setOnClickListener
+                }
+                unlockBtn.isEnabled = false
+                inputLayout.error = null
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val ok =
+                        withContext(Dispatchers.IO) {
+                            runCatching {
+                                    val index = remoteZipReader.loadIndex(archiveUrl)
+                                    remoteZipReader.verifyPassword(
+                                        index,
+                                        pwd,
+                                        targetEntry = targetEntry,
+                                    )
+                                }
+                                .getOrDefault(false)
+                        }
+                    if (!isAdded) return@launch
+                    if (ok) {
+                        zipPasswordStore.savePassword(archiveUrl, pwd)
+                        zipEncryptedLocked = false
+                        dialog.dismiss()
+                        requireContext().showToast(R.string.msg_zip_unlocked)
+                        renderAlbumSongList(null)
+                        detailModel.currentAlbum.value?.let { curAlbum ->
+                            val allCurrent =
+                                (curAlbum.songs + expandedNestedZipSongs.values.flatten())
+                                    .distinctBy { it.uri.toString() }
+                            probeMissingZipTrackDurations(curAlbum, allCurrent)
+                        }
+                        onUnlocked?.invoke()
+                    } else {
+                        unlockBtn.isEnabled = true
+                        inputLayout.error = getString(R.string.err_zip_wrong_password)
+                    }
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun handleShow(show: Show?) {

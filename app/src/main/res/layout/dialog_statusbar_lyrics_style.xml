@@ -132,7 +132,7 @@
                         android:id="@+id/val_offset_x"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="monospace"
+                        android:fontFamily="@font/maple_mono_semibold"
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="@dimen/token_text_caption"
                         tools:text="68 dp" />
@@ -166,7 +166,7 @@
                         android:id="@+id/val_offset_y"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="monospace"
+                        android:fontFamily="@font/maple_mono_semibold"
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="@dimen/token_text_caption"
                         tools:text="0 dp" />
@@ -200,7 +200,7 @@
                         android:id="@+id/val_width"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="monospace"
+                        android:fontFamily="@font/maple_mono_semibold"
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="@dimen/token_text_caption"
                         tools:text="136 dp" />
@@ -234,7 +234,7 @@
                         android:id="@+id/val_font_size"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="monospace"
+                        android:fontFamily="@font/maple_mono_semibold"
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="@dimen/token_text_caption"
                         tools:text="12 sp" />

@@ -33,6 +33,7 @@ import org.oxycblt.auxio.webdav.WebDavScanner
 /** Coarse file category used by the browser to pick row icons and open the right viewer. */
 enum class BrowseFileKind {
     DIRECTORY,
+    ARCHIVE,
     AUDIO,
     VIDEO,
     IMAGE,
@@ -157,6 +158,7 @@ object WebDavBrowser {
     fun classify(entry: BrowseEntry): BrowseFileKind {
         if (entry.isDirectory) return BrowseFileKind.DIRECTORY
         return when (extensionOf(entry.name)) {
+            "zip" -> BrowseFileKind.ARCHIVE
             in AUDIO_EXTS -> BrowseFileKind.AUDIO
             in VIDEO_EXTS -> BrowseFileKind.VIDEO
             in IMAGE_EXTS -> BrowseFileKind.IMAGE

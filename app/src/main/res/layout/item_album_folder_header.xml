@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/token_space_lg"
+    android:paddingEnd="@dimen/token_space_lg"
+    android:paddingTop="@dimen/token_space_sm"
+    android:paddingBottom="@dimen/token_space_xs">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:minHeight="40dp"
+        android:orientation="horizontal">
+
+        <ImageButton
+            android:id="@+id/folder_up_button"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="@dimen/token_space_xs"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/desc_folder_up"
+            android:padding="6dp"
+            android:src="@drawable/ic_back_24"
+            android:visibility="gone"
+            app:tint="?attr/colorOnSurface"
+            tools:visibility="visible" />
+
+        <TextView
+            android:id="@+id/folder_path_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="start"
+            android:fontFamily="@font/misans_semibold"
+            android:singleLine="true"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="@dimen/token_text_body_sm"
+            tools:text="MP3 / 有水声" />
+
+        <ImageButton
+            android:id="@+id/folder_password_button"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="@dimen/token_space_xs"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/action_zip_unlock"
+            android:padding="7dp"
+            android:src="@drawable/ic_lock_24"
+            android:visibility="gone"
+            app:tint="?attr/colorOnSurfaceVariant"
+            tools:visibility="visible" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/folder_mode_toggle"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:layout_marginStart="@dimen/token_space_sm"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:textSize="@dimen/token_text_caption"
+            app:cornerRadius="@dimen/token_radius_pill"
+            app:strokeColor="?attr/colorOutlineVariant"
+            tools:text="全部曲目" />
+    </LinearLayout>
+
+    <org.oxycblt.auxio.ui.RoundModeMaterialCardView
+        android:id="@+id/folder_lock_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/token_space_sm"
+        android:layout_marginBottom="@dimen/token_space_xs"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone"
+        app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+        app:cardCornerRadius="@dimen/token_radius_md"
+        app:cardElevation="0dp"
+        app:strokeColor="?attr/colorOutlineVariant"
+        app:strokeWidth="1dp"
+        tools:visibility="visible">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/token_space_md"
+            android:paddingTop="@dimen/token_space_md"
+            android:paddingEnd="@dimen/token_space_md"
+            android:paddingBottom="@dimen/token_space_md">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_lock_24"
+                app:tint="?attr/colorPrimary" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/token_space_md"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/misans_semibold"
+                    android:text="@string/lbl_zip_encrypted_banner_title"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="@dimen/token_text_body" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/lbl_zip_encrypted_banner_desc"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="@dimen/token_text_caption" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/token_space_sm"
+                android:fontFamily="@font/misans_semibold"
+                android:text="@string/action_zip_unlock"
+                android:textColor="?attr/colorPrimary"
+                android:textSize="@dimen/token_text_body_sm" />
+        </LinearLayout>
+    </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+</LinearLayout>

@@ -45,14 +45,42 @@ object DoujinFetchDialog {
         onCoverReady: (coverUrl: String) -> Unit = {},
     ) {
         val context = host.context ?: return
+        val appContext = context.applicationContext
         val binding = DialogDoujinFetchBinding.inflate(LayoutInflater.from(context))
         binding.doujinFetchCode.setText(initialCode)
         val dialog = MaterialAlertDialogBuilder(context).setView(binding.root).create()
         dialog.show()
         applyCenteredModalWindow(dialog, binding.root, maxWidthDp = 420, widthFraction = 0.90f)
 
-        binding.doujinFetchClose.setOnClickListener { dialog.dismiss() }
-        binding.doujinFetchCancel.setOnClickListener { dialog.dismiss() }
+        var isFetching = false
+        var dismissedToBackground = false
+
+        fun dismissDialog() {
+            if (isFetching) {
+                dismissedToBackground = true
+                android.widget.Toast.makeText(
+                        appContext,
+                        "已转入后台抓取，完成后自动更新",
+                        android.widget.Toast.LENGTH_SHORT,
+                    )
+                    .show()
+            }
+            dialog.dismiss()
+        }
+
+        binding.doujinFetchClose.setOnClickListener { dismissDialog() }
+        binding.doujinFetchCancel.setOnClickListener { dismissDialog() }
+        dialog.setOnCancelListener {
+            if (isFetching) {
+                dismissedToBackground = true
+                android.widget.Toast.makeText(
+                        appContext,
+                        "已转入后台抓取，完成后自动更新",
+                        android.widget.Toast.LENGTH_SHORT,
+                    )
+                    .show()
+            }
+        }
         val start = binding.doujinFetchStart
 
         start.setOnClickListener {
@@ -63,28 +91,51 @@ object DoujinFetchDialog {
                 return@setOnClickListener
             }
 
+            isFetching = true
             start.isEnabled = false
+            binding.doujinFetchCancel.text = "后台运行"
             binding.doujinFetchStatus.isVisible = true
-            binding.doujinFetchStatus.text = ""
-            host.viewLifecycleOwner.lifecycleScope.launch {
-                var coverUrl: String? = null
-                val meta =
-                    loader.writeBack(
-                        album = album,
-                        code = code,
-                        log = { line ->
-                            binding.doujinFetchStatus.post { binding.doujinFetchStatus.text = line }
-                        },
-                        onCoverReady = { url -> coverUrl = url },
-                        cloud139WriteTarget = DoujinMetaLoader.Cloud139WriteTarget.LOCAL_ONLY,
-                    )
-                start.isEnabled = true
-                if (meta != null) {
-                    dialog.dismiss()
-                    onFetched(meta)
-                    coverUrl?.let { onCoverReady(it) }
-                }
-            }
+            binding.doujinFetchStatus.text = "正在抓取，可点击「后台运行」自由浏览其他页面…"
+            loader.launchBackgroundFetch(
+                album = album,
+                code = code,
+                log = { line ->
+                    if (!dismissedToBackground) {
+                        binding.doujinFetchStatus.post { binding.doujinFetchStatus.text = line }
+                    }
+                },
+                onComplete = { meta, coverUrl ->
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        isFetching = false
+                        if (!dismissedToBackground && dialog.isShowing) {
+                            start.isEnabled = true
+                            binding.doujinFetchCancel.setText(R.string.lbl_cancel)
+                            if (meta != null) {
+                                dialog.dismiss()
+                            }
+                        }
+                        if (meta != null) {
+                            onFetched(meta)
+                            coverUrl?.let { onCoverReady(it) }
+                            if (dismissedToBackground) {
+                                android.widget.Toast.makeText(
+                                        appContext,
+                                        "DLsite 资料已更新：${meta.title.ifBlank { meta.productId }}",
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    )
+                                    .show()
+                            }
+                        } else if (dismissedToBackground) {
+                            android.widget.Toast.makeText(
+                                    appContext,
+                                    "DLsite 资料抓取失败：$code",
+                                    android.widget.Toast.LENGTH_SHORT,
+                                )
+                                .show()
+                        }
+                    }
+                },
+            )
         }
     }
 }

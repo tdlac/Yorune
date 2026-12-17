@@ -375,7 +375,18 @@ class ImageViewerDialogFragment : DialogFragment() {
             }
         }
         val webDavCover = item.coilData as? WebDavCover
-        val urlString = item.uri?.toString().orEmpty()
+        val rawUrl = item.uri?.toString().orEmpty()
+        if (org.oxycblt.auxio.webdav.zip.ZipUrl.isZipUrl(rawUrl)) {
+            val reader = org.oxycblt.auxio.webdav.zip.RemoteZipReader.instance ?: return null
+            val archiveUrl = org.oxycblt.auxio.webdav.zip.ZipUrl.extractArchiveUrl(rawUrl) ?: return null
+            val entryPath = org.oxycblt.auxio.webdav.zip.ZipUrl.extractEntryPath(rawUrl) ?: return null
+            return runCatching {
+                val index = reader.loadIndex(archiveUrl)
+                val entry = index.findEntry(entryPath) ?: return null
+                reader.readEntryBytes(archiveUrl, entry, maxBytes = 32L * 1024L * 1024L)
+            }.getOrNull()
+        }
+        val urlString = rawUrl
         val remoteUrl =
             webDavCover?.url ?: normalizeRemoteUrl(urlString)?.takeIf { urlString.startsWith("http") }
         if (remoteUrl != null) {
@@ -594,10 +605,16 @@ class ImageViewerDialogFragment : DialogFragment() {
             // 封面等内存对象直接交给 Coil（CoverFetcher 自带鉴权）；本地文件交给 File，绕开把路径
             // 当 URI 解析这一步——# 之后会被当作 fragment 丢掉，? 之后会被当作 query 丢掉，%xx 还会
             // 被解码一次，特殊字符文件名就是这样指到不存在的文件上的。云盘地址只剩规范化后的 URL。
+            val rawUriStr = item.uri.toString()
             val data: Any =
                 item.coilData
                     ?: item.filePath?.let { File(it) }
-                    ?: normalizeRemoteUrl(item.uri.toString())
+                    ?: if (org.oxycblt.auxio.webdav.zip.ZipUrl.isZipUrl(rawUriStr)) {
+                        org.oxycblt.auxio.webdav.WebDavCover(rawUriStr, null, null)
+                    } else {
+                        null
+                    }
+                    ?: normalizeRemoteUrl(rawUriStr)
                     ?: item.uri
             val authHeader =
                 if (item.coilData == null) item.authHeader ?: authHeaderProvider() else null

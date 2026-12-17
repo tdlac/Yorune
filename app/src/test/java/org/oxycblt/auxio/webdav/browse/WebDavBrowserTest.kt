@@ -157,7 +157,7 @@ class WebDavBrowserTest {
         assertEquals(BrowseFileKind.TEXT, entry("meta.json").fileKind)
         assertEquals(BrowseFileKind.TEXT, entry("sub.srt").fileKind)
         assertEquals(BrowseFileKind.OTHER, entry("notes.docx").fileKind)
-        assertEquals(BrowseFileKind.OTHER, entry("archive.zip").fileKind)
+        assertEquals(BrowseFileKind.ARCHIVE, entry("archive.zip").fileKind)
         assertEquals(BrowseFileKind.OTHER, entry("README").fileKind)
     }
 

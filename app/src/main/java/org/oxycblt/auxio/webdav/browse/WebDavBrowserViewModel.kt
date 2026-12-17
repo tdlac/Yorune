@@ -70,6 +70,44 @@ data class DeepSearchStatus(
     val truncated: Boolean = false,
 )
 
+data class ZipPasswordPrompt(
+    val archiveUrl: String,
+    val archiveName: String,
+    val wrongPassword: Boolean = false,
+    val attempt: Int = 0,
+)
+
+private sealed interface PendingZipAction {
+    val archiveUrl: String
+    val archiveName: String
+    val index: org.oxycblt.auxio.webdav.zip.ZipArchiveIndex
+    val targetEntry: org.oxycblt.auxio.webdav.zip.ZipEntryMeta?
+
+    data class OpenNestedArchive(
+        val entry: BrowseEntry,
+        override val archiveUrl: String,
+        override val archiveName: String,
+        override val index: org.oxycblt.auxio.webdav.zip.ZipArchiveIndex,
+        override val targetEntry: org.oxycblt.auxio.webdav.zip.ZipEntryMeta?,
+    ) : PendingZipAction
+
+    data class UnlockAndRun(
+        override val archiveUrl: String,
+        override val archiveName: String,
+        override val index: org.oxycblt.auxio.webdav.zip.ZipArchiveIndex,
+        override val targetEntry: org.oxycblt.auxio.webdav.zip.ZipEntryMeta?,
+        val onReady: () -> Unit,
+    ) : PendingZipAction
+}
+
+private data class ActiveZipContext(
+    val archiveUrl: String,
+    val archiveName: String,
+    val index: org.oxycblt.auxio.webdav.zip.ZipArchiveIndex,
+    val remotePathDepth: Int,
+    val innerPath: List<String> = emptyList(),
+)
+
 /**
  * Paged read-only view of the configured WebDAV or China Mobile Cloud (139) root.
  *
@@ -87,6 +125,7 @@ constructor(
     private val cloud139Client: Cloud139Client,
     private val quarkClient: QuarkClient,
     private val smbClient: SmbClient,
+    private val remoteZipReader: org.oxycblt.auxio.webdav.zip.RemoteZipReader,
 ) : ViewModel() {
     private val _path = MutableStateFlow<List<String>>(emptyList())
 
@@ -124,6 +163,16 @@ constructor(
     val deepSearchStatus: StateFlow<DeepSearchStatus?>
         get() = _deepSearchStatus
 
+    private val _zipPasswordPrompt = MutableStateFlow<ZipPasswordPrompt?>(null)
+    val zipPasswordPrompt: StateFlow<ZipPasswordPrompt?>
+        get() = _zipPasswordPrompt
+
+    private val zipStack = ArrayList<ActiveZipContext>()
+    private val activeZip: ActiveZipContext?
+        get() = zipStack.lastOrNull()
+    private var pendingZipAction: PendingZipAction? = null
+    private var promptAttemptCounter = 0
+
     private var loadJob: Job? = null
     private var deepSearchJob: Job? = null
     private var rawEntries: List<BrowseEntry> = emptyList()
@@ -147,6 +196,15 @@ constructor(
 
     fun open(entry: BrowseEntry) {
         if (!entry.isDirectory) {
+            return
+        }
+        val zip = activeZip
+        if (zip != null) {
+            val nextInner = zip.innerPath + entry.name
+            zipStack[zipStack.lastIndex] = zip.copy(innerPath = nextInner)
+            _path.value = _path.value.take(zip.remotePathDepth + 1) + nextInner
+            resetSearchStateSilently()
+            renderZipDirectory()
             return
         }
         val mode = activeBrowserMode()
@@ -173,6 +231,21 @@ constructor(
         if (depth < 0 || depth >= _path.value.size) {
             return
         }
+        if (zipStack.isNotEmpty()) {
+            while (zipStack.isNotEmpty() && depth <= zipStack.last().remotePathDepth) {
+                zipStack.removeAt(zipStack.lastIndex)
+            }
+            val topZip = activeZip
+            if (topZip != null) {
+                val innerDepth = depth - topZip.remotePathDepth - 1
+                val nextInner = topZip.innerPath.take(innerDepth.coerceAtLeast(0))
+                zipStack[zipStack.lastIndex] = topZip.copy(innerPath = nextInner)
+                _path.value = _path.value.take(topZip.remotePathDepth + 1) + nextInner
+                resetSearchStateSilently()
+                renderZipDirectory()
+                return
+            }
+        }
         _path.value = _path.value.take(depth)
         while (cloud139FolderIdStack.size > depth) {
             cloud139FolderIdStack.removeAt(cloud139FolderIdStack.lastIndex)
@@ -183,6 +256,31 @@ constructor(
 
     /** Step out of the current directory. Returns false when already at the root. */
     fun up(): Boolean {
+        val zip = activeZip
+        if (zip != null) {
+            if (zip.innerPath.isNotEmpty()) {
+                val nextInner = zip.innerPath.dropLast(1)
+                zipStack[zipStack.lastIndex] = zip.copy(innerPath = nextInner)
+                _path.value = _path.value.take(zip.remotePathDepth + 1) + nextInner
+                resetSearchStateSilently()
+                renderZipDirectory()
+                return true
+            } else {
+                zipStack.removeAt(zipStack.lastIndex)
+                val parentZip = activeZip
+                if (parentZip != null) {
+                    _path.value =
+                        _path.value.take(parentZip.remotePathDepth + 1) + parentZip.innerPath
+                    resetSearchStateSilently()
+                    renderZipDirectory()
+                    return true
+                }
+                _path.value = _path.value.take(zip.remotePathDepth)
+                resetSearchStateSilently()
+                load()
+                return true
+            }
+        }
         val current = _path.value
         if (current.isEmpty()) {
             return false
@@ -195,6 +293,295 @@ constructor(
         load()
         return true
     }
+
+    fun openZipArchive(entry: BrowseEntry) {
+        loadJob?.cancel()
+        _loading.value = true
+        _error.value = null
+        loadJob =
+            viewModelScope.launch {
+                val result =
+                    withContext(Dispatchers.IO) {
+                        runCatching { remoteZipReader.loadIndex(entry.url) }
+                    }
+                val index =
+                    result.getOrElse { err ->
+                        val isPwdError =
+                            err is org.oxycblt.auxio.webdav.zip.ZipPasswordException ||
+                                err.cause is org.oxycblt.auxio.webdav.zip.ZipPasswordException
+                        val outerZip = activeZip
+                        if (isPwdError && outerZip != null) {
+                            val hadSaved =
+                                remoteZipReader.resolveSavedPassword(outerZip.archiveUrl) != null
+                            remoteZipReader.removePassword(outerZip.archiveUrl)
+                            val innerPath =
+                                org.oxycblt.auxio.webdav.zip.ZipUrl.extractEntryPath(entry.url)
+                            val outerMeta = innerPath?.let { outerZip.index.findEntry(it) }
+                            _loading.value = false
+                            pendingZipAction =
+                                PendingZipAction.OpenNestedArchive(
+                                    entry = entry,
+                                    archiveUrl = outerZip.archiveUrl,
+                                    archiveName = outerZip.archiveName,
+                                    index = outerZip.index,
+                                    targetEntry = outerMeta,
+                                )
+                            _zipPasswordPrompt.value =
+                                ZipPasswordPrompt(
+                                    archiveUrl = outerZip.archiveUrl,
+                                    archiveName = outerZip.archiveName,
+                                    wrongPassword = hadSaved,
+                                    attempt = ++promptAttemptCounter,
+                                )
+                            return@launch
+                        }
+                        L.w(err, "Failed to open remote ZIP: ${entry.name}")
+                        _loading.value = false
+                        _error.value = R.string.err_zip_open_failed
+                        return@launch
+                    }
+                // ZIP 中央目录本身不加密，直接进入展示文件夹层级；仅在实际打开/播放加密条目时按需解锁
+                enterZipArchive(entry, index)
+            }
+    }
+
+    /**
+     * Checks whether [entry] inside the active ZIP is encrypted; if unencrypted or already unlocked,
+     * invokes [onReady] immediately; otherwise prompts for this layer's password and retries.
+     */
+    fun ensureZipEntryUnlocked(entry: BrowseEntry, onReady: () -> Unit) {
+        val zip = activeZip ?: run {
+            onReady()
+            return
+        }
+        val entryPath = org.oxycblt.auxio.webdav.zip.ZipUrl.extractEntryPath(entry.url)
+        val meta = entryPath?.let { zip.index.findEntry(it) }
+        if (meta == null || !meta.encrypted) {
+            onReady()
+            return
+        }
+        _loading.value = true
+        viewModelScope.launch {
+            val saved = remoteZipReader.resolveSavedPassword(zip.archiveUrl)
+            val verified =
+                if (saved != null) {
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                                remoteZipReader.verifyPassword(zip.index, saved, targetEntry = meta)
+                            }
+                            .getOrDefault(false)
+                    }
+                } else {
+                    false
+                }
+            _loading.value = false
+            if (verified) {
+                onReady()
+            } else {
+                if (saved != null) {
+                    remoteZipReader.removePassword(zip.archiveUrl)
+                }
+                pendingZipAction =
+                    PendingZipAction.UnlockAndRun(
+                        archiveUrl = zip.archiveUrl,
+                        archiveName = zip.archiveName,
+                        index = zip.index,
+                        targetEntry = meta,
+                        onReady = onReady,
+                    )
+                _zipPasswordPrompt.value =
+                    ZipPasswordPrompt(
+                        archiveUrl = zip.archiveUrl,
+                        archiveName = zip.archiveName,
+                        wrongPassword = saved != null,
+                        attempt = ++promptAttemptCounter,
+                    )
+            }
+        }
+    }
+
+    fun submitZipPassword(password: String) {
+        val action = pendingZipAction ?: return
+        _loading.value = true
+        viewModelScope.launch {
+            val ok =
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                            remoteZipReader.verifyPassword(
+                                action.index,
+                                password,
+                                targetEntry = action.targetEntry,
+                            )
+                        }
+                        .getOrDefault(false)
+                }
+            if (ok) {
+                remoteZipReader.savePassword(action.archiveUrl, password)
+                _zipPasswordPrompt.value = null
+                pendingZipAction = null
+                _loading.value = false
+                when (action) {
+                    is PendingZipAction.OpenNestedArchive -> openZipArchive(action.entry)
+                    is PendingZipAction.UnlockAndRun -> action.onReady()
+                }
+            } else {
+                _loading.value = false
+                _zipPasswordPrompt.value =
+                    ZipPasswordPrompt(
+                        archiveUrl = action.archiveUrl,
+                        archiveName = action.archiveName,
+                        wrongPassword = true,
+                        attempt = ++promptAttemptCounter,
+                    )
+            }
+        }
+    }
+
+    fun dismissZipPasswordPrompt() {
+        _zipPasswordPrompt.value = null
+        pendingZipAction = null
+    }
+
+    private fun enterZipArchive(entry: BrowseEntry, index: org.oxycblt.auxio.webdav.zip.ZipArchiveIndex) {
+        val baseDepth = _path.value.size
+        zipStack.add(
+            ActiveZipContext(
+                archiveUrl = entry.url,
+                archiveName = entry.name,
+                index = index,
+                remotePathDepth = baseDepth,
+                innerPath = emptyList(),
+            )
+        )
+        _path.value = _path.value + entry.name
+        resetSearchStateSilently()
+        renderZipDirectory()
+    }
+
+    private fun renderZipDirectory() {
+        val zip = activeZip ?: return
+        val dirPath = zip.innerPath.joinToString("/")
+        val (subDirs, files) = zip.index.listDirectory(dirPath)
+        val dirEntries =
+            subDirs.map { name ->
+                val full = if (dirPath.isEmpty()) name else "$dirPath/$name"
+                BrowseEntry(
+                    name = name,
+                    url = org.oxycblt.auxio.webdav.zip.ZipUrl.build(zip.archiveUrl, "$full/"),
+                    isDirectory = true,
+                    size = 0L,
+                    modifiedMs = 0L,
+                )
+            }
+        val fileEntries =
+            files.map { meta ->
+                BrowseEntry(
+                    name = meta.fileName,
+                    url = org.oxycblt.auxio.webdav.zip.ZipUrl.build(zip.archiveUrl, meta.path),
+                    isDirectory = false,
+                    size = meta.uncompressedSize,
+                    modifiedMs = 0L,
+                )
+            }
+        rawEntries = dirEntries + fileEntries
+        _entries.value = rawEntries
+        _loading.value = false
+        _error.value = null
+    }
+
+    /**
+     * Builds a virtual [org.oxycblt.auxio.webdav.WebDavAlbum] scoped strictly to the audio files
+     * inside the currently opened ZIP subfolder (e.g. `MP3/有水声`), so playback queues only this
+     * version/folder without mixing in other formats or SE variants.
+     */
+    fun buildVirtualSongForZip(clicked: BrowseEntry): Song? {
+        val zip = activeZip ?: return null
+        val audioEntries = rawEntries.filter { it.fileKind == BrowseFileKind.AUDIO }
+        if (audioEntries.isEmpty()) return null
+        val naming = org.oxycblt.musikr.tag.interpret.Naming.simple()
+        val baseTitle = zip.archiveName.substringBeforeLast('.')
+        val subLabel = zip.innerPath.joinToString(" / ")
+        val albumTitle = if (subLabel.isNotEmpty()) "$baseTitle · $subLabel" else baseTitle
+        val rjCode = org.oxycblt.auxio.webdav.RjCodeExtractor.extract(zip.archiveName)
+        val albumUid =
+            org.oxycblt.auxio.webdav.createMusicUid('a', "zip_album:${zip.archiveUrl}|$subLabel")
+        val artistUid =
+            org.oxycblt.auxio.webdav.createMusicUid('r', "zip_artist:${zip.archiveUrl}")
+        val songsList = mutableListOf<Song>()
+        val artist =
+            org.oxycblt.auxio.webdav.WebDavArtist(
+                uid = artistUid,
+                name = naming.name(baseTitle, null),
+                songs = songsList,
+                explicitAlbums = emptyList(),
+            )
+        val album =
+            org.oxycblt.auxio.webdav.WebDavAlbum(
+                uid = albumUid,
+                name = naming.name(albumTitle, null),
+                songs = songsList,
+                artists = listOf(artist),
+                rjCode = rjCode,
+            )
+        var targetSong: Song? = null
+        audioEntries.forEachIndexed { idx, entry ->
+            val songUid = org.oxycblt.auxio.webdav.createMusicUid('s', "zip_song:${entry.url}")
+            val title = entry.name.substringBeforeLast('.')
+            val ext = entry.name.substringAfterLast('.', "").lowercase()
+            val format =
+                when (ext) {
+                    "mp3" -> org.oxycblt.musikr.fs.Format.MPEG3
+                    "flac" -> org.oxycblt.musikr.fs.Format.FLAC
+                    "wav" -> org.oxycblt.musikr.fs.Format.Wav
+                    "m4a", "mp4" -> org.oxycblt.musikr.fs.Format.MPEG4(null)
+                    "aac" -> org.oxycblt.musikr.fs.Format.AAC
+                    "ogg" -> org.oxycblt.musikr.fs.Format.Ogg(org.oxycblt.musikr.fs.Format.Vorbis)
+                    "opus" -> org.oxycblt.musikr.fs.Format.Opus
+                    else -> org.oxycblt.musikr.fs.Format.MPEG3
+                }
+            val uri = Uri.parse(entry.url)
+            val song =
+                org.oxycblt.auxio.webdav.WebDavSong(
+                    uid = songUid,
+                    name = naming.name(title, null),
+                    track = idx + 1,
+                    uri = uri,
+                    path =
+                        org.oxycblt.musikr.fs.Path(
+                            org.oxycblt.musikr.fs.Volume.ThirdParty(uri),
+                            org.oxycblt.musikr.fs.Components.parseUnix(
+                                "/$baseTitle/${zip.innerPath.joinToString("/")}/${entry.name}"
+                            ),
+                        ),
+                    format = format,
+                    size = entry.size,
+                    durationMs = 0L,
+                    album = album,
+                    artists = listOf(artist),
+                    rjCode = rjCode,
+                )
+            songsList += song
+            if (entry.url == clicked.url) {
+                targetSong = song
+            }
+        }
+        return targetSong ?: songsList.firstOrNull()
+    }
+
+    suspend fun extractZipEntryToLocalFile(entry: BrowseEntry): Result<File> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val archiveUrl =
+                    org.oxycblt.auxio.webdav.zip.ZipUrl.extractArchiveUrl(entry.url)
+                        ?: throw IOException("无效 ZIP 链接")
+                val entryPath =
+                    org.oxycblt.auxio.webdav.zip.ZipUrl.extractEntryPath(entry.url)
+                        ?: throw IOException("无效 ZIP 路径")
+                val index = remoteZipReader.loadIndex(archiveUrl)
+                val meta = index.findEntry(entryPath) ?: throw IOException("ZIP 内未找到文件")
+                remoteZipReader.getOrExtractCachedFile(archiveUrl, meta)
+            }
+        }
 
     fun reload() {
         load(forceRefresh = true)

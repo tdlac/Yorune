@@ -375,7 +375,7 @@
                     android:id="@+id/playback_audio_spec"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:fontFamily="monospace"
+                    android:fontFamily="@font/maple_mono_semibold"
                     android:textSize="11sp"
                     android:textColor="?attr/colorPrimary"
                     android:singleLine="true"

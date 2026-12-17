@@ -21,6 +21,7 @@ package org.oxycblt.auxio.webdav
 import android.net.Uri
 import org.oxycblt.auxio.settings.RemoteBackendMode
 import org.oxycblt.auxio.webdav.doujin.normalizeCircleKey
+import org.oxycblt.auxio.webdav.zip.ZipUrl
 import org.oxycblt.musikr.Music
 import org.oxycblt.musikr.covers.CoverCollection
 import org.oxycblt.musikr.fs.Components
@@ -71,8 +72,13 @@ object WebDavLibraryBuilder {
             return WebDavLibrary(emptyList(), emptyList(), emptyList())
         }
 
+        val dedupedList = LinkedHashMap<String, Pair<WebDavFileInfo, WebDavParsedMetadata>>(list.size)
+        for (pair in list) {
+            dedupedList[pair.first.url] = pair
+        }
+
         val candidates =
-            list.mapNotNull { (file, meta) ->
+            dedupedList.values.mapNotNull { (file, meta) ->
                 runCatching { Candidate(file, meta, createMusicUid('s', file.url)) }
                     .getOrElse { e ->
                         L.w(e, "Failed to create candidate for %s", file.url)
@@ -364,28 +370,48 @@ object WebDavLibraryBuilder {
                         val albumUid = createMusicUid('a', "album:$clusterKey")
                         val albumCoverPairs =
                             cList.mapNotNull { c -> c.file.coverUrl?.let { it to c.file.coverStamp } }.distinct()
-                        val albumCovers =
-                            CoverCollection.from(
-                                if (albumCoverPairs.isNotEmpty()) {
-                                    albumCoverPairs.map { (url, stamp) ->
-                                        coverByUrl.getOrPut(url to stamp) {
-                                            val effectiveAuth =
-                                                if (
-                                                    authHeader != null &&
-                                                        RemoteBackendMode.fromUrl(url) ==
-                                                            RemoteBackendMode.WEBDAV
-                                                ) {
-                                                    authHeader
-                                                } else {
-                                                    null
-                                                }
-                                            WebDavCover(url, effectiveAuth, stamp)
-                                        }
+                        val dlsiteCoverUrl =
+                            cList.firstNotNullOfOrNull { c ->
+                                c.file.doujinMeta
+                                    ?.coverUrl
+                                    ?.trim()
+                                    ?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                            }
+                        // 若当前封面仅来自压缩包内自动猜图，优先采用 DLsite 原网页官方封面；特典图片作为可选项保留在画册中
+                        val onlyAutoGuessedZipCover =
+                            albumCoverPairs.isNotEmpty() &&
+                                albumCoverPairs.all { (u, _) -> ZipUrl.isZipUrl(u) }
+                        val resolvedAlbumCovers =
+                            if (dlsiteCoverUrl != null && (albumCoverPairs.isEmpty() || onlyAutoGuessedZipCover)) {
+                                val official =
+                                    coverByUrl.getOrPut(dlsiteCoverUrl to null) {
+                                        WebDavCover(dlsiteCoverUrl, null, null)
                                     }
-                                } else {
-                                    albumSongs.mapNotNull { it.cover }
+                                for (song in albumSongs) {
+                                    song.cover = official
                                 }
-                            )
+                                listOf(official)
+                            } else if (albumCoverPairs.isNotEmpty()) {
+                                albumCoverPairs.map { (url, stamp) ->
+                                    coverByUrl.getOrPut(url to stamp) {
+                                        val effectiveAuth =
+                                            if (
+                                                authHeader != null &&
+                                                    RemoteBackendMode.fromUrl(url) ==
+                                                        RemoteBackendMode.WEBDAV &&
+                                                    !url.contains("dlsite.jp", ignoreCase = true)
+                                            ) {
+                                                authHeader
+                                            } else {
+                                                null
+                                            }
+                                        WebDavCover(url, effectiveAuth, stamp)
+                                    }
+                                }
+                            } else {
+                                albumSongs.mapNotNull { it.cover }
+                            }
+                        val albumCovers = CoverCollection.from(resolvedAlbumCovers)
                         val albumRjCode = cList.mapNotNull { it.meta.rjCode }.firstOrNull()
                         val albumExtras =
                             cList
@@ -620,6 +646,12 @@ object WebDavLibraryBuilder {
         file: WebDavFileInfo,
         cache: MutableMap<String, Pair<String, Boolean>>? = null,
     ): Pair<String, Boolean> {
+        if (ZipUrl.isZipUrl(file.url)) {
+            val archiveUrl = ZipUrl.extractRootArchiveUrl(file.url)
+            if (!archiveUrl.isNullOrEmpty()) {
+                return "zip:$archiveUrl" to false
+            }
+        }
         val dirKey = file.path.substringBeforeLast('/')
         if (cache != null) {
             val cached = cache[dirKey]

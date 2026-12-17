@@ -34,10 +34,10 @@
 <br/>
 
 <p align="center">
-  <img src="docs/showcase/01_daily_pick.webp" width="24%" alt="发现页·今日推荐" />
-  <img src="docs/showcase/10_album_detail.webp" width="24%" alt="作品页·一站直达" />
-  <img src="docs/showcase/21_player.webp" width="24%" alt="听抓播放页" />
-  <img src="docs/showcase/17_cloud.webp" width="24%" alt="云盘直连" />
+  <img src="docs/showcase/24_ai_subtitle.webp" width="24%" alt="字幕识别与 AI 翻译（v1.1.0 新功能）" />
+  <img src="docs/showcase/25_statusbar_lyrics.webp" width="24%" alt="状态栏悬浮歌词（v1.1.0 新功能）" />
+  <img src="docs/showcase/29_immersive_lyrics.webp" width="24%" alt="沉浸歌词图片框三形态（v1.1.0 新功能）" />
+  <img src="docs/showcase/20_player.webp" width="24%" alt="听抓播放页" />
 </p>
 
 ## 简介 / Overview
@@ -45,30 +45,47 @@
 **Yorune** 由 **tdlac** 基于 [Auxio](https://github.com/OxygenCobalt/Auxio) 4.1.5 深度定制开发，面向同人音声、ASMR 与专辑收藏场景，遵循 **Editorial Audio MD3** 设计语言。
 
 > [!NOTE]
-> 启动时每天最多静默检查一次 GitHub 最新 Release，发现新版本时在「关于」页提醒（亦可手动检查）。仅向 GitHub 公共 API 发起版本查询，**不上传任何个人信息**。
+> 启动时每天最多静默检查一次 GitHub 最新 Release，发现新版本时在「关于」页提醒（亦可手动检查）。可在应用内直连 GitHub Release 资源下载 APK，下载完成后校验 SHA-256 再安装，也可改用浏览器下载。仅向 GitHub 公共 API 发起版本查询，**不上传任何个人信息**。
 
 ## 核心特性 / Features
 
 | 模块 | 亮点能力 |
 | :--- | :--- |
-| **多源曲库融合** | 支持本地 SAF 目录、中国移动云盘/夸克网盘直连、WebDAV / AList、局域网 SMB/NAS；支持离线缓存与直接复用。 |
-| **音声与专辑编排** | 社团/系列自动聚合、CV 反查库存、多值标签与自定义改标、DLsite 资料关联、特典图文/视频直翻、四维打分与购买记录。 |
-| **沉浸聆听体验** | Media3 ExoPlayer 引擎、波形进度条、封面取色与 4 层主题配色、日文大字/中文小字双语歌词、场景书签、内置 MD3 均衡器与按轨睡眠定时。 |
-| **高度自定义与防社死** | 自定义首页模块/视图/排序、复杂条件智能筛选、收听统计、仅 Wi-Fi 播放与外放自动静音保护。 |
+| **多源曲库融合** | 支持本地 SAF 目录、中国移动云盘/夸克网盘直连、WebDAV / AList、局域网 SMB/NAS；**ZIP 压缩包无需解压即可作为虚拟目录浏览并直接播放**，支持加密 ZIP（WinZip AES / ZipCrypto，密码经 AndroidKeyStore 加密保存）与压缩包套压缩包；支持本地并发扫描加速、增量重扫与离线缓存复用。 |
+| **音声与专辑编排** | 社团/系列自动聚合、CV 与登场人物反查库存（同人物其他作品）、多值标签与自定义改标、DLsite 资料关联与官方系列未入库作品直达、特典图文/视频直翻、四维打分与购买记录；作品收藏夹与「稍后再听」、元数据编辑、同人系列作品中心。**追更体系**：在 CV / 社团详情页点铃铛、或在系列弹窗点「追更」，后台定期检索 DLsite 公开新作并推送本地通知（首次静默建基线、可关闭深夜推送），支持「立即检查」与「近期发现的新作」列表。 |
+| **沉浸聆听体验** | Media3 ExoPlayer 引擎、封面取色与 4 层主题配色、日文大字/中文小字双语歌词与全屏沉浸歌词（图片框支持浮层 / 上下 / 通话三种形态）、场景书签、状态栏与桌面悬浮歌词、独立倍速弹窗、A-B 片段摘选（可连播全部 / 从此处连播 / 单段循环）、内置 5 段均衡器（含 ASMR 场景预设：低语/清晰/轻柔/放松/聚焦）、ReplayGain 响度补偿、按轨睡眠定时（一键复用上次设置）与续听提醒。 |
+| **字幕识别与 AI 翻译（Beta）** | 通义听悟语音转写生成 SRT 字幕、多语言 AI 翻译预设、波形时间轴微调起止与文案；字幕仅保存在 Yorune 内部，不改动音乐目录。该能力为实验性 Beta，依赖第三方网页接口与个人登录凭据，可能受限流或接口变更影响。 |
+| **高度自定义与防社死** | 自定义首页模块/视图/排序、全局字号与圆角尺度、复杂条件智能筛选、听音回顾卡片、多款应用图标切换、桌面播放小组件与 Tasker 自动化；隐私与防社死（锁屏/通知栏脱敏、多任务高斯模糊、隐藏作品）、仅 Wi-Fi 播放与外放自动静音保护。 |
 | **完整备份与迁移** | 支持将设置、收听统计、评价、曲库索引与封面缓存打包导出为 `yorune_backup_*.zip` 并跨设备恢复。 |
+| **应用内更新（v1.2.0）** | 静默检查 GitHub 最新 Release，可应用内直连下载 APK 并校验官方 SHA-256 后安装，失败回退浏览器下载；不上传个人信息。 |
 
 ## 界面预览 / Showcase
 
-点击下方分组展开全部 **24 张功能展示图**：
+点击下方分组展开全部 **29 张功能展示图**（含 **v1.1.0 新增 6 张**，标 🆕；相近功能已合并展示）：
 
 <details open>
+<summary><b>🆕 v1.1.0 新功能（6 张）</b></summary>
+<br/>
+<p align="center">
+  <img src="docs/showcase/24_ai_subtitle.webp" width="32%" alt="🆕 字幕识别与 AI 翻译（Beta）" />
+  <img src="docs/showcase/25_statusbar_lyrics.webp" width="32%" alt="🆕 状态栏悬浮歌词" />
+  <img src="docs/showcase/26_playback_speed.webp" width="32%" alt="🆕 播放倍速独立弹窗" />
+  <img src="docs/showcase/27_app_icons.webp" width="32%" alt="🆕 多款应用图标切换" />
+</p>
+<p align="center">
+  <img src="docs/showcase/28_equalizer.webp" width="32%" alt="🆕 内置 5 段均衡器" />
+  <img src="docs/showcase/29_immersive_lyrics.webp" width="32%" alt="🆕 沉浸歌词图片框三形态" />
+</p>
+</details>
+
+<details>
 <summary><b>🎧 沉浸播放、双语歌词与助眠（4 张）</b></summary>
 <br/>
 <p align="center">
-  <img src="docs/showcase/21_player.webp" width="24%" alt="听抓播放页" />
-  <img src="docs/showcase/22_lyrics.webp" width="24%" alt="双语歌词" />
-  <img src="docs/showcase/23_bookmark.webp" width="24%" alt="场景书签" />
-  <img src="docs/showcase/24_sleep_timer.webp" width="24%" alt="睡眠定时" />
+  <img src="docs/showcase/20_player.webp" width="24%" alt="听抓播放页" />
+  <img src="docs/showcase/21_lyrics.webp" width="24%" alt="双语歌词" />
+  <img src="docs/showcase/22_bookmark_clip.webp" width="24%" alt="场景书签与 A-B 片段剪辑" />
+  <img src="docs/showcase/23_sleep_timer.webp" width="24%" alt="睡眠定时" />
 </p>
 </details>
 
@@ -88,7 +105,7 @@
 </details>
 
 <details>
-<summary><b>💿 作品详情、特典与听后感（6 张）</b></summary>
+<summary><b>💿 作品详情、特典与听后感（5 张）</b></summary>
 <br/>
 <p align="center">
   <img src="docs/showcase/07_custom_tag.webp" width="32%" alt="自定义标签" />
@@ -98,7 +115,6 @@
 <p align="center">
   <img src="docs/showcase/10_album_detail.webp" width="32%" alt="作品页一站直达" />
   <img src="docs/showcase/11_rating_review.webp" width="32%" alt="四维打分与听后感" />
-  <img src="docs/showcase/12_purchase_record.webp" width="32%" alt="购买记录与资料整合" />
 </p>
 </details>
 
@@ -106,10 +122,10 @@
 <summary><b>☁️ 多源云盘、离线与智能筛选（4 张）</b></summary>
 <br/>
 <p align="center">
-  <img src="docs/showcase/17_cloud.webp" width="24%" alt="云盘直连" />
-  <img src="docs/showcase/18_offline.webp" width="24%" alt="离线下载与缓存复用" />
-  <img src="docs/showcase/19_safe_play.webp" width="24%" alt="仅 Wi-Fi 与外放静音" />
-  <img src="docs/showcase/20_smart_filter.webp" width="24%" alt="智能筛选列表" />
+  <img src="docs/showcase/16_cloud.webp" width="24%" alt="云盘直连" />
+  <img src="docs/showcase/17_offline.webp" width="24%" alt="离线下载与缓存复用" />
+  <img src="docs/showcase/18_safe_listening.webp" width="24%" alt="锁屏脱敏与外放静音" />
+  <img src="docs/showcase/19_smart_filter.webp" width="24%" alt="智能筛选列表" />
 </p>
 </details>
 
@@ -117,15 +133,15 @@
 <summary><b>🎨 自定义外观与收听统计（4 张）</b></summary>
 <br/>
 <p align="center">
-  <img src="docs/showcase/13_home_modules.webp" width="24%" alt="自定义首页模块" />
-  <img src="docs/showcase/14_view_custom.webp" width="24%" alt="定制列表视图" />
-  <img src="docs/showcase/15_sort.webp" width="24%" alt="丰富排序依据" />
-  <img src="docs/showcase/16_stats.webp" width="24%" alt="收听统计" />
+  <img src="docs/showcase/12_home_modules.webp" width="24%" alt="自定义首页模块" />
+  <img src="docs/showcase/13_view_custom.webp" width="24%" alt="定制列表视图" />
+  <img src="docs/showcase/14_sort.webp" width="24%" alt="丰富排序依据" />
+  <img src="docs/showcase/15_listening_stats.webp" width="24%" alt="收听统计与听音回顾卡片" />
 </p>
 </details>
 
 <details>
-<summary><b>🗺️ 一图总览（24 张全景合集）</b></summary>
+<summary><b>🗺️ 一图总览（29 张全景合集）</b></summary>
 <br/>
 <p align="center">
   <img src="docs/showcase/00_overview.webp" width="100%" alt="Yorune 宣传图集总览" />

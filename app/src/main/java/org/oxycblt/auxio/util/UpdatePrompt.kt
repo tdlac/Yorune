@@ -71,16 +71,31 @@ object UpdatePrompt {
     fun showDialog(context: Context, info: UpdateInfo) {
         val notes =
             info.body.ifEmpty { context.getString(R.string.lng_update_no_notes) }
-        MaterialAlertDialogBuilder(context)
-            .setTitle(context.getString(R.string.lbl_update_available, info.version))
-            .setMessage(notes)
-            .setPositiveButton(R.string.lbl_update_download) { _, _ ->
-                context.openInBrowser(info.htmlUrl)
-            }
-            .setNeutralButton(R.string.lbl_update_ignore) { _, _ ->
-                UpdatePrefs.ignoreTag(context, info.tag)
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        val builder =
+            MaterialAlertDialogBuilder(context)
+                .setTitle(context.getString(R.string.lbl_update_available, info.version))
+                .setMessage(notes)
+                .setNeutralButton(R.string.lbl_update_ignore) { _, _ ->
+                    UpdatePrefs.ignoreTag(context, info.tag)
+                }
+        if (info.downloadUrl != null) {
+            // Keep both routes: the direct one still hits GitHub's release asset URL so its
+            // download counter keeps working, while the browser remains the explicit fallback.
+            builder
+                .setPositiveButton(R.string.lbl_update_download) { _, _ ->
+                    ApkDownloader.start(context, info)
+                }
+                .setNegativeButton(R.string.lbl_update_browser) { _, _ ->
+                    context.openInBrowser(info.htmlUrl)
+                }
+        } else {
+            // The tag-only redirect fallback has no asset list, so it cannot offer a direct link.
+            builder
+                .setPositiveButton(R.string.lbl_update_browser) { _, _ ->
+                    context.openInBrowser(info.htmlUrl)
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+        }
+        builder.show()
     }
 }

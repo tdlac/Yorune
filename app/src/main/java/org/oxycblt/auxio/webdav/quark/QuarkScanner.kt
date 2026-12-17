@@ -175,7 +175,7 @@ class QuarkScanner(
                                     val etag = "${entry.fid}:${entry.size}:$modifiedMs"
 
                                     when {
-                                        AUDIO_EXTS.contains(ext) -> {
+                                        AUDIO_EXTS.contains(ext) || ext == "zip" -> {
                                             dirAudios.add(
                                                 WebDavFileInfo(
                                                     url = virtualUrl,

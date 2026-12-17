@@ -43,6 +43,8 @@ import org.oxycblt.auxio.webdav.quark.QuarkClient
 import org.oxycblt.auxio.webdav.quark.QuarkUrl
 import org.oxycblt.auxio.webdav.smb.SmbClient
 import org.oxycblt.auxio.webdav.smb.SmbUrl
+import org.oxycblt.auxio.webdav.zip.RemoteZipReader
+import org.oxycblt.auxio.webdav.zip.ZipUrl
 import timber.log.Timber as L
 
 @Singleton
@@ -86,7 +88,17 @@ constructor(
         return options.outWidth > 0 && options.outHeight > 0
     }
 
-    private fun normalize(url: String): String? = normalizeRemoteUrl(url)
+    private fun normalize(url: String): String? =
+        if (
+            Cloud139Url.isCloud139Url(url) ||
+                QuarkUrl.isQuarkUrl(url) ||
+                SmbUrl.isSmbUrl(url) ||
+                ZipUrl.isZipUrl(url)
+        ) {
+            url
+        } else {
+            normalizeRemoteUrl(url)
+        }
 
     /** 快速检查封面是否已有有效本地缓存（不触发解码，仅用于跳过无需预取直链的已缓存封面）。 */
     fun hasCachedCover(url: String): Boolean {
@@ -105,6 +117,24 @@ constructor(
         auth: String?,
         forceRefreshCloud139: Boolean = false,
     ): ByteArray? {
+        if (ZipUrl.isZipUrl(validUrl)) {
+            val archiveUrl = ZipUrl.extractArchiveUrl(validUrl) ?: return null
+            val entryPath = ZipUrl.extractEntryPath(validUrl) ?: return null
+            val reader = RemoteZipReader.instance ?: return null
+            return try {
+                val index = reader.loadIndex(archiveUrl)
+                val entry = index.findEntry(entryPath) ?: return null
+                val bytes =
+                    reader.readEntryBytes(archiveUrl, entry, maxBytes = MAX_DOWNLOAD_BYTES)
+                if (!isImageValid(bytes)) {
+                    throw IOException("ZIP bitmap decode validation failed")
+                }
+                bytes
+            } catch (e: Exception) {
+                L.w(e, "Error reading ZIP cover image from $validUrl")
+                null
+            }
+        }
         if (SmbUrl.isSmbUrl(validUrl)) {
             val share = SmbUrl.extractShare(validUrl) ?: return null
             val relPath = SmbUrl.extractRelativePath(validUrl)
@@ -132,7 +162,8 @@ constructor(
                         ?: return null
                 else -> validUrl
             }
-        val effectiveAuth = if (isCloud139 || isQuark) null else auth
+        val isPublicImage = fetchUrl.contains("dlsite.jp", ignoreCase = true)
+        val effectiveAuth = if (isCloud139 || isQuark || isPublicImage) null else auth
         val extraHeaders = if (isQuark) QuarkClient.currentDownloadHeaders() else emptyMap()
 
         val req =

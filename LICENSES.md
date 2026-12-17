@@ -62,7 +62,7 @@ APK 只通过 GitHub Releases 分发；每次发版应一并上传该 tag 的源
 
 ## 5. 字体（上游清单未覆盖）
 
-`app/src/main/res/font/` 中实际存在 4 个字体文件。它们**不是同一种许可证**：MiSans 是小米专有许可（**不是** SIL OFL），另外两个是 SIL OFL 1.1。
+`app/src/main/res/font/` 中实际存在 6 个字体文件。它们**不是同一种许可证**：MiSans 是小米专有许可（**不是** SIL OFL），另外四个是 SIL OFL 1.1。
 
 | 文件 | 字体与用途 | 版权方 | 许可证 | 随附许可全文 |
 | --- | --- | --- | --- | --- |
@@ -70,6 +70,8 @@ APK 只通过 GitHub Releases 分发；每次发版应一并上传该 tag 的源
 | `misans_semibold.ttf` | MiSans Semibold——**小米官方未修改原文件**（Version 4.009，29,758 字形 / 29,571 码位），取自官方 `MiSans.zip` 的 `MiSans/ttf/MiSans-Semibold.ttf`，SHA-256 `77c23f31ae124867778344970155a0c8d34a89897dedaab81aeee82ff00a4ce6`。`misans.xml` 中权重 600/700 指向本文件 | 同上 | 同上 | 同上 |
 | `auxio_lyric_sc_bold.otf` | Auxio Lyric Sans SC Bold（4596 字形 / 4597 码位）—— [Noto Sans SC / Source Han Sans SC](https://github.com/notofonts/noto-cjk) Bold 700 的**修改版**：子集化并把 `hhea`/`OS_2` 垂直度量对齐到它替换掉的字体（880/−120，upm 1000），用于歌词中文显示 | 2014-2025 Adobe（保留字体名 "Source"）；修改：Auxio fork 2026 | SIL Open Font License 1.1 | [`licenses/NotoSansSC-OFL.txt`](licenses/NotoSansSC-OFL.txt) |
 | `marcellus_regular.ttf` | Marcellus Regular——衬线展示体，品牌字 wordmark 专用（`typography.xml` 的 `TextAppearance.Auxio.Wordmark`，首页工具栏标题 + 关于页应用名，26sp）；只含拉丁字形，中日文回落系统字体 | Brian J. Bonislawsky DBA Astigmatic (AOETI)，保留字体名 "Marcellus" | SIL Open Font License 1.1 | [`licenses/Marcellus-OFL.txt`](licenses/Marcellus-OFL.txt) |
+| `maple_mono_regular.ttf` | Maple Mono Regular——等宽字体，用于数字/代码风格文本（专辑详情、字幕编辑器、状态栏歌词样式等）；拉丁子集（113 字形），SHA-256 `2006e4e862cd6877230a0aac19a7fbcfda875c5b52d347d3b8301768186f4865` | 2022 The Maple Mono Project Authors，内嵌 name ID 0 保留原始版权声明 | SIL Open Font License 1.1 | [`licenses/MapleMono-OFL.txt`](licenses/MapleMono-OFL.txt) |
+| `maple_mono_semibold.ttf` | Maple Mono SemiBold——同上字体的 Semibold 字重（113 字形），SHA-256 `9bc0ae9d27dd9c9738ac70d0dcc22aa9a0de345928231bfd4dcc0c2dbcbb602b`；`maple_mono.xml` 中权重 600/700 指向本文件 | 同上 | 同上 | 同上 |
 
 ### MiSans 的义务履行情况
 
@@ -85,6 +87,7 @@ APK 只通过 GitHub Releases 分发；每次发版应一并上传该 tag 的源
 ### OFL 字体的义务履行情况
 
 - `auxio_lyric_sc_bold.otf` 是修改版：按 OFL 1.1「PERMISSION & CONDITIONS」第 (3) 条不得使用保留字体名 "Source"，故内部 family name 改为 `Auxio Lyric Sans SC`；name ID 0 保留 Adobe 版权声明与修改说明，许可全文随附，满足第 (2) 条。
+- `maple_mono_regular.ttf` / `maple_mono_semibold.ttf` 是 Maple Mono 的拉丁子集（113 字形），font name ID 0 保留原版权声明，许可全文随附 `licenses/MapleMono-OFL.txt`；该字体未声明 Reserved Font Name，子集后沿用 "Maple Mono" 名称不违反 OFL 1.1 第 (3) 条。
 - `inter_regular.otf` / `inter_semibold.otf` 已从 `res/font/` 删除；`licenses/Inter-OFL.txt` 仅作历史留存，不代表当前分发内容。
 
 本构建不含任何厂商系统字体（早先的 `hiragino_sans_gb_w6.otf` 属大日本Screen/Apple 专有字体，无再分发权，已删除并由上述 OFL 子集替换）。
@@ -115,7 +118,7 @@ APK 只通过 GitHub Releases 分发；每次发版应一并上传该 tag 的源
 1. ☑ §3 已填公开仓库 <https://github.com/tdlac/Yorune>；发 Release 时确认源码归档与 APK 使用同一 tag。
 2. ☑ 关于页已新增「链接与反馈」卡片（源码 / 使用说明 / Issue），链接统一集中在 `util/ProjectLinks.kt`；上游 Auxio 链接仅保留为 GPLv3 署名，不再充当本项目源码。
 3. ☑ 包名策略已定：`applicationId` 为 `io.github.tdlac.yorune`，`values/donottranslate.xml` 的 `pkg_authority_cover` 已同步为 `io.github.tdlac.yorune.image.CoverProvider`，不会与上游发生 provider authority 冲突。注意升级用户数据不会自动迁移。
-4. ☑ 使用自己的 `yorune-release.jks` 签名（`keystore.properties` 不入库）；版本为 `1.1.0` / `versionCode 10100`，与上游 75 不冲突。
+4. ☑ 使用自己的 `yorune-release.jks` 签名（`keystore.properties` 不入库）；版本为 `1.2.0` / `versionCode 10200`，与上游 75 不冲突。
 5. ☑ 应用名与图标已改为 Yorune：`rootProject.name`、`info_app_name`、`@mipmap/ic_launcher` 均已切换。
 6. ☑ 按 §8 复核：密钥、APK、`release-page/`、`.agents/`、日志等均未进入 Git 追踪。
 7. ☑ `LICENSES.md` 与 `licenses/` 已随源码入库。

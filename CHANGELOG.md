@@ -1,3 +1,13 @@
+## Yorune v1.2.0
+
+### 更新亮点
+- **ZIP 压缩包直读**：本地/ZIP 远端压缩包可作为虚拟目录浏览并直接播放，无需解压；支持加密 ZIP（WinZip AES / ZipCrypto，密码经 AndroidKeyStore 加密保存）、压缩包套压缩包与自动排除系统隐藏文件，浏览页新增压缩包分类与图标。
+- **应用内直接下载更新**：发现新版本后可在应用内直连 GitHub Release 资源下载 APK，DownloadManager 完成后校验 GitHub 公布的 SHA-256 再交给系统安装；保留 GitHub 直链以正常计入下载量，无 digest 或网络异常时回退浏览器下载，不上传任何个人信息。
+- **字体与合规**：新增 Maple Mono 等宽字体并随附 OFL 1.1 许可全文，应用内第三方声明与 `LICENSES.md` 同步补齐；将传递依赖 `guava` 升至 `33.7.2-android`（GHSA-xxph-c9ww-hj94）。
+- **修复**：同步 ZIP 分类与字体许可防回归单测，全量 869 项单测通过；状态栏歌词锁屏隐私、听悟登录 Cookie 作用域与凭据加密失败明文落盘等此前列出的安全问题已修复。
+
+---
+
 ## Yorune v1.1.0
 
 ### 更新亮点

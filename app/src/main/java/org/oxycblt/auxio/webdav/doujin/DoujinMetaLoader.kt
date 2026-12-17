@@ -370,6 +370,11 @@ constructor(
             if (localMeta != null && album is WebDavAlbum) {
                 album.doujinMeta = localMeta
                 onPaidSaved?.invoke()
+                // 抓取 DLsite 资料后，默认应用 DLsite 原网页官方封面（特典内图片作为可选项保留在画册中）
+                if (localMeta.coverUrl.isNotBlank()) {
+                    log("已自动应用 DLsite 作品封面")
+                    onCoverReady(localMeta.coverUrl)
+                }
             }
             return localMeta
         }
@@ -756,6 +761,31 @@ constructor(
      * [onSaved] fires once at the end so the caller persists the library cache a single time
      * instead of after every album. A run that is already going is not restarted.
      */
+    /**
+     * 在应用级单例协程域中执行 DLsite 抓取：关闭弹窗或离开详情页后仍继续在后台完成，
+     * 完成后通过 [onComplete] 回调通知（在主线程/调用方处理刷新与提示）。
+     */
+    fun launchBackgroundFetch(
+        album: Album,
+        code: String,
+        log: (String) -> Unit = {},
+        onComplete: suspend (meta: DoujinMeta?, coverUrl: String?) -> Unit,
+    ) {
+        scope.launch {
+            var coverUrl: String? = null
+            val meta =
+                writeBack(
+                    album = album,
+                    code = code,
+                    log = log,
+                    onCoverReady = { url -> coverUrl = url },
+                    cloud139WriteTarget = Cloud139WriteTarget.LOCAL_ONLY,
+                )
+            onComplete(meta, coverUrl)
+        }
+    }
+
+    /** 批量补全库内尚未拉取过 DLsite 资料的专辑。 */
     fun fillLibrary(
         library: WebDavLibrary,
         refreshProductIds: Set<String> = emptySet(),

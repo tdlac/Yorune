@@ -34,6 +34,10 @@ data class UpdateInfo(
     val version: String,
     val body: String,
     val htmlUrl: String,
+    /** Direct GitHub release asset URL used by the in-app updater. Null on the redirect fallback. */
+    val downloadUrl: String? = null,
+    /** SHA-256 hex digest published by GitHub for that asset, when available. */
+    val sha256: String? = null,
 )
 
 /**
@@ -158,6 +162,10 @@ object UpdateChecker {
                         version = tag,
                         body = "",
                         htmlUrl = ProjectLinks.RELEASES_PAGE,
+                        // The redirect only carries the tag, not the asset list. Keep the
+                        // browser fallback in this case rather than guessing a filename.
+                        downloadUrl = null,
+                        sha256 = null,
                     )
                 }
             }
@@ -177,6 +185,57 @@ object UpdateChecker {
         return tag.takeIf { it.isNotEmpty() }
     }
 
+    /** Minimal asset fields needed by the in-app updater. */
+    internal data class ReleaseAsset(
+        val name: String,
+        val contentType: String,
+        val url: String,
+        val digest: String,
+    )
+
+    /**
+     * Pure selection logic: only GitHub's own release download URL is accepted, and only a
+     * well-formed SHA-256 digest is forwarded. A missing or untrusted asset means browser fallback.
+     */
+    internal fun selectApkAsset(assets: List<ReleaseAsset>): Pair<String, String?>? {
+        val apks = assets.filter { it.name.endsWith(".apk", ignoreCase = true) }
+        val asset =
+            apks.firstOrNull { it.contentType.contains("android.package-archive", true) }
+                ?: apks.firstOrNull()
+                ?: return null
+        if (
+            !asset.url.startsWith("https://github.com/tdlac/Yorune/releases/download/", true)
+        ) {
+            L.w("Ignoring untrusted update asset URL")
+            return null
+        }
+        val sha =
+            if (asset.digest.startsWith("sha256:", true)) asset.digest.substring(7) else ""
+        return asset.url to
+            sha.takeIf {
+                it.length == 64 && it.all { c -> c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F' }
+            }
+    }
+
+    /** Map a GitHub "latest release" payload into [ReleaseAsset] values, then select one. */
+    internal fun pickApkAsset(payload: String): Pair<String, String?>? =
+        try {
+            val jsonAssets = JSONObject(payload).optJSONArray("assets") ?: return null
+            val assets =
+                (0 until jsonAssets.length()).mapNotNull { jsonAssets.optJSONObject(it) }.map {
+                    ReleaseAsset(
+                        name = it.optString("name", ""),
+                        contentType = it.optString("content_type", ""),
+                        url = it.optString("browser_download_url", ""),
+                        digest = it.optString("digest", ""),
+                    )
+                }
+            selectApkAsset(assets)
+        } catch (e: Exception) {
+            L.w(e, "Malformed update assets")
+            null
+        }
+
     /** Parse a GitHub "latest release" JSON payload. Internal so it can be exercised by tests. */
     internal fun parseRelease(payload: String): UpdateInfo? =
         try {
@@ -186,11 +245,14 @@ object UpdateChecker {
                 L.w("Update payload had no tag_name")
                 null
             } else {
+                val asset = pickApkAsset(payload)
                 UpdateInfo(
                     tag = tag,
                     version = tag,
                     body = json.optString("body", ""),
                     htmlUrl = json.optString("html_url", ProjectLinks.RELEASES_PAGE),
+                    downloadUrl = asset?.first,
+                    sha256 = asset?.second,
                 )
             }
         } catch (e: Exception) {

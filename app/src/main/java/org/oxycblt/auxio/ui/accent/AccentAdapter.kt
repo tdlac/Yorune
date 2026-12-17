@@ -58,9 +58,9 @@ class AccentAdapter(
     private val entries: List<Entry> = buildList {
         val order = Accent.DISPLAY_ORDER
         add(Entry.Header(R.string.accent_section_curated))
-        order.take(6).forEach { add(Entry.Item(Accent.from(it))) }
+        order.take(Accent.CURATED_SECTION_COUNT).forEach { add(Entry.Item(Accent.from(it))) }
         add(Entry.Header(R.string.accent_section_classic))
-        order.drop(6).forEach { add(Entry.Item(Accent.from(it))) }
+        order.drop(Accent.CURATED_SECTION_COUNT).forEach { add(Entry.Item(Accent.from(it))) }
     }
 
     fun isHeader(position: Int): Boolean = entries.getOrNull(position) is Entry.Header

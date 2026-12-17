@@ -184,12 +184,64 @@ class WebDavBrowserFragment : ViewBindingFragment<FragmentWebdavBrowserBinding>(
         // diffs asynchronously, so reading adapter.currentList here would see the previous
         // (empty) directory and leave the "empty folder" text on top of a loaded list.
         collectImmediately(model.entries, model.loading, model.error, ::updateContent)
+        collectImmediately(model.zipPasswordPrompt, ::updateZipPasswordPrompt)
+    }
+
+    private var activePasswordDialog: androidx.appcompat.app.AlertDialog? = null
+
+    private fun updateZipPasswordPrompt(prompt: ZipPasswordPrompt?) {
+        activePasswordDialog?.dismiss()
+        activePasswordDialog = null
+        if (prompt == null || !isAdded) return
+        val ctx = requireContext()
+        val input =
+            com.google.android.material.textfield.TextInputEditText(ctx).apply {
+                inputType =
+                    android.text.InputType.TYPE_CLASS_TEXT or
+                        android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                setSingleLine(true)
+            }
+        val layout =
+            com.google.android.material.textfield.TextInputLayout(
+                    ctx,
+                    null,
+                    com.google.android.material.R.attr.textInputOutlinedStyle,
+                )
+                .apply {
+                    hint = ctx.getString(R.string.hint_zip_password)
+                    endIconMode =
+                        com.google.android.material.textfield.TextInputLayout.END_ICON_PASSWORD_TOGGLE
+                    if (prompt.wrongPassword) {
+                        error = ctx.getString(R.string.err_zip_wrong_password)
+                    }
+                    addView(input)
+                }
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val container =
+            android.widget.FrameLayout(ctx).apply {
+                setPadding(pad, pad / 2, pad, 0)
+                addView(layout)
+            }
+        activePasswordDialog =
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(ctx)
+                .setTitle(getString(R.string.fmt_zip_password_title, prompt.archiveName))
+                .setView(container)
+                .setPositiveButton(R.string.lbl_unlock) { _, _ ->
+                    model.submitZipPassword(input.text?.toString().orEmpty())
+                }
+                .setNegativeButton(R.string.lbl_cancel) { _, _ ->
+                    model.dismissZipPasswordPrompt()
+                }
+                .setOnCancelListener { model.dismissZipPasswordPrompt() }
+                .show()
     }
 
     override fun onDestroyBinding(binding: FragmentWebdavBrowserBinding) {
         super.onDestroyBinding(binding)
         externalOpenJob?.cancel()
         externalOpenJob = null
+        activePasswordDialog?.dismiss()
+        activePasswordDialog = null
         isOpeningExternal = false
         hideKeyboard()
         binding.webdavBrowserList.adapter = null
@@ -343,7 +395,22 @@ class WebDavBrowserFragment : ViewBindingFragment<FragmentWebdavBrowserBinding>(
                 hideKeyboard()
                 model.open(entry)
             }
+            BrowseFileKind.ARCHIVE -> {
+                hideKeyboard()
+                model.openZipArchive(entry)
+            }
             BrowseFileKind.AUDIO -> {
+                if (org.oxycblt.auxio.webdav.zip.ZipUrl.isZipUrl(entry.url)) {
+                    model.ensureZipEntryUnlocked(entry) {
+                        val zipSong = model.buildVirtualSongForZip(entry)
+                        if (zipSong == null) {
+                            context?.showToast(R.string.err_zip_open_failed)
+                            return@ensureZipEntryUnlocked
+                        }
+                        playbackModel.play(zipSong, org.oxycblt.auxio.playback.PlaySong.FromAlbum)
+                    }
+                    return
+                }
                 val song = model.songFor(entry)
                 if (song == null) {
                     requireContext().showToast(R.string.msg_webdav_browser_not_in_library)
@@ -386,6 +453,10 @@ class WebDavBrowserFragment : ViewBindingFragment<FragmentWebdavBrowserBinding>(
     private fun openImageGallery(selected: BrowseEntry) {
         if (!isAdded || parentFragmentManager.isStateSaved) return
         hideKeyboard()
+        if (org.oxycblt.auxio.webdav.zip.ZipUrl.isZipUrl(selected.url)) {
+            openZipSingleExtra(selected, ExtraMediaItem.MediaType.IMAGE)
+            return
+        }
         val imageEntries = model.entries.value.filter { it.fileKind == BrowseFileKind.IMAGE }
         if (imageEntries.isEmpty()) return
         val imageItems =
@@ -398,6 +469,10 @@ class WebDavBrowserFragment : ViewBindingFragment<FragmentWebdavBrowserBinding>(
     private fun openPdf(entry: BrowseEntry) {
         if (!isAdded || parentFragmentManager.isStateSaved) return
         hideKeyboard()
+        if (org.oxycblt.auxio.webdav.zip.ZipUrl.isZipUrl(entry.url)) {
+            openZipSingleExtra(entry, ExtraMediaItem.MediaType.PDF)
+            return
+        }
         PdfViewerDialogFragment.newInstance(entry.toExtraMediaItem(ExtraMediaItem.MediaType.PDF))
             .show(parentFragmentManager, PdfViewerDialogFragment.TAG)
     }
@@ -405,8 +480,48 @@ class WebDavBrowserFragment : ViewBindingFragment<FragmentWebdavBrowserBinding>(
     private fun openText(entry: BrowseEntry) {
         if (!isAdded || parentFragmentManager.isStateSaved) return
         hideKeyboard()
+        if (org.oxycblt.auxio.webdav.zip.ZipUrl.isZipUrl(entry.url)) {
+            openZipSingleExtra(entry, ExtraMediaItem.MediaType.TXT)
+            return
+        }
         TextReaderDialogFragment.newInstance(entry.toExtraMediaItem(ExtraMediaItem.MediaType.TXT))
             .show(parentFragmentManager, TextReaderDialogFragment.TAG)
+    }
+
+    private fun openZipSingleExtra(entry: BrowseEntry, type: ExtraMediaItem.MediaType) {
+        model.ensureZipEntryUnlocked(entry) {
+            if (!isAdded) return@ensureZipEntryUnlocked
+            requireContext().showToast(R.string.msg_webdav_browser_opening_file)
+            viewLifecycleOwner.lifecycleScope.launch {
+                val res = model.extractZipEntryToLocalFile(entry)
+                val file = res.getOrElse {
+                    context?.showToast(R.string.err_zip_open_failed)
+                    return@launch
+                }
+                if (!isAdded || parentFragmentManager.isStateSaved) return@launch
+                val item =
+                    ExtraMediaItem(
+                        name = entry.name,
+                        uri = Uri.fromFile(file),
+                        type = type,
+                        sizeBytes = file.length(),
+                        parentDirName = model.path.value.lastOrNull().orEmpty(),
+                        authHeader = null,
+                    )
+                when (type) {
+                    ExtraMediaItem.MediaType.IMAGE ->
+                        ImageViewerDialogFragment.newInstance(arrayListOf(item), 0, albumUid = null)
+                            .show(parentFragmentManager, ImageViewerDialogFragment.TAG)
+                    ExtraMediaItem.MediaType.PDF ->
+                        PdfViewerDialogFragment.newInstance(item)
+                            .show(parentFragmentManager, PdfViewerDialogFragment.TAG)
+                    ExtraMediaItem.MediaType.TXT ->
+                        TextReaderDialogFragment.newInstance(item)
+                            .show(parentFragmentManager, TextReaderDialogFragment.TAG)
+                    else -> {}
+                }
+            }
+        }
     }
 
     private fun openExternalFile(entry: BrowseEntry) {
@@ -494,6 +609,7 @@ class WebDavBrowserFragment : ViewBindingFragment<FragmentWebdavBrowserBinding>(
             binding.browseIcon.setImageResource(
                 when (entry.fileKind) {
                     BrowseFileKind.DIRECTORY -> R.drawable.ic_folder_24
+                    BrowseFileKind.ARCHIVE -> R.drawable.ic_archive_24
                     BrowseFileKind.AUDIO -> R.drawable.ic_song_24
                     BrowseFileKind.VIDEO -> R.drawable.ic_movie_24
                     BrowseFileKind.IMAGE -> R.drawable.ic_image_24

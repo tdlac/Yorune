@@ -185,7 +185,7 @@ class SmbScanner(private val client: SmbClient) {
                                     val etag = "smb:${entry.size}:$modifiedMs"
 
                                     when {
-                                        AUDIO_EXTS.contains(ext) -> {
+                                        AUDIO_EXTS.contains(ext) || ext == "zip" -> {
                                             dirAudios.add(
                                                 WebDavFileInfo(
                                                     url = virtualUrl,

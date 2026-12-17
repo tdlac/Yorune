@@ -40,6 +40,8 @@ import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -47,9 +49,11 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.upstream.DefaultAllocator
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.color.MaterialColors
@@ -545,7 +549,34 @@ class VideoPlayerDialogFragment : DialogFragment() {
         val context = requireContext()
         val mediaSources: List<MediaSource> = items.map(::buildMediaSource)
 
-        val exoPlayer = ExoPlayer.Builder(context).build()
+        // Media3 默认 DefaultLoadControl 会为视频预分配最高 ~137.5 MB 堆内缓冲，
+        // 在大曲库场景下极易突破进程堆上限导致 OOM；这里严格限制目标缓冲字节数，
+        // 并以字节上限优先（prioritizeTimeOverSizeThresholds = false）守住内存红线。
+        val loadControl =
+            DefaultLoadControl.Builder()
+                .setAllocator(DefaultAllocator(/* trimOnReset= */ true, C.DEFAULT_BUFFER_SEGMENT_SIZE))
+                .setBufferDurationsMs(
+                    /* minBufferMs= */ VIDEO_MIN_BUFFER_MS,
+                    /* maxBufferMs= */ VIDEO_MAX_BUFFER_MS,
+                    /* bufferForPlaybackMs= */ VIDEO_BUFFER_FOR_PLAYBACK_MS,
+                    /* bufferForPlaybackAfterRebufferMs= */ VIDEO_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+                )
+                .setTargetBufferBytes(VIDEO_TARGET_BUFFER_BYTES)
+                .setPrioritizeTimeOverSizeThresholds(false)
+                .setBackBuffer(/* backBufferDurationMs= */ 0, /* retainBackBufferFromKeyframe= */ false)
+                .build()
+
+        val exoPlayer =
+            ExoPlayer.Builder(context)
+                .setLoadControl(loadControl)
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+                        .build(),
+                    /* handleAudioFocus= */ true,
+                )
+                .build()
         exoPlayer.addListener(
             object : Player.Listener {
                 override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -624,6 +655,9 @@ class VideoPlayerDialogFragment : DialogFragment() {
         // 旋转/全屏引起的重建不能撤销刚请求到的方向，只在真正退出时复位
         if (activity?.isChangingConfigurations != true) {
             releaseOrientationAndInsets()
+            currentItems = emptyList()
+            currentItem = null
+            currentInitialPosition = 0
         }
         super.onDestroy()
     }
@@ -743,6 +777,11 @@ class VideoPlayerDialogFragment : DialogFragment() {
         const val TAG = "VideoPlayerDialogFragment"
         private const val WIDE_SCREEN_DP = 600
         private const val MAX_BUNDLE_ITEMS = 100
+        private const val VIDEO_MIN_BUFFER_MS = 5_000
+        private const val VIDEO_MAX_BUFFER_MS = 15_000
+        private const val VIDEO_BUFFER_FOR_PLAYBACK_MS = 1_500
+        private const val VIDEO_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 2_500
+        private const val VIDEO_TARGET_BUFFER_BYTES = 16 * 1024 * 1024
         private const val ARG_ITEM = "arg_item"
         private const val ARG_ITEMS = "arg_items"
         private const val ARG_INITIAL_POS = "arg_initial_pos"

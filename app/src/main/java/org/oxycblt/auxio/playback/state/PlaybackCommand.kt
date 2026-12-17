@@ -83,6 +83,14 @@ interface PlaybackCommand {
             startPositionMs: Long = 0L,
         ): PlaybackCommand?
 
+        /** 从 [songs] 子集中播放指定 [Song]，队列不扩到 [Album] 全集（用于压缩包/子目录分层播放）。 */
+        fun songFromAlbumSubset(
+            song: Song,
+            album: Album,
+            songs: List<Song>,
+            shuffle: ShuffleMode,
+        ): PlaybackCommand?
+
         fun artist(artist: Artist, shuffle: ShuffleMode): PlaybackCommand?
 
         /** 播放某个 [Artist] 的子集，parent 仍为该 [Artist]（用于流派过滤页）。 */
@@ -156,6 +164,13 @@ constructor(
         startSong: Song?,
         startPositionMs: Long,
     ) = newCommand(startSong, album, listSettings.albumSongSort, shuffle, startPositionMs)
+
+    override fun songFromAlbumSubset(
+        song: Song,
+        album: Album,
+        songs: List<Song>,
+        shuffle: ShuffleMode,
+    ) = newCommand(song, album, songs, shuffle)
 
     override fun artist(artist: Artist, shuffle: ShuffleMode) =
         newCommand(null, artist, listSettings.artistSongSort, shuffle)

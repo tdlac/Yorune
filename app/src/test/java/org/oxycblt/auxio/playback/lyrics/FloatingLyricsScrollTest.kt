@@ -236,12 +236,14 @@ class FloatingLyricsScrollTest {
         val licenses =
             mapOf(
                 "auxio_lyric_sc_bold.otf" to "NotoSansSC-OFL.txt",
+                "maple_mono_regular.ttf" to "MapleMono-OFL.txt",
+                "maple_mono_semibold.ttf" to "MapleMono-OFL.txt",
                 "marcellus_regular.ttf" to "Marcellus-OFL.txt",
                 "misans_regular.ttf" to "MiSans-License.txt",
                 "misans_semibold.ttf" to "MiSans-License.txt",
             )
         val bundled = File("src/main/res/font").listFiles()?.map { it.name }?.toSet().orEmpty()
-        assertEquals(licenses.keys + "misans.xml", bundled)
+        assertEquals(licenses.keys + setOf("misans.xml", "maple_mono.xml"), bundled)
         for (license in licenses.values.distinct()) {
             assertTrue("Missing $license", File("../licenses/$license").exists())
         }

@@ -681,6 +681,12 @@ constructor(
         playImpl(commandFactory.songs(songs, ShuffleMode.OFF))
     }
 
+    /** 播放专辑内指定子目录的音轨子集，队列仅包含当前文件夹下的曲目。 */
+    fun playFromAlbumSubset(song: Song, album: Album, songs: List<Song>) {
+        L.d("Playing $song from album subset (${songs.size} songs)")
+        playImpl(commandFactory.songFromAlbumSubset(song, album, songs, ShuffleMode.OFF))
+    }
+
     /**
      * Shuffle a list of [Song]s.
      *

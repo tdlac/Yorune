@@ -89,4 +89,52 @@ class UpdateCheckerTest {
         assertFalse(shouldCheckForUpdates(now = interval - 1, last = 1L, interval = interval))
         assertFalse(shouldCheckForUpdates(now = 5_000L, last = 4_000L, interval = interval))
     }
+
+    @Test
+    fun selectApkAsset_prefersGithubApkAndKeepsValidDigest() {
+        val assets =
+            listOf(
+                UpdateChecker.ReleaseAsset("notes.txt", "text/plain", "https://example.com/a", ""),
+                UpdateChecker.ReleaseAsset(
+                    "Yorune-1.1.0.apk",
+                    "application/vnd.android.package-archive",
+                    "https://github.com/tdlac/Yorune/releases/download/v1.1.0/Yorune-1.1.0.apk",
+                    "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+                ),
+                UpdateChecker.ReleaseAsset(
+                    "Yorune-debug.apk",
+                    "application/vnd.android.package-archive",
+                    "https://github.com/tdlac/Yorune/releases/download/v1.1.0/Yorune-debug.apk",
+                    "sha256:bad",
+                ),
+            )
+        val asset = UpdateChecker.selectApkAsset(assets)
+        assertEquals(
+            "https://github.com/tdlac/Yorune/releases/download/v1.1.0/Yorune-1.1.0.apk",
+            asset?.first,
+        )
+        assertEquals("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef", asset?.second)
+    }
+
+    @Test
+    fun selectApkAsset_rejectsNonGithubUrlsAndMissingApks() {
+        assertNull(
+            UpdateChecker.selectApkAsset(
+                listOf(
+                    UpdateChecker.ReleaseAsset(
+                        "Yorune.apk",
+                        "application/vnd.android.package-archive",
+                        "https://mirror.example/Yorune.apk",
+                        "",
+                    )
+                )
+            )
+        )
+        assertNull(
+            UpdateChecker.selectApkAsset(
+                listOf(UpdateChecker.ReleaseAsset("notes.txt", "text/plain", "https://example.com", ""))
+            )
+        )
+        assertNull(UpdateChecker.selectApkAsset(emptyList()))
+    }
 }

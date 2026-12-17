@@ -26,6 +26,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.divider.MaterialDivider
 import org.oxycblt.auxio.IntegerTable
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.databinding.ItemAlbumFolderBinding
+import org.oxycblt.auxio.databinding.ItemAlbumFolderHeaderBinding
 import org.oxycblt.auxio.databinding.ItemAlbumSongBinding
 import org.oxycblt.auxio.databinding.ItemDiscHeaderBinding
 import org.oxycblt.auxio.detail.list.AlbumSongViewHolder.Companion.from
@@ -56,12 +58,23 @@ import org.oxycblt.musikr.tag.Disc
  * @param listener A [DetailListAdapter.Listener] to bind interactions to.
  * @author Alexander Capehart (OxygenCobalt)
  */
-class AlbumDetailListAdapter(private val listener: Listener<Song>) :
-    DetailListAdapter(listener, DIFF_CALLBACK) {
+class AlbumDetailListAdapter(
+    private val listener: Listener<Song>,
+    private val folderListener: FolderListener? = null,
+) : DetailListAdapter(listener, DIFF_CALLBACK) {
+
+    interface FolderListener {
+        fun onFolderClick(folder: AlbumFolderEntry)
+        fun onFolderNavigateUp()
+        fun onToggleFolderMode()
+        fun onUnlockEncryptedZip()
+    }
 
     override fun getItemViewType(position: Int) =
         when (getItem(position)) {
-            // Support sub-headers for each disc, and special album songs.
+            // Support sub-headers for each disc, folder browsing, and special album songs.
+            is AlbumFolderPathHeader -> AlbumFolderHeaderViewHolder.VIEW_TYPE
+            is AlbumFolderEntry -> AlbumFolderViewHolder.VIEW_TYPE
             is DiscHeader -> DiscHeaderViewHolder.VIEW_TYPE
             is DiscDivider -> DiscDividerViewHolder.VIEW_TYPE
             is Song -> AlbumSongViewHolder.VIEW_TYPE
@@ -70,6 +83,8 @@ class AlbumDetailListAdapter(private val listener: Listener<Song>) :
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
         when (viewType) {
+            AlbumFolderHeaderViewHolder.VIEW_TYPE -> AlbumFolderHeaderViewHolder.from(parent)
+            AlbumFolderViewHolder.VIEW_TYPE -> AlbumFolderViewHolder.from(parent)
             DiscHeaderViewHolder.VIEW_TYPE -> DiscHeaderViewHolder.from(parent)
             DiscDividerViewHolder.VIEW_TYPE -> DiscDividerViewHolder.from(parent)
             AlbumSongViewHolder.VIEW_TYPE -> AlbumSongViewHolder.from(parent)
@@ -79,6 +94,12 @@ class AlbumDetailListAdapter(private val listener: Listener<Song>) :
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         super.onBindViewHolder(holder, position)
         when (val item = getItem(position)) {
+            is AlbumFolderPathHeader -> {
+                (holder as AlbumFolderHeaderViewHolder).bind(item, folderListener)
+            }
+            is AlbumFolderEntry -> {
+                (holder as AlbumFolderViewHolder).bind(item, folderListener)
+            }
             is DiscHeader -> {
                 (holder as DiscHeaderViewHolder).bind(item)
             }
@@ -114,6 +135,10 @@ class AlbumDetailListAdapter(private val listener: Listener<Song>) :
             object : SimpleDiffCallback<Item>() {
                 override fun areContentsTheSame(oldItem: Item, newItem: Item) =
                     when {
+                        oldItem is AlbumFolderPathHeader && newItem is AlbumFolderPathHeader ->
+                            oldItem == newItem
+                        oldItem is AlbumFolderEntry && newItem is AlbumFolderEntry ->
+                            oldItem == newItem
                         oldItem is DiscHeader && newItem is DiscHeader ->
                             DiscHeaderViewHolder.DIFF_CALLBACK.areContentsTheSame(oldItem, newItem)
                         oldItem is DiscDivider && newItem is DiscDivider ->
@@ -343,5 +368,100 @@ private class AlbumSongViewHolder private constructor(private val binding: ItemA
                         oldItem.artists.areNamesTheSame(newItem.artists) &&
                         oldItem.album.artists.areNamesTheSame(newItem.album.artists)
             }
+    }
+}
+
+/** 专辑详情页曲目区域顶部的文件夹路径导航与加密解锁横幅。 */
+data class AlbumFolderPathHeader(
+    val segments: List<String>,
+    val isZip: Boolean,
+    val isFolderMode: Boolean,
+    val isEncryptedLocked: Boolean,
+) : Header
+
+/** 专辑详情页曲目区域中的单个子文件夹行（如 MP3 / WAV / 有水声 / 无水声）。 */
+data class AlbumFolderEntry(
+    val name: String,
+    val fullPath: List<String>,
+    val songCount: Int,
+    val subFolderCount: Int,
+    val customSubtitle: String? = null,
+    val nestedZipUrl: String? = null,
+) : Item()
+
+private class AlbumFolderHeaderViewHolder(private val binding: ItemAlbumFolderHeaderBinding) :
+    RecyclerView.ViewHolder(binding.root) {
+    fun bind(
+        header: AlbumFolderPathHeader,
+        listener: AlbumDetailListAdapter.FolderListener?,
+    ) {
+        val ctx = binding.context
+        val inSubdir = header.isFolderMode && header.segments.isNotEmpty()
+        binding.folderUpButton.isVisible = inSubdir
+        binding.folderUpButton.setOnClickListener { listener?.onFolderNavigateUp() }
+
+        binding.folderPathTitle.text =
+            when {
+                !header.isFolderMode -> ctx.getString(R.string.action_show_all_tracks)
+                header.segments.isEmpty() ->
+                    ctx.getString(
+                        if (header.isZip) R.string.lbl_zip_folder_root
+                        else R.string.lbl_album_folder_root
+                    )
+                else -> header.segments.joinToString(" / ")
+            }
+
+        binding.folderModeToggle.setText(
+            if (header.isFolderMode) R.string.action_show_all_tracks
+            else R.string.action_show_folder_view
+        )
+        binding.folderModeToggle.setOnClickListener { listener?.onToggleFolderMode() }
+
+        binding.folderPasswordButton.isVisible = header.isZip
+        binding.folderPasswordButton.setOnClickListener { listener?.onUnlockEncryptedZip() }
+
+        binding.folderLockCard.isVisible = header.isEncryptedLocked
+        binding.folderLockCard.setOnClickListener { listener?.onUnlockEncryptedZip() }
+    }
+
+    companion object {
+        const val VIEW_TYPE = IntegerTable.VIEW_TYPE_ALBUM_FOLDER_HEADER
+
+        fun from(parent: ViewGroup) =
+            AlbumFolderHeaderViewHolder(
+                ItemAlbumFolderHeaderBinding.inflate(parent.context.inflater, parent, false)
+            )
+    }
+}
+
+private class AlbumFolderViewHolder(private val binding: ItemAlbumFolderBinding) :
+    RecyclerView.ViewHolder(binding.root) {
+    fun bind(
+        folder: AlbumFolderEntry,
+        listener: AlbumDetailListAdapter.FolderListener?,
+    ) {
+        val ctx = binding.context
+        binding.folderName.text = folder.name
+        binding.folderMeta.text =
+            folder.customSubtitle
+                ?: if (folder.subFolderCount > 0) {
+                    ctx.getString(
+                        R.string.fmt_album_folder_sub_and_songs,
+                        folder.subFolderCount,
+                        folder.songCount,
+                    )
+                } else {
+                    ctx.getString(R.string.fmt_album_folder_songs_only, folder.songCount)
+                }
+        binding.root.setOnClickListener { listener?.onFolderClick(folder) }
+    }
+
+    companion object {
+        const val VIEW_TYPE = IntegerTable.VIEW_TYPE_ALBUM_FOLDER
+
+        fun from(parent: ViewGroup) =
+            AlbumFolderViewHolder(
+                ItemAlbumFolderBinding.inflate(parent.context.inflater, parent, false)
+            )
     }
 }

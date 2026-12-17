@@ -935,5 +935,17 @@ object AccentPalette {
                     light = AccentLayerSeeds(0xFFF6F5F2.toInt(), 0xFFECEAE4.toInt(), 0xFF6E5B3B.toInt(), 0xFF7A7265.toInt()),
                     dark = AccentLayerSeeds(0xFF131416.toInt(), 0xFF1E1F23.toInt(), 0xFFD4BE94.toInt(), 0xFFA8A296.toInt()),
                 ),
+            // 22: Flexoki Ink (Flexoki 青墨) — 暖纸(#FFFCF0) + 浅纸(#F2F0E5) + 青墨(#24837B) + 赭金(#AD8301)
+            22 to
+                AccentPreset(
+                    light = AccentLayerSeeds(0xFFFFFCF0.toInt(), 0xFFF2F0E5.toInt(), 0xFF24837B.toInt(), 0xFFAD8301.toInt()),
+                    dark = AccentLayerSeeds(0xFF100F0F.toInt(), 0xFF1C1B1A.toInt(), 0xFF3AA99F.toInt(), 0xFFD0A215.toInt()),
+                ),
+            // 23: Flexoki Clay (Flexoki 陶墨) — 暖纸(#FFFCF0) + 浅纸(#F2F0E5) + 赤陶(#BC5215) + 苔墨(#66800B)
+            23 to
+                AccentPreset(
+                    light = AccentLayerSeeds(0xFFFFFCF0.toInt(), 0xFFF2F0E5.toInt(), 0xFFBC5215.toInt(), 0xFF66800B.toInt()),
+                    dark = AccentLayerSeeds(0xFF100F0F.toInt(), 0xFF1C1B1A.toInt(), 0xFFDA702C.toInt(), 0xFF879A39.toInt()),
+                ),
         )
 }

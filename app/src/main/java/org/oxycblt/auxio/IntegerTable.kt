@@ -60,6 +60,10 @@ object IntegerTable {
     const val VIEW_TYPE_GENRE_GRID = 0xA00F
     /** ArtistCardViewHolder */
     const val VIEW_TYPE_ARTIST_CARD = 0xA011
+    /** AlbumFolderHeaderViewHolder */
+    const val VIEW_TYPE_ALBUM_FOLDER_HEADER = 0xA012
+    /** AlbumFolderViewHolder */
+    const val VIEW_TYPE_ALBUM_FOLDER = 0xA013
     /** "Music playback" notification code */
     const val PLAYBACK_NOTIFICATION_CODE = 0xA0A0
     /** "Music loading" notification code */

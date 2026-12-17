@@ -192,6 +192,22 @@ class PdfViewerDialogFragment : DialogFragment() {
                 val tempFile = File(cacheDir, "temp_pdf_${System.currentTimeMillis()}.pdf")
                 tempPdfFile = tempFile
 
+                val rawUriStr = uri.toString()
+                if (org.oxycblt.auxio.webdav.zip.ZipUrl.isZipUrl(rawUriStr)) {
+                    val reader =
+                        org.oxycblt.auxio.webdav.zip.RemoteZipReader.instance
+                            ?: return@withContext null
+                    val archiveUrl =
+                        org.oxycblt.auxio.webdav.zip.ZipUrl.extractArchiveUrl(rawUriStr)
+                            ?: return@withContext null
+                    val entryPath =
+                        org.oxycblt.auxio.webdav.zip.ZipUrl.extractEntryPath(rawUriStr)
+                            ?: return@withContext null
+                    val index = reader.loadIndex(archiveUrl)
+                    val entry = index.findEntry(entryPath) ?: return@withContext null
+                    return@withContext reader.getOrExtractCachedFile(archiveUrl, entry)
+                }
+
                 if (scheme == "http" || scheme == "https") {
                     val rawUrl = uri.toString()
                     if (org.oxycblt.auxio.webdav.smb.SmbUrl.isSmbUrl(rawUrl)) {

@@ -47,6 +47,8 @@ private val accentNames =
         R.string.clr_frost_slate,
         R.string.clr_twilight_sakura,
         R.string.clr_midnight_vinyl,
+        R.string.clr_flexoki_ink,
+        R.string.clr_flexoki_clay,
     )
 
 private val accentThemes =
@@ -73,6 +75,8 @@ private val accentThemes =
         R.style.Theme_Auxio_Blue, // Frost Slate fallback
         R.style.Theme_Auxio_Pink, // Twilight Sakura fallback
         R.style.Theme_Auxio_Yellow, // Midnight Vinyl fallback
+        R.style.Theme_Auxio_Teal, // Flexoki Ink fallback
+        R.style.Theme_Auxio_Orange, // Flexoki Clay fallback
     )
 
 private val accentBlackThemes =
@@ -99,6 +103,8 @@ private val accentBlackThemes =
         R.style.Theme_Auxio_Blue_Black, // Frost Slate black fallback
         R.style.Theme_Auxio_Pink_Black, // Twilight Sakura black fallback
         R.style.Theme_Auxio_Yellow_Black, // Midnight Vinyl black fallback
+        R.style.Theme_Auxio_Teal_Black, // Flexoki Ink black fallback
+        R.style.Theme_Auxio_Orange_Black, // Flexoki Clay black fallback
     )
 
 private val accentPrimaryColors =
@@ -125,6 +131,8 @@ private val accentPrimaryColors =
         R.color.blue_primary, // Frost Slate fallback
         R.color.pink_primary, // Twilight Sakura fallback
         R.color.yellow_primary, // Midnight Vinyl fallback
+        R.color.teal_primary, // Flexoki Ink fallback
+        R.color.orange_primary, // Flexoki Clay fallback
     )
 
 /**
@@ -208,6 +216,8 @@ class Accent private constructor(val index: Int) {
         const val FROST_SLATE = 19
         const val TWILIGHT_SAKURA = 20
         const val MIDNIGHT_VINYL = 21
+        const val FLEXOKI_INK = 22
+        const val FLEXOKI_CLAY = 23
 
         /** The default accent. */
         val DEFAULT =
@@ -220,15 +230,20 @@ class Accent private constructor(val index: Int) {
             }
 
         /** The amount of valid accents. */
-        val MAX = MIDNIGHT_VINYL + 1
+        val MAX = FLEXOKI_CLAY + 1
 
-        /** Display order in the picker: 4 curated editorial presets + Dynamic + Custom, then 16 classic restrained palettes. */
+        /** Number of leading entries in [DISPLAY_ORDER] shown in the curated section. */
+        const val CURATED_SECTION_COUNT = 8
+
+        /** Display order in the picker: 6 curated editorial presets + Dynamic + Custom, then 16 classic restrained palettes. */
         val DISPLAY_ORDER =
             intArrayOf(
                 WARM_PAPER,
                 FROST_SLATE,
                 TWILIGHT_SAKURA,
                 MIDNIGHT_VINYL,
+                FLEXOKI_INK,
+                FLEXOKI_CLAY,
                 DYNAMIC,
                 CUSTOM,
                 0,

@@ -64,7 +64,7 @@
                             android:id="@+id/text_rj_code"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:fontFamily="monospace"
+                            android:fontFamily="@font/maple_mono_semibold"
                             android:textColor="?attr/colorOnSecondaryContainer"
                             android:textSize="12sp"
                             tools:text="RJ01296930" />
@@ -84,7 +84,7 @@
                         android:id="@+id/text_summary"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:fontFamily="monospace"
+                        android:fontFamily="@font/maple_mono_semibold"
                         android:paddingStart="@dimen/spacing_mid_medium"
                         android:paddingTop="@dimen/spacing_tiny"
                         android:paddingEnd="@dimen/spacing_mid_medium"

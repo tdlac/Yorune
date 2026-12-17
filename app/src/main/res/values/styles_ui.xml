@@ -582,4 +582,16 @@
         <item name="cornerSize">0dp</item>
     </style>
 
+    <!-- 统一圆角等宽技术字体（Maple Mono 轻量子集）：用于时间码、音频格式胶囊、RJ 编号与滑杆数值。 -->
+    <style name="TextAppearance.Auxio.Mono" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:fontFamily">@font/maple_mono</item>
+        <item name="fontFamily">@font/maple_mono</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+    </style>
+
+    <style name="TextAppearance.Auxio.Mono.Semibold" parent="TextAppearance.Auxio.Mono">
+        <item name="android:fontFamily">@font/maple_mono_semibold</item>
+        <item name="fontFamily">@font/maple_mono_semibold</item>
+    </style>
+
 </resources>

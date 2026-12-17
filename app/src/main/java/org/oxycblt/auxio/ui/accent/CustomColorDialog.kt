@@ -491,6 +491,8 @@ class CustomColorDialog : ViewBindingMaterialDialogFragment<DialogCustomColorBin
                 Accent.FROST_SLATE,
                 Accent.TWILIGHT_SAKURA,
                 Accent.MIDNIGHT_VINYL,
+                Accent.FLEXOKI_INK,
+                Accent.FLEXOKI_CLAY,
                 0,
                 5,
                 9,

@@ -407,10 +407,12 @@ internal constructor(
                 val isCloud139 = Cloud139Url.isCloud139Url(uriString)
                 val isQuark = QuarkUrl.isQuarkUrl(uriString)
                 val isSmb = SmbUrl.isSmbUrl(uriString)
+                val isZip = org.oxycblt.auxio.webdav.zip.ZipUrl.isZipUrl(uriString)
                 val isNetwork =
                     !isCloud139 &&
                         !isQuark &&
                         !isSmb &&
+                        !isZip &&
                         (uriString.startsWith("http://", ignoreCase = true) ||
                             uriString.startsWith("https://", ignoreCase = true))
 
@@ -455,6 +457,13 @@ internal constructor(
                     fetchSucceeded = outcome.succeeded
                 }
 
+                // 策略 0.1：ZIP 压缩包内同目录/跨目录同名字幕（.vtt/.lrc/.srt）
+                if (isZip) {
+                    val outcome = fetchZipSidecarLyrics(uriString, song.name.raw)
+                    tracks.addAll(outcome.tracks)
+                    fetchSucceeded = outcome.succeeded
+                }
+
                 // 策略 0.25：夸克网盘直连同目录多轨同名字幕
                 if (isQuark) {
                     val outcome = fetchQuarkSidecarLyrics(uriString, song.name.raw)
@@ -477,7 +486,7 @@ internal constructor(
                 }
 
                 // 策略 2：本地同目录多轨字幕文件
-                if (!isNetwork && !isCloud139 && !isQuark && !isSmb && song.uri.scheme == "file") {
+                if (!isNetwork && !isCloud139 && !isQuark && !isSmb && !isZip && song.uri.scheme == "file") {
                     tracks.addAll(fetchLocalSidecarLyrics(song.uri.path, song.name.raw))
                 }
 
@@ -945,6 +954,69 @@ internal constructor(
         return if (u.isNotBlank() || p.isNotBlank()) {
             Credentials.basic(u, p)
         } else null
+    }
+
+    /**
+     * Fetches `.vtt` / `.lrc` / `.srt` sidecar subtitles from inside a ZIP archive.
+     * Matches same-directory files first, then falls back to any subfolder (e.g. `字幕/` or `vtt/`).
+     */
+    private fun fetchZipSidecarLyrics(zipUri: String, songName: String?): FetchOutcome {
+        val archiveUrl =
+            org.oxycblt.auxio.webdav.zip.ZipUrl.extractArchiveUrl(zipUri)
+                ?: return FetchOutcome(emptyList(), succeeded = true)
+        val entryPath =
+            org.oxycblt.auxio.webdav.zip.ZipUrl.extractEntryPath(zipUri)
+                ?: return FetchOutcome(emptyList(), succeeded = true)
+        val reader =
+            org.oxycblt.auxio.webdav.zip.RemoteZipReader.instance
+                ?: return FetchOutcome(emptyList(), succeeded = false)
+        return try {
+            val index = reader.loadIndex(archiveUrl)
+            val audioName = entryPath.substringAfterLast('/')
+            val audioParent = entryPath.substringBeforeLast('/', "")
+            val audioStem = audioName.substringBeforeLast('.').lowercase(Locale.ROOT)
+            val songStem = songName?.substringBeforeLast('.')?.lowercase(Locale.ROOT)
+            val subtitleExts = setOf("vtt", "lrc", "srt")
+
+            fun isMatch(entry: org.oxycblt.auxio.webdav.zip.ZipEntryMeta): Boolean {
+                if (entry.isDirectory) return false
+                val ext = entry.fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                if (ext !in subtitleExts) return false
+                val stem = entry.fileName.substringBeforeLast('.').lowercase(Locale.ROOT)
+                return stem == audioStem ||
+                    stem.startsWith("$audioStem.") ||
+                    stem.startsWith("${audioStem}_") ||
+                    (songStem != null && (stem == songStem || stem.startsWith("$songStem.")))
+            }
+
+            val sameDirMatches = index.entries.filter { it.parentDir == audioParent && isMatch(it) }
+            val candidates =
+                sameDirMatches.ifEmpty { index.entries.filter { isMatch(it) } }.take(6)
+
+            val out = mutableListOf<LyricTrack>()
+            for (cand in candidates) {
+                val bytes =
+                    runCatching {
+                            reader.readEntryBytes(archiveUrl, cand, maxBytes = 2L * 1024L * 1024L)
+                        }
+                        .getOrNull() ?: continue
+                val ext = cand.fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
+                val track =
+                    buildTrack(
+                        fileName = cand.fileName,
+                        ext = ext,
+                        languageHint = LyricLanguage.UNKNOWN,
+                        bytes = bytes,
+                        songName = songName,
+                        sourceTag = "zip",
+                    )
+                if (track != null) out += track
+            }
+            FetchOutcome(tracks = out, succeeded = true)
+        } catch (e: Exception) {
+            L.w(e, "Failed to read sidecar subtitles inside ZIP: $entryPath")
+            FetchOutcome(emptyList(), succeeded = false)
+        }
     }
 
     private companion object {

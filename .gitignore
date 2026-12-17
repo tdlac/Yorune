@@ -22,6 +22,8 @@ captures/
 *.apk
 *.aab
 .workbuddy/
+build-isolated/
+promo_screenshots/
 
 # Local release signing credentials
 keystore.properties

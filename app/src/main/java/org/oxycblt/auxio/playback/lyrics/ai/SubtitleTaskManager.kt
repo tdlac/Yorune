@@ -397,6 +397,34 @@ constructor(
 
         if (!tempDir.exists()) tempDir.mkdirs()
 
+        // 1.5) 压缩包内虚拟音频（yorune-zip://）—— 仅按需提取当前这一首单曲供通义听悟/AI翻译
+        if (org.oxycblt.auxio.webdav.zip.ZipUrl.isZipUrl(uriStr)) {
+            val archiveUrl =
+                org.oxycblt.auxio.webdav.zip.ZipUrl.extractArchiveUrl(uriStr)
+                    ?: throw IOException("无法解析 ZIP 归档地址")
+            val entryPath =
+                org.oxycblt.auxio.webdav.zip.ZipUrl.extractEntryPath(uriStr)
+                    ?: throw IOException("无法解析 ZIP 内音频路径")
+            val reader =
+                org.oxycblt.auxio.webdav.zip.RemoteZipReader.instance
+                    ?: throw IOException("ZIP 读取器尚未初始化")
+            onStatus("正在从压缩包提取当前单曲…")
+            val index = reader.loadIndex(archiveUrl)
+            val entry = index.findEntry(entryPath) ?: throw IOException("压缩包中未找到该音轨")
+            val cached =
+                reader.getOrExtractCachedFile(
+                    archiveUrl = archiveUrl,
+                    entry = entry,
+                    checkCancelled = checkCancelled,
+                )
+            return PreparedAudio(
+                file = cached,
+                isTemp = false,
+                displayName = entry.fileName,
+                parentName = song.album.name.resolve(context),
+            )
+        }
+
         // 2) 本地 content:// (MediaStore / SAF)
         if (uri.scheme == "content") {
             val ext = inferAudioExtension(song.name.raw, uriStr)

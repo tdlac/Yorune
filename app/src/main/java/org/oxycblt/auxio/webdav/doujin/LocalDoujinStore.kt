@@ -30,6 +30,7 @@ import org.oxycblt.auxio.webdav.WebDavAlbum
 import org.oxycblt.auxio.webdav.cloud139.Cloud139Url
 import org.oxycblt.auxio.webdav.quark.QuarkUrl
 import org.oxycblt.auxio.webdav.smb.SmbUrl
+import org.oxycblt.auxio.webdav.zip.ZipUrl
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.fs.Volume
 import timber.log.Timber as L
@@ -62,12 +63,15 @@ class LocalDoujinStore @Inject constructor(@ApplicationContext context: Context)
         val song = album.songs.firstOrNull() ?: return null
         val key =
             if (album is WebDavAlbum) {
-                val uriStr = song.uri.toString()
+                val rawUri = song.uri.toString()
+                val isZip = ZipUrl.isZipUrl(rawUri)
+                val uriStr = if (isZip) ZipUrl.extractRootArchiveUrl(rawUri) ?: rawUri else rawUri
                 if (Cloud139Url.isCloud139Url(uriStr)) {
-                    val rel = Cloud139Url.extractRelativePath(uriStr).substringBeforeLast('/').trimEnd('/')
+                    val fullRel = Cloud139Url.extractRelativePath(uriStr).trimEnd('/')
+                    val rel = if (isZip) fullRel else fullRel.substringBeforeLast('/').trimEnd('/')
                     val lastSeg = rel.substringAfterLast('/')
                     val normDir =
-                        if (AlbumExtraMediaResolver.isDiscSubDir(lastSeg)) {
+                        if (!isZip && AlbumExtraMediaResolver.isDiscSubDir(lastSeg)) {
                             rel.substringBeforeLast('/').trimEnd('/')
                         } else {
                             rel
@@ -75,30 +79,32 @@ class LocalDoujinStore @Inject constructor(@ApplicationContext context: Context)
                     "cloud139|$normDir"
                 } else if (SmbUrl.isSmbUrl(uriStr)) {
                     val share = SmbUrl.extractShare(uriStr).orEmpty()
-                    val rel = SmbUrl.extractRelativePath(uriStr).substringBeforeLast('/').trimEnd('/')
+                    val fullRel = SmbUrl.extractRelativePath(uriStr).trimEnd('/')
+                    val rel = if (isZip) fullRel else fullRel.substringBeforeLast('/').trimEnd('/')
                     val lastSeg = rel.substringAfterLast('/')
                     val normDir =
-                        if (AlbumExtraMediaResolver.isDiscSubDir(lastSeg)) {
+                        if (!isZip && AlbumExtraMediaResolver.isDiscSubDir(lastSeg)) {
                             rel.substringBeforeLast('/').trimEnd('/')
                         } else {
                             rel
                         }
                     "smb|$share|$normDir"
                 } else if (QuarkUrl.isQuarkUrl(uriStr)) {
-                    val rel = QuarkUrl.extractRelativePath(uriStr).substringBeforeLast('/').trimEnd('/')
+                    val fullRel = QuarkUrl.extractRelativePath(uriStr).trimEnd('/')
+                    val rel = if (isZip) fullRel else fullRel.substringBeforeLast('/').trimEnd('/')
                     val lastSeg = rel.substringAfterLast('/')
                     val normDir =
-                        if (AlbumExtraMediaResolver.isDiscSubDir(lastSeg)) {
+                        if (!isZip && AlbumExtraMediaResolver.isDiscSubDir(lastSeg)) {
                             rel.substringBeforeLast('/').trimEnd('/')
                         } else {
                             rel
                         }
                     "quark|$normDir"
                 } else {
-                    val parent = uriStr.substringBeforeLast('/').trimEnd('/')
+                    val parent = if (isZip) uriStr.trimEnd('/') else uriStr.substringBeforeLast('/').trimEnd('/')
                     val lastSeg = parent.substringAfterLast('/')
                     val normDir =
-                        if (AlbumExtraMediaResolver.isDiscSubDir(lastSeg)) {
+                        if (!isZip && AlbumExtraMediaResolver.isDiscSubDir(lastSeg)) {
                             parent.substringBeforeLast('/').trimEnd('/')
                         } else {
                             parent

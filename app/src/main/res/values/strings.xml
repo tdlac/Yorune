@@ -227,8 +227,14 @@
     <string name="lbl_version">Version</string>
     <string name="lbl_check_update">Check for updates</string>
     <string name="lbl_update_available">A new version is available: %1$s</string>
-    <string name="lbl_update_download">Go to download</string>
+    <string name="lbl_update_download">Download and install</string>
+    <string name="lbl_update_browser">Open in browser</string>
     <string name="lbl_update_ignore">Ignore this version</string>
+    <string name="msg_update_download_started">Downloading the update...</string>
+    <string name="msg_update_allow_install">Allow Yorune to install unknown apps, then tap the download notification to finish.</string>
+    <string name="err_update_download_failed">Could not download the update.</string>
+    <string name="err_update_download_corrupt">The update file failed verification and was removed.</string>
+    <string name="err_update_install_failed">Could not open the installer. Install from the download notification instead.</string>
     <string name="lng_update_no_notes">No release notes were provided for this version.</string>
     <string name="lng_update_none">You are already on the latest version.</string>
     <string name="err_update_check_failed">Could not check for updates. Please try again later.</string>
@@ -282,7 +288,7 @@
     <string name="lng_supporters_promo">Donate to the project to get your name added here!</string>
     <string name="lng_attribution">Yorune is developed by tdlac based on Auxio by Alexander Capehart and distributed under the GNU General Public License v3 (GPLv3). The original author does not maintain or support this release.</string>
     <string name="lng_version_copied">Version info copied</string>
-    <string name="lng_third_party_notices">Yorune incorporates and builds upon the following open-source projects:\n\n• Auxio (Alexander Capehart) — GNU GPLv3\n• AndroidX Libraries &amp; Media3 (ExoPlayer) — Apache-2.0\n• Material Components for Android — Apache-2.0\n• Coil Image Loading — Apache-2.0\n• OkHttp — Apache-2.0\n• SMBJ — Apache-2.0\n• Dagger / Hilt — Apache-2.0\n• Timber — Apache-2.0\n\nFonts: This software uses MiSans by Xiaomi (proprietary MiSans Font Intellectual Property License Agreement), Marcellus and Auxio Lyric Sans SC derived from Noto Sans SC (both SIL OFL 1.1). Font license texts are included in the source distribution.</string>
+    <string name="lng_third_party_notices">Yorune incorporates and builds upon the following open-source projects:\n\n• Auxio (Alexander Capehart) — GNU GPLv3\n• AndroidX Libraries &amp; Media3 (ExoPlayer) — Apache-2.0\n• Material Components for Android — Apache-2.0\n• Coil Image Loading — Apache-2.0\n• OkHttp — Apache-2.0\n• SMBJ — Apache-2.0\n• Dagger / Hilt — Apache-2.0\n• Timber — Apache-2.0\n\nFonts: This software uses MiSans by Xiaomi (proprietary MiSans Font Intellectual Property License Agreement), Marcellus, Maple Mono, and Auxio Lyric Sans SC derived from Noto Sans SC (SIL OFL 1.1). Font license texts are included in the source distribution.</string>
     <string name="lng_feedback_yorune">Report Yorune issues in the GitHub issue tracker. Attach the copied stack trace or the exported diagnostic archive when possible.</string>
     <!-- As in music library -->
     <string name="lng_search_library">Search your library…</string>
@@ -770,6 +776,8 @@
     <string name="clr_frost_slate">Frost slate</string>
     <string name="clr_twilight_sakura">Twilight sakura</string>
     <string name="clr_midnight_vinyl">Midnight vinyl</string>
+    <string name="clr_flexoki_ink">Flexoki ink</string>
+    <string name="clr_flexoki_clay">Flexoki clay</string>
     <string name="set_custom_color">Custom 4-layer theme</string>
     <string name="set_custom_color_desc">Each seed below generates the whole color scheme for that mode. Nothing changes until you apply.</string>
     <string name="set_custom_color_light">Light theme seed</string>
@@ -1759,4 +1767,22 @@
     <string name="msg_no_new_releases_found">All tracked creators are up to date</string>
     <string name="fmt_new_release_notif_single">New release from %1$s</string>
     <string name="fmt_new_release_notif_multi">%1$d new DLsite releases</string>
+
+    <!-- Remote/Encrypted ZIP Virtual Folder & Streaming -->
+    <string name="fmt_zip_password_title">Unlock %1$s</string>
+    <string name="hint_zip_password">Enter ZIP password</string>
+    <string name="err_zip_wrong_password">Incorrect password, please try again</string>
+    <string name="err_zip_open_failed">Unable to open ZIP archive</string>
+    <string name="lbl_unlock">Unlock</string>
+    <string name="desc_folder_up">Parent folder</string>
+    <string name="lbl_zip_folder_root">Archive folders</string>
+    <string name="lbl_album_folder_root">Folders</string>
+    <string name="action_show_all_tracks">All tracks</string>
+    <string name="action_show_folder_view">Folder view</string>
+    <string name="lbl_zip_encrypted_banner_title">Encrypted archive</string>
+    <string name="lbl_zip_encrypted_banner_desc">Enter password to unlock playback</string>
+    <string name="action_zip_unlock">Unlock</string>
+    <string name="msg_zip_unlocked">Archive unlocked</string>
+    <string name="fmt_album_folder_songs_only">%1$d tracks</string>
+    <string name="fmt_album_folder_sub_and_songs">%1$d folders · %2$d tracks</string>
 </resources>

@@ -168,6 +168,25 @@ class TextReaderDialogFragment : DialogFragment() {
             try {
                 val uri = mediaItem.uri
                 val scheme = uri.scheme?.lowercase()
+                val rawUriStr = uri.toString()
+                if (org.oxycblt.auxio.webdav.zip.ZipUrl.isZipUrl(rawUriStr)) {
+                    val reader =
+                        org.oxycblt.auxio.webdav.zip.RemoteZipReader.instance
+                            ?: return@withContext null
+                    val archiveUrl =
+                        org.oxycblt.auxio.webdav.zip.ZipUrl.extractArchiveUrl(rawUriStr)
+                            ?: return@withContext null
+                    val entryPath =
+                        org.oxycblt.auxio.webdav.zip.ZipUrl.extractEntryPath(rawUriStr)
+                            ?: return@withContext null
+                    val index = reader.loadIndex(archiveUrl)
+                    val entry = index.findEntry(entryPath) ?: return@withContext null
+                    return@withContext reader.readEntryBytes(
+                        archiveUrl,
+                        entry,
+                        maxBytes = MAX_TEXT_BYTES.toLong(),
+                    )
+                }
                 if (scheme == "http" || scheme == "https") {
                     val rawUrl = uri.toString()
                     if (org.oxycblt.auxio.webdav.smb.SmbUrl.isSmbUrl(rawUrl)) {
