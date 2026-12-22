@@ -84,6 +84,7 @@ class MainActivity : AppCompatActivity() {
     private var systemFontScale = 1.0f
     private var appFontScale = FontScale.DEFAULT
     private var requestedSyncNotificationPermission = false
+    private var updateCheckedThisSession = false
     private val notificationPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             if (granted) {
@@ -181,6 +182,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (updateCheckedThisSession) return
+        updateCheckedThisSession = true
         // Silent, throttled check for a newer public release. Defer slightly past the first-frame
         // startup window so cold launch never contends with update checks.
         lifecycleScope.launch {

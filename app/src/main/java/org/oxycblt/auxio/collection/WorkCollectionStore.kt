@@ -124,6 +124,12 @@ class WorkCollectionStore @Inject constructor(@ApplicationContext private val co
         commit(ensureSystemCollections(decoded))
     }
 
+    @Synchronized
+    fun reloadAfterRestore() {
+        _collections.value = emptyList()
+        _collections.value = loadFromDisk()
+    }
+
     private fun commit(next: List<WorkCollection>) {
         val normalized = ensureSystemCollections(next)
         _collections.value = normalized

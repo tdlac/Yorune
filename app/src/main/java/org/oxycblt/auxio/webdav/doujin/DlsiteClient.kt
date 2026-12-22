@@ -151,19 +151,26 @@ internal class DlsiteClient(
         return asList(parseJson(result.body, builder.build().toString()))
     }
 
-    /** The authoritative record for one code, or null when no site echoes it back exactly. */
+    /**
+     * The authoritative record for one code, or null when at least one site responded without an
+     * exact match. Throws [DlsiteFetchException] when every site fails at the transport/HTTP layer.
+     */
     suspend fun apiProduct(
         code: String,
         log: (String) -> Unit = {},
     ): Pair<Map<String, Any?>?, String?> {
+        var anyHttpResponse = false
+        var lastError: String? = null
         for (site in SITES) {
             val items =
                 try {
                     apiSearch(mapOf("keyword" to code), site, 50)
                 } catch (e: DlsiteFetchException) {
+                    lastError = e.message
                     log("API [$site] 失败：${e.message}")
                     continue
                 }
+            anyHttpResponse = true
             val exact =
                 items.firstOrNull {
                     (it["product_id"] as? String).orEmpty().uppercase() == code.uppercase()
@@ -174,6 +181,10 @@ internal class DlsiteClient(
             if (items.isNotEmpty() && items.size != 50) {
                 log("[$site] 返回 ${items.size} 条但无精确回显，视为未命中")
             }
+        }
+        val err = lastError
+        if (!anyHttpResponse && err != null) {
+            throw DlsiteFetchException(err)
         }
         return null to null
     }

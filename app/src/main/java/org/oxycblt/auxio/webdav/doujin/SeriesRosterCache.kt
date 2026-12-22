@@ -94,6 +94,19 @@ class SeriesRosterCache @Inject constructor(@ApplicationContext private val cont
     private var initialQuotaDay: String = ""
     private var initialQuotaUsed: Int = 0
 
+    /** 备份恢复后重新从磁盘读取系列名册缓存。 */
+    fun reloadAfterRestore() {
+        synchronized(lock) {
+            entries.clear()
+            autoQuotaDay = ""
+            autoQuotaUsed = 0
+            initialQuotaDay = ""
+            initialQuotaUsed = 0
+            loaded = false
+            ensureLoaded()
+        }
+    }
+
     private fun ensureLoaded() {
         synchronized(lock) {
             if (loaded) return
@@ -430,7 +443,7 @@ class SeriesRosterCache @Inject constructor(@ApplicationContext private val cont
     )
 
     companion object {
-        private const val FILE_NAME = "series_roster_cache.json"
+        const val FILE_NAME = "series_roster_cache.json"
         private const val CACHE_VERSION = 4
         private const val MAX_CACHED_SERIES = 200
         private const val DAILY_AUTO_REFRESH_LIMIT = 8

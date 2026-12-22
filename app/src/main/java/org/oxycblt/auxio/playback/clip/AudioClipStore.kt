@@ -159,6 +159,14 @@ class AudioClipStore @Inject constructor(@ApplicationContext private val context
         persist()
     }
 
+    @Synchronized
+    fun reloadAfterRestore() {
+        _activeSession.value = null
+        _playlists.value = emptyList()
+        _clips.value = emptyList()
+        loadFromDisk()
+    }
+
     private fun loadFromDisk() {
         if (file.isFile) {
             runCatching { decode(file.readText(StandardCharsets.UTF_8)) }

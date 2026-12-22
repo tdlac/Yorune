@@ -50,22 +50,37 @@ internal class DlsiteFetcher(private val client: DlsiteClient = DlsiteClient()) 
         // 发售后换号的作品：旧号的作品页会 301 到新号，keyword 搜索也回显新号 product_id。
         // 记录当前真正有效的号；抓到后写进 rj_aliases，旧号就能关联到新号记录。
         var effectiveCode = wanted
-        var (product, site) = client.apiProduct(wanted, log)
+        var anyHttpResponse = false
+        var lastError: String? = null
+        var (product, site) =
+            try {
+                client.apiProduct(wanted, log).also { anyHttpResponse = true }
+            } catch (e: DlsiteFetchException) {
+                lastError = e.message
+                null to null
+            }
         var viaFallback = ""
         val pages = LinkedHashMap<String, Pair<Int, HtmlNode?>>()
+        val failedPageKeys = HashSet<String>()
 
         suspend fun pageOf(target: String, forCode: String): Pair<Int, HtmlNode?>? {
             val key = "$forCode@$target"
             pages[key]?.let {
                 return it
             }
+            if (key in failedPageKeys) {
+                return null
+            }
             val result =
                 try {
                     client.get(DlsiteClient.workUrl(forCode, target))
                 } catch (e: DlsiteFetchException) {
+                    failedPageKeys.add(key)
+                    lastError = e.message
                     log("页面 [$target] 失败：${e.message}")
                     return null
                 }
+            anyHttpResponse = true
             val root = if (result.code == 200) Html.parse(result.body) else null
             val fetched = result.code to root
             pages[key] = fetched
@@ -87,9 +102,12 @@ internal class DlsiteFetcher(private val client: DlsiteClient = DlsiteClient()) 
                     try {
                         client.get(DlsiteClient.workUrl(wanted, target))
                     } catch (e: DlsiteFetchException) {
+                        failedPageKeys.add("$wanted@$target")
+                        lastError = e.message
                         log("页面 [$target] 失败：${e.message}")
                         continue
                     }
+                anyHttpResponse = true
                 // 这页即使不为改号判断所用，也存下来给正文/on_sale/封面兜底复用。
                 pages["$wanted@$target"] =
                     result.code to (if (result.code == 200) Html.parse(result.body) else null)
@@ -97,7 +115,13 @@ internal class DlsiteFetcher(private val client: DlsiteClient = DlsiteClient()) 
                 if (redirected != null && redirected != wanted) {
                     log("作品号已变更：$wanted → $redirected，改用新号取完整资料")
                     effectiveCode = redirected
-                    val (byNew, newSite) = client.apiProduct(redirected, log)
+                    val (byNew, newSite) =
+                        try {
+                            client.apiProduct(redirected, log).also { anyHttpResponse = true }
+                        } catch (e: DlsiteFetchException) {
+                            lastError = e.message
+                            null to null
+                        }
                     if (byNew != null) {
                         product = byNew
                         site = newSite ?: target
@@ -134,6 +158,10 @@ internal class DlsiteFetcher(private val client: DlsiteClient = DlsiteClient()) 
             }
         }
         if (product == null) {
+            val networkErr = lastError
+            if (!anyHttpResponse && networkErr != null) {
+                throw DlsiteFetchException(networkErr)
+            }
             return null
         }
 

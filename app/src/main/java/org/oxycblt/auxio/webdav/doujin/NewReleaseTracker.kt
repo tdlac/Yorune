@@ -604,6 +604,12 @@ constructor(
         syncJobSchedule()
     }
 
+    @Synchronized
+    fun reloadAfterRestore() {
+        _state.value = loadFromDisk()
+        syncJobSchedule()
+    }
+
     private fun creatorId(name: String, kind: CreatorKind) =
         "${kind.key}:${name.trim().lowercase()}"
 

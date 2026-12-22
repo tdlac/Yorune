@@ -271,8 +271,8 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleRes: Int = 0)
                 "Adapter item count: ${adapter.itemCount}, lines size: ${lines?.size} (empty/loading state: isLoading=$isLoading)",
             )
         } else {
-            updateContentState()
             adapter.submitList(ArrayList(lines)) {
+                updateContentState()
                 Log.d(
                     "LyricUI",
                     "Adapter item count: ${adapter.itemCount}, lines size: ${lines.size}",

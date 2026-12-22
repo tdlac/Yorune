@@ -286,15 +286,15 @@ class SubtitleEditorDialogFragment : DialogFragment() {
                 if (editTarget == EditTarget.SOURCE) EditTarget.TRANSLATION else EditTarget.SOURCE
             if (isDirty) {
                 MaterialAlertDialogBuilder(requireContext())
-                    .setTitle("切换编辑轨道")
-                    .setMessage("当前轨道有未保存的修改，是否先保存后再切换？")
-                    .setPositiveButton("保存并切换") { _, _ ->
+                    .setTitle(getString(R.string.lbl_editor_switch_track))
+                    .setMessage(getString(R.string.msg_editor_switch_track_unsaved))
+                    .setPositiveButton(getString(R.string.lbl_editor_save_and_switch)) { _, _ ->
                         saveCurrentTrackAsync(closeAfter = false) {
                             editTarget = nextTarget
                             loadCuesForSong(song)
                         }
                     }
-                    .setNeutralButton("放弃修改") { _, _ ->
+                    .setNeutralButton(getString(R.string.lbl_editor_discard_changes)) { _, _ ->
                         isDirty = false
                         editTarget = nextTarget
                         loadCuesForSong(song)
@@ -500,7 +500,10 @@ class SubtitleEditorDialogFragment : DialogFragment() {
 
             binding.btnEditorTrackSwitch.isVisible = hasBothTracks
             binding.btnEditorTrackSwitch.text =
-                if (editTarget == EditTarget.TRANSLATION) "译文轨" else "原文轨"
+                getString(
+                    if (editTarget == EditTarget.TRANSLATION) R.string.lbl_editor_track_translation
+                    else R.string.lbl_editor_track_original
+                )
 
             val curMs = playbackModel.positionDs.value * 100L
             val initialSelected =
@@ -774,7 +777,7 @@ class SubtitleEditorDialogFragment : DialogFragment() {
         val cue = cues[idx]
         val dur = cue.endMs - cue.startMs
         if (dur < 400L) {
-            requireContext().showToast("该句时长过短，无法继续拆分")
+            requireContext().showToast(getString(R.string.err_editor_cue_too_short))
             return
         }
         pushUndoSnapshot()
@@ -843,7 +846,10 @@ class SubtitleEditorDialogFragment : DialogFragment() {
         val b = DialogSubtitleTimeEditBinding.inflate(layoutInflater)
         val modal = createCenteredModalDialog(b.root)
 
-        b.timeEditTitle.text = if (isStart) "修改开始时间" else "修改结束时间"
+        b.timeEditTitle.text =
+            getString(
+                if (isStart) R.string.lbl_editor_edit_start_time else R.string.lbl_editor_edit_end_time
+            )
         b.timeEditInput.setText(SubtitleCueCodec.formatEditorTime(currentMs))
         b.timeEditInput.setSelection(b.timeEditInput.text?.length ?: 0)
 
@@ -855,11 +861,12 @@ class SubtitleEditorDialogFragment : DialogFragment() {
             val minRange = if (isStart) prevEnd else cue.startMs + MIN_CUE_MS
             val maxRange = if (isStart) (cue.endMs - MIN_CUE_MS).coerceAtLeast(prevEnd) else nextStart
             val maxLabel =
-                if (maxRange == Long.MAX_VALUE) "曲末" else SubtitleCueCodec.formatEditorTime(maxRange)
+                if (maxRange == Long.MAX_VALUE) getString(R.string.lbl_editor_end_of_song)
+                else SubtitleCueCodec.formatEditorTime(maxRange)
             b.timeEditHintRange.text =
                 String.format(
                     Locale.US,
-                    "本句时长 %.2fs · 建议范围 %s ~ %s",
+                    getString(R.string.fmt_editor_range_hint),
                     durSec,
                     SubtitleCueCodec.formatEditorTime(minRange),
                     maxLabel,
@@ -902,7 +909,7 @@ class SubtitleEditorDialogFragment : DialogFragment() {
         b.btnTimeConfirm.setOnClickListener {
             val parsed = SubtitleCueCodec.parseEditorTime(b.timeEditInput.text?.toString().orEmpty())
             if (parsed == null) {
-                b.timeEditInputLayout.error = "格式无效，示例：00:12.350"
+                b.timeEditInputLayout.error = getString(R.string.err_editor_invalid_time_format)
                 return@setOnClickListener
             }
             val updated =
@@ -948,7 +955,8 @@ class SubtitleEditorDialogFragment : DialogFragment() {
         if (selIdx < 0) {
             b.chipShiftFromSelected.isEnabled = false
         } else {
-            b.chipShiftFromSelected.text = "从第 ${selIdx + 1} 句起（含后续）"
+            b.chipShiftFromSelected.text =
+                getString(R.string.fmt_editor_shift_from_selected, selIdx + 1)
         }
 
         fun currentDeltaMs(): Long =
@@ -964,9 +972,14 @@ class SubtitleEditorDialogFragment : DialogFragment() {
             val newStart = (firstCue.startMs + delta).coerceAtLeast(minBoundary)
             val sign = if (delta >= 0) "+" else ""
             b.shiftPreviewText.text =
-                "将影响 $count 条字幕（偏移 ${sign}${delta}ms）\n首条起点：${
-                    SubtitleCueCodec.formatEditorTime(firstCue.startMs)
-                } → ${SubtitleCueCodec.formatEditorTime(newStart)}"
+                getString(
+                    R.string.fmt_editor_shift_preview,
+                    count,
+                    sign,
+                    delta,
+                    SubtitleCueCodec.formatEditorTime(firstCue.startMs),
+                    SubtitleCueCodec.formatEditorTime(newStart),
+                )
         }
 
         fun setDelta(delta: Long) {
@@ -1018,7 +1031,9 @@ class SubtitleEditorDialogFragment : DialogFragment() {
             binding.editorTimelineView.setCues(cues, selectedCueId)
             binding.editorTimelineView.centerOnMs(cues[startIdx].startMs)
             updateSubtitleHeader()
-            requireContext().showToast("已批量平移 ${cues.size - startIdx} 条字幕")
+            requireContext().showToast(
+                getString(R.string.fmt_editor_batch_shift_done, cues.size - startIdx)
+            )
             modal.dismiss()
         }
 
@@ -1049,10 +1064,10 @@ class SubtitleEditorDialogFragment : DialogFragment() {
             return
         }
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle("放弃未保存的修改？")
-            .setMessage("你对字幕时间轴或句子内容做了修改，离开前是否保存？")
-            .setPositiveButton("保存并退出") { _, _ -> saveChangesAndClose() }
-            .setNeutralButton("不保存退出") { _, _ -> dismiss() }
+            .setTitle(getString(R.string.lbl_editor_discard_unsaved_title))
+            .setMessage(getString(R.string.msg_editor_discard_unsaved))
+            .setPositiveButton(getString(R.string.lbl_editor_save_and_exit)) { _, _ -> saveChangesAndClose() }
+            .setNeutralButton(getString(R.string.lbl_editor_exit_without_saving)) { _, _ -> dismiss() }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
@@ -1093,7 +1108,7 @@ class SubtitleEditorDialogFragment : DialogFragment() {
             if (_binding == null) return@launch
             isDirty = false
             binding.btnEditorSave.isEnabled = true
-            requireContext().showToast("字幕修改已保存至 App 私有库")
+            requireContext().showToast(getString(R.string.lng_editor_saved_to_private_store))
             onSaved?.invoke()
             if (closeAfter) {
                 dismiss()
@@ -1106,9 +1121,9 @@ class SubtitleEditorDialogFragment : DialogFragment() {
         val selIdx = cues.indexOfFirst { it.id == selectedCueId }
         binding.editorSubtitle.text =
             if (selIdx >= 0) {
-                "第 ${selIdx + 1}/${cues.size} 条 · 双指可缩放时间轴"
+                getString(R.string.fmt_editor_header_selected, selIdx + 1, cues.size)
             } else {
-                "共 ${cues.size} 条 · 双指可缩放时间轴"
+                getString(R.string.fmt_editor_header_total, cues.size)
             }
     }
 

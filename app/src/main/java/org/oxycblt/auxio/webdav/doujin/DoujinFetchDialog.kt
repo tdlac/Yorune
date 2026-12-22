@@ -96,10 +96,12 @@ object DoujinFetchDialog {
             binding.doujinFetchCancel.text = "后台运行"
             binding.doujinFetchStatus.isVisible = true
             binding.doujinFetchStatus.text = "正在抓取，可点击「后台运行」自由浏览其他页面…"
+            var lastLogLine: String? = null
             loader.launchBackgroundFetch(
                 album = album,
                 code = code,
                 log = { line ->
+                    lastLogLine = line
                     if (!dismissedToBackground) {
                         binding.doujinFetchStatus.post { binding.doujinFetchStatus.text = line }
                     }
@@ -112,6 +114,18 @@ object DoujinFetchDialog {
                             binding.doujinFetchCancel.setText(R.string.lbl_cancel)
                             if (meta != null) {
                                 dialog.dismiss()
+                            } else {
+                                binding.doujinFetchStatus.isVisible = true
+                                val reason =
+                                    lastLogLine?.takeIf { it.isNotBlank() }
+                                        ?: appContext.getString(R.string.err_dlsite_fetch_network)
+                                binding.doujinFetchStatus.text = reason
+                                android.widget.Toast.makeText(
+                                        appContext,
+                                        reason,
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    )
+                                    .show()
                             }
                         }
                         if (meta != null) {
@@ -126,9 +140,12 @@ object DoujinFetchDialog {
                                     .show()
                             }
                         } else if (dismissedToBackground) {
+                            val reason =
+                                lastLogLine?.takeIf { it.isNotBlank() }
+                                    ?: appContext.getString(R.string.err_dlsite_fetch_network)
                             android.widget.Toast.makeText(
                                     appContext,
-                                    "DLsite 资料抓取失败：$code",
+                                    "DLsite 资料抓取失败（$code）：$reason",
                                     android.widget.Toast.LENGTH_SHORT,
                                 )
                                 .show()

@@ -43,6 +43,8 @@ import org.oxycblt.auxio.webdav.WebDavLibraryBackup
 import org.oxycblt.auxio.webdav.WebDavLibraryCache
 import org.oxycblt.auxio.webdav.doujin.LocalDoujinStore
 import org.oxycblt.auxio.webdav.doujin.ManualOverrideStore
+import org.oxycblt.auxio.webdav.doujin.PendingPaidStore
+import org.oxycblt.auxio.webdav.doujin.SeriesRosterCache
 import timber.log.Timber as L
 
 /**
@@ -66,6 +68,8 @@ object Backup {
     private const val AUDIO_CLIPS_NAME = "audio_clips.json"
     private const val CUSTOM_METADATA_NAME = "custom_metadata.json"
     private const val NEW_RELEASE_TRACKER_NAME = "new_release_tracker.json"
+    private const val PENDING_PAID_NAME = PendingPaidStore.FILE_NAME
+    private const val SERIES_ROSTER_NAME = SeriesRosterCache.FILE_NAME
     private const val DISC_NAME = "disc_overrides.json"
     private const val STATS_PREFIX = "stats/"
     private const val COVERS_PREFIX = "covers/"
@@ -105,6 +109,8 @@ object Backup {
             AUDIO_CLIPS_NAME,
             CUSTOM_METADATA_NAME,
             NEW_RELEASE_TRACKER_NAME,
+            PENDING_PAID_NAME,
+            SERIES_ROSTER_NAME,
         )
 
     /** How much a restore actually put back. */

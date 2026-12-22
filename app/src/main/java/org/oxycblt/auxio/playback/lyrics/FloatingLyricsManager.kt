@@ -400,6 +400,9 @@ constructor(
             flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
             // 锁定状态下收起控制面板
             view.findViewById<View>(R.id.floating_controls)?.isVisible = false
+        } else {
+            // 解锁后主动恢复控制栏可见，避免用户必须盲点一次悬浮窗才能看到按钮
+            view.findViewById<View>(R.id.floating_controls)?.isVisible = true
         }
 
         params.flags = flags

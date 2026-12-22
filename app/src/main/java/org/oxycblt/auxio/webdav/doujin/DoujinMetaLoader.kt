@@ -419,7 +419,14 @@ constructor(
                 }
             }
         log("正在查 $wanted …")
-        val fresh = fetcher.fetch(wanted, dirName, log)
+        val fresh =
+            try {
+                fetcher.fetch(wanted, dirName, log)
+            } catch (e: DlsiteFetchException) {
+                L.w(e, "DLsite 网络请求全部失败: $wanted")
+                log("无法连接 DLsite（请检查网络或代理设置）")
+                return null
+            }
         if (fresh == null) {
             log("DLsite 三个分区都查不到 $wanted")
             return null
@@ -485,7 +492,14 @@ constructor(
                 }
             }
         log("正在查 $wanted …")
-        val fresh = fetcher.fetch(wanted, dirName, log)
+        val fresh =
+            try {
+                fetcher.fetch(wanted, dirName, log)
+            } catch (e: DlsiteFetchException) {
+                L.w(e, "DLsite 网络请求全部失败: $wanted")
+                log("无法连接 DLsite（请检查网络或代理设置）")
+                return null
+            }
         if (fresh == null) {
             log("DLsite 三个分区都查不到 $wanted")
             return null

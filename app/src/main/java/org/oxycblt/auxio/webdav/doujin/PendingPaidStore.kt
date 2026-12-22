@@ -117,6 +117,15 @@ class PendingPaidStore @Inject constructor(@ApplicationContext context: Context)
         }
     }
 
+    /** 备份恢复替换了磁盘上的 pending_paid.ndjson 后重读内存队列，防止旧内存写回覆盖恢复结果。 */
+    fun reloadAfterRestore() {
+        synchronized(lock) {
+            entries.clear()
+            loaded = false
+            ensureLoaded()
+        }
+    }
+
     private fun ensureLoaded() {
         if (loaded) {
             return
@@ -199,6 +208,6 @@ class PendingPaidStore @Inject constructor(@ApplicationContext context: Context)
             return parent.takeIf { it.isNotBlank() }
         }
 
-        private const val FILE_NAME = "pending_paid.ndjson"
+        const val FILE_NAME = "pending_paid.ndjson"
     }
 }

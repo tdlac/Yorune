@@ -389,6 +389,20 @@ class DlsiteFetcherTest {
     }
 
     @Test
+    fun allTransportsFailThrowsFetchExceptionInsteadOfNotFound() = runBlocking {
+        val client = mockk<DlsiteClient>()
+        coEvery { client.apiProduct(any(), any()) } throws DlsiteFetchException("connect timeout")
+        coEvery { client.get(any(), any()) } throws DlsiteFetchException("connect timeout")
+        var thrown: DlsiteFetchException? = null
+        try {
+            DlsiteFetcher(client).fetch("RJ01742637")
+        } catch (e: DlsiteFetchException) {
+            thrown = e
+        }
+        assertNotNull("网络全部失败应抛出 DlsiteFetchException 而非误报查无此作", thrown)
+    }
+
+    @Test
     fun coverFallsBackToOgImageWhenTheApiHasNoImage() = runBlocking {
         val html =
             """

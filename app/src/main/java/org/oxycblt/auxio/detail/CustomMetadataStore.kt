@@ -89,6 +89,12 @@ class CustomMetadataStore @Inject constructor(@ApplicationContext context: Conte
         commit(decoded)
     }
 
+    @Synchronized
+    fun reloadAfterRestore() {
+        _state.value = CustomMetadataState()
+        _state.value = loadFromDisk()
+    }
+
     private fun commit(next: CustomMetadataState) {
         _state.value = next
         runCatching {

@@ -23,11 +23,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.yield
+import kotlinx.coroutines.withContext
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.list.BasicHeader
 import org.oxycblt.auxio.list.Item
@@ -94,7 +96,7 @@ constructor(
     override fun onMusicChanges(changes: MusicRepository.Changes) {
         if (changes.deviceLibrary || changes.userLibrary) {
             L.d("Music changed, re-searching library")
-            search(lastQuery)
+            search(lastQuery, debounce = false)
         }
     }
 
@@ -103,8 +105,9 @@ constructor(
      * cancel any previous search operations started prior.
      *
      * @param query The query to search the music library for.
+     * @param debounce Whether to debounce rapid keystrokes before running the search.
      */
-    fun search(query: String?) {
+    fun search(query: String?, debounce: Boolean = true) {
         // Cancel the previous background search.
         currentSearchJob?.cancel()
         lastQuery = query
@@ -116,17 +119,25 @@ constructor(
             return
         }
 
-        // Searching is time-consuming, so do it in the background.
+        // Searching is time-consuming, so debounce rapid input and run off the main thread.
         L.d("Searching music library for $query")
         currentSearchJob =
             viewModelScope.launch {
-                _searchResults.value = searchImpl(library, query).also { yield() }
+                if (debounce) {
+                    delay(SEARCH_DEBOUNCE_MS)
+                }
+                val (sorts, items) = withContext(Dispatchers.Default) { searchImpl(library, query) }
+                appliedSorts = sorts
+                _searchResults.value = items
             }
     }
 
-    private suspend fun searchImpl(library: Library, query: String): List<Item> {
+    private suspend fun searchImpl(
+        library: Library,
+        query: String,
+    ): Pair<SearchSorts, List<Item>> {
         // 每次搜索现读各列的排序偏好：搜索页没有排序入口，改设置后下一次搜索生效即可
-        val sorts = currentSorts().also { appliedSorts = it }
+        val sorts = currentSorts()
         val filters = searchSettings.filters
 
         val items =
@@ -153,7 +164,7 @@ constructor(
 
         val results = searchEngine.search(items, query)
 
-        return buildList {
+        val itemsList = buildList {
             results.artists?.let {
                 L.d("Adding ${it.size} artists to search results")
                 val header = BasicHeader(R.string.lbl_artists)
@@ -210,6 +221,7 @@ constructor(
                 addAll(sorts.songs.songs(it))
             }
         }
+        return sorts to itemsList
     }
 
     /** The current filters used for search. */
@@ -223,7 +235,7 @@ constructor(
      */
     fun updateFilters(filters: Set<MusicType>) {
         searchSettings.filters = filters
-        search(lastQuery)
+        search(lastQuery, debounce = false)
     }
 
     /** Each section follows the sort the user picked for that list in settings. */
@@ -236,4 +248,8 @@ constructor(
             genres = listSettings.genreSort,
             playlists = listSettings.playlistSort,
         )
+
+    private companion object {
+        const val SEARCH_DEBOUNCE_MS = 180L
+    }
 }

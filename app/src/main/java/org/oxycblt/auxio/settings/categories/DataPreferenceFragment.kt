@@ -37,8 +37,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.collection.WorkCollectionStore
+import org.oxycblt.auxio.detail.CustomMetadataStore
 import org.oxycblt.auxio.music.MusicViewModel
+import org.oxycblt.auxio.playback.clip.AudioClipStore
 import org.oxycblt.auxio.playback.lyrics.LyricFrameStore
+import org.oxycblt.auxio.playback.lyrics.LyricQuoteStore
 import org.oxycblt.auxio.review.ReviewStore
 import org.oxycblt.auxio.settings.BasePreferenceFragment
 import org.oxycblt.auxio.stats.ListenStatsStore
@@ -49,7 +53,10 @@ import org.oxycblt.auxio.webdav.WebDavCoverCache
 import org.oxycblt.auxio.webdav.WebDavDownload
 import org.oxycblt.auxio.webdav.doujin.LocalDoujinStore
 import org.oxycblt.auxio.webdav.doujin.ManualOverrideStore
+import org.oxycblt.auxio.webdav.doujin.NewReleaseTracker
+import org.oxycblt.auxio.webdav.doujin.PendingPaidStore
 import org.oxycblt.auxio.webdav.doujin.SeriesResolver
+import org.oxycblt.auxio.webdav.doujin.SeriesRosterCache
 import org.oxycblt.auxio.webdav.zip.RemoteZipReader
 import timber.log.Timber as L
 
@@ -68,6 +75,13 @@ class DataPreferenceFragment : BasePreferenceFragment(R.xml.preferences_data) {
     @Inject lateinit var manualOverrideStore: ManualOverrideStore
     @Inject lateinit var lyricFrameStore: LyricFrameStore
     @Inject lateinit var remoteZipReader: RemoteZipReader
+    @Inject lateinit var newReleaseTracker: NewReleaseTracker
+    @Inject lateinit var workCollectionStore: WorkCollectionStore
+    @Inject lateinit var audioClipStore: AudioClipStore
+    @Inject lateinit var customMetadataStore: CustomMetadataStore
+    @Inject lateinit var lyricQuoteStore: LyricQuoteStore
+    @Inject lateinit var seriesRosterCache: SeriesRosterCache
+    @Inject lateinit var pendingPaidStore: PendingPaidStore
 
     private val musicModel: MusicViewModel by activityViewModels()
 
@@ -393,6 +407,20 @@ class DataPreferenceFragment : BasePreferenceFragment(R.xml.preferences_data) {
                 // 图片框配置刚写到盘上，立即重读内存，否则下一次写入会把刚恢复的内容顶掉。
                 runCatching { lyricFrameStore.reloadAfterRestore() }
                     .onFailure { L.e(it, "Failed to reload lyric frame config after restore") }
+                runCatching { lyricQuoteStore.reloadAfterRestore() }
+                    .onFailure { L.e(it, "Failed to reload lyric quotes after restore") }
+                runCatching { newReleaseTracker.reloadAfterRestore() }
+                    .onFailure { L.e(it, "Failed to reload new release tracker after restore") }
+                runCatching { workCollectionStore.reloadAfterRestore() }
+                    .onFailure { L.e(it, "Failed to reload work collections after restore") }
+                runCatching { audioClipStore.reloadAfterRestore() }
+                    .onFailure { L.e(it, "Failed to reload audio clips after restore") }
+                runCatching { customMetadataStore.reloadAfterRestore() }
+                    .onFailure { L.e(it, "Failed to reload custom metadata after restore") }
+                runCatching { seriesRosterCache.reloadAfterRestore() }
+                    .onFailure { L.e(it, "Failed to reload series roster cache after restore") }
+                runCatching { pendingPaidStore.reloadAfterRestore() }
+                    .onFailure { L.e(it, "Failed to reload pending paid queue after restore") }
                 // 曲库同理：文件刚写到盘上，内存里那份多半是空的（平板从没扫过库）。
                 // 不重建的话界面仍然是空的，看着就像恢复没生效。
                 if (result.songs > 0) {

@@ -3036,19 +3036,19 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
                 unlockBtn.isEnabled = false
                 inputLayout.error = null
                 viewLifecycleOwner.lifecycleScope.launch {
-                    val ok =
+                    val verifyResult =
                         withContext(Dispatchers.IO) {
                             runCatching {
-                                    val index = remoteZipReader.loadIndex(archiveUrl)
-                                    remoteZipReader.verifyPassword(
-                                        index,
-                                        pwd,
-                                        targetEntry = targetEntry,
-                                    )
-                                }
-                                .getOrDefault(false)
+                                val index = remoteZipReader.loadIndex(archiveUrl)
+                                remoteZipReader.verifyPassword(
+                                    index,
+                                    pwd,
+                                    targetEntry = targetEntry,
+                                )
+                            }
                         }
                     if (!isAdded) return@launch
+                    val ok = verifyResult.getOrNull() == true
                     if (ok) {
                         zipPasswordStore.savePassword(archiveUrl, pwd)
                         zipEncryptedLocked = false
@@ -3064,7 +3064,13 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
                         onUnlocked?.invoke()
                     } else {
                         unlockBtn.isEnabled = true
-                        inputLayout.error = getString(R.string.err_zip_wrong_password)
+                        val err = verifyResult.exceptionOrNull()
+                        if (err != null) {
+                            L.w(err, "ZIP 密码校验阶段读取归档失败: $archiveUrl")
+                            inputLayout.error = getString(R.string.err_zip_unlock_network)
+                        } else {
+                            inputLayout.error = getString(R.string.err_zip_wrong_password)
+                        }
                     }
                 }
             }

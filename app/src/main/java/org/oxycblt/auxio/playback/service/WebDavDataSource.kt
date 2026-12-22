@@ -80,6 +80,14 @@ class WebDavDataSource(
     private var zipStoreArchiveUrl: String? = null
     private var zipStoreCurrentOffset: Long = 0L
     private var zipStoreReconnectAttempts: Int = 0
+    private var directOriginalUrl: String? = null
+    private var directTargetUrl: String? = null
+    private var directCredentials: String? = null
+    private var directExtraHeaders: Map<String, String> = emptyMap()
+    private var directIsCloud139: Boolean = false
+    private var directIsQuark: Boolean = false
+    private var directCurrentPosition: Long = 0L
+    private var directReconnectAttempts: Int = 0
 
     private fun buildStreamRequest(
         targetUrl: String,
@@ -119,6 +127,14 @@ class WebDavDataSource(
         this.zipStoreArchiveUrl = null
         this.zipStoreCurrentOffset = 0L
         this.zipStoreReconnectAttempts = 0
+        this.directOriginalUrl = null
+        this.directTargetUrl = null
+        this.directCredentials = null
+        this.directExtraHeaders = emptyMap()
+        this.directIsCloud139 = false
+        this.directIsQuark = false
+        this.directCurrentPosition = 0L
+        this.directReconnectAttempts = 0
         transferInitializing(dataSpec)
 
         val uri = dataSpec.uri
@@ -249,7 +265,7 @@ class WebDavDataSource(
         val isQuark = QuarkUrl.isQuarkUrl(originalUrl)
 
         val credentials: String?
-        val targetUrl: String
+        var targetUrl: String
         var extraHeaders: Map<String, String> = emptyMap()
 
         if (isCloud139) {
@@ -332,6 +348,7 @@ class WebDavDataSource(
                 val retryReq = buildStreamRequest(refreshedUrl, null, dataSpec)
                 val retryResp = runCatching { callFactory.newCall(retryReq).execute() }.getOrNull()
                 if (retryResp != null) {
+                    targetUrl = refreshedUrl
                     response = retryResp
                     this.response = retryResp
                     responseCode = retryResp.code
@@ -346,15 +363,18 @@ class WebDavDataSource(
             if (!refreshedUrl.isNullOrBlank()) {
                 response.close()
                 this.response = null
+                val refreshedHeaders = QuarkClient.currentDownloadHeaders()
                 val retryReq =
                     buildStreamRequest(
                         refreshedUrl,
                         null,
                         dataSpec,
-                        QuarkClient.currentDownloadHeaders(),
+                        refreshedHeaders,
                     )
                 val retryResp = runCatching { callFactory.newCall(retryReq).execute() }.getOrNull()
                 if (retryResp != null) {
+                    targetUrl = refreshedUrl
+                    extraHeaders = refreshedHeaders
                     response = retryResp
                     this.response = retryResp
                     responseCode = retryResp.code
@@ -384,6 +404,7 @@ class WebDavDataSource(
                 val retryResp =
                     runCatching { callFactory.newCall(retryRequest).execute() }.getOrNull()
                 if (retryResp != null) {
+                    targetUrl = resolvedUrl
                     response = retryResp
                     this.response = retryResp
                     responseCode = retryResp.code
@@ -463,6 +484,15 @@ class WebDavDataSource(
                 }
             }
 
+        directOriginalUrl = originalUrl
+        directTargetUrl = targetUrl
+        directCredentials = credentials
+        directExtraHeaders = extraHeaders
+        directIsCloud139 = isCloud139
+        directIsQuark = isQuark
+        directCurrentPosition = dataSpec.position
+        directReconnectAttempts = 0
+
         opened = true
         transferStarted(dataSpec)
         return bytesRemaining
@@ -489,7 +519,7 @@ class WebDavDataSource(
         try {
             bytesRead = stream.read(buffer, offset, bytesToRead)
         } catch (e: IOException) {
-            if (tryReconnectZipStore()) {
+            if (tryReconnectZipStore() || tryReconnectDirectStream()) {
                 stream = inputStream
                     ?: throw DataSourceException(e, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
                 try {
@@ -509,7 +539,7 @@ class WebDavDataSource(
 
         if (bytesRead == -1) {
             if (bytesRemaining != C.LENGTH_UNSET.toLong()) {
-                if (tryReconnectZipStore()) {
+                if (tryReconnectZipStore() || tryReconnectDirectStream()) {
                     stream = inputStream
                         ?: throw DataSourceException(
                             EOFException("Unexpected end of stream"),
@@ -549,8 +579,103 @@ class WebDavDataSource(
             zipStoreCurrentOffset += bytesRead
             zipStoreReconnectAttempts = 0
         }
+        if (directOriginalUrl != null) {
+            directCurrentPosition += bytesRead
+            directReconnectAttempts = 0
+        }
         bytesTransferred(bytesRead)
         return bytesRead
+    }
+
+    /**
+     * 长音频（1–2h 同人音声）流式播放中途 CDN 预签名过期、TCP 断开或提前 EOF 时，
+     * 强制刷新直链并通过 HTTP Range 从当前已读字节位置续传，避免用户被迫从头再播。
+     */
+    private fun tryReconnectDirectStream(): Boolean {
+        val origUrl = directOriginalUrl ?: return false
+        val spec = dataSpec ?: return false
+        if (cancelled || bytesRemaining == 0L || directReconnectAttempts >= 2) return false
+        directReconnectAttempts++
+        timber.log.Timber.i(
+            "WebDavDataSource: direct stream interrupted at pos=%d (remaining=%d), reconnecting (attempt %d)",
+            directCurrentPosition,
+            bytesRemaining,
+            directReconnectAttempts,
+        )
+        runCatching { inputStream?.close() }
+        runCatching { response?.close() }
+        inputStream = null
+        response = null
+        return try {
+            val refreshedUrl: String
+            var headers = directExtraHeaders
+            when {
+                directIsCloud139 -> {
+                    Cloud139Client.invalidateVirtualUrl(origUrl)
+                    refreshedUrl =
+                        Cloud139Client.resolveUrlBlocking(origUrl, forceRefresh = true)
+                            ?: return false
+                }
+                directIsQuark -> {
+                    QuarkClient.invalidateVirtualUrl(origUrl)
+                    refreshedUrl =
+                        QuarkClient.resolveUrlBlocking(origUrl, forceRefresh = true)
+                            ?: return false
+                    headers = QuarkClient.currentDownloadHeaders()
+                    directExtraHeaders = headers
+                }
+                else -> {
+                    refreshedUrl = directTargetUrl ?: origUrl
+                }
+            }
+            val resumeSpec =
+                spec
+                    .buildUpon()
+                    .setPosition(directCurrentPosition)
+                    .setLength(
+                        if (bytesRemaining != C.LENGTH_UNSET.toLong()) bytesRemaining
+                        else C.LENGTH_UNSET.toLong()
+                    )
+                    .build()
+            val retryReq =
+                buildStreamRequest(refreshedUrl, directCredentials, resumeSpec, headers)
+            val retryResp = callFactory.newCall(retryReq).execute()
+            val code = retryResp.code
+            if (!retryResp.isSuccessful) {
+                retryResp.close()
+                if (code == 401 || code >= 500) {
+                    resetConnections()
+                }
+                return false
+            }
+            val body =
+                retryResp.body
+                    ?: run {
+                        retryResp.close()
+                        return false
+                    }
+            val newStream = body.byteStream()
+            if (code == 200 && directCurrentPosition > 0L) {
+                // 服务端忽略 Range 返回整文件时仅在小偏移下快进，避免在大文件尾端静默重下数百 MB
+                if (directCurrentPosition > 2L * 1024L * 1024L) {
+                    retryResp.close()
+                    return false
+                }
+                skipFully(newStream, directCurrentPosition)
+            }
+            this.response = retryResp
+            this.inputStream = newStream
+            this.directTargetUrl = refreshedUrl
+            true
+        } catch (e: Exception) {
+            timber.log.Timber.w(e, "WebDavDataSource: direct stream reconnect failed")
+            runCatching { inputStream?.close() }
+            runCatching { response?.close() }
+            inputStream = null
+            response = null
+            resetConnections()
+            false
+        }
     }
 
     private fun tryReconnectZipStore(): Boolean {
@@ -591,6 +716,10 @@ class WebDavDataSource(
     override fun close() {
         cancelled = true
         zipStoreArchiveUrl = null
+        directOriginalUrl = null
+        directTargetUrl = null
+        directCredentials = null
+        directExtraHeaders = emptyMap()
         try {
             inputStream?.close()
         } catch (e: IOException) {
