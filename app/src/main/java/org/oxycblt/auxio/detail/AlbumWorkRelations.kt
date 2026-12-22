@@ -381,7 +381,7 @@ private fun isPureKana(value: String): Boolean {
     return hasLetter
 }
 
-private fun foldedCharacterKey(value: String): String {
+internal fun foldedCharacterKey(value: String): String {
     val key = characterKey(value)
     return if (key.isEmpty()) "" else foldCjkVariants(key)
 }

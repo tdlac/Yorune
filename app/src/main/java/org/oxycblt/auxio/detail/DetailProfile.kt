@@ -20,11 +20,16 @@ package org.oxycblt.auxio.detail
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.TextUtils
+import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.annotation.StringRes
@@ -491,6 +496,793 @@ class DetailProfile(private val context: Context, private val container: LinearL
                 setOnClickListener { onPlay() }
             }
 
+    /** 「按作品」视角下用于展示的单张专辑人物分组。 */
+    internal data class WorkCharacterGroup<T>(
+        val album: T,
+        val title: String,
+        val shortLine: String,
+        val characters: List<CharacterProfileNames>,
+        val isCoStarWork: Boolean,
+    )
+
+    /** 社团资料页常驻合作 CV 横向比例条卡片：点任意行按该 CV 就地筛选本社团作品。 */
+    internal fun addCvStatsCard(
+        stats: List<CircleCvStat>,
+        onSelectCv: (String) -> Unit,
+    ) {
+        if (stats.isEmpty()) return
+        val peak = stats.maxOf { it.workCount }.coerceAtLeast(1)
+        val primaryColor = context.getAttrColorCompat(AppCompatR.attr.colorPrimary).defaultColor
+        val trackColor =
+            context.getAttrColorCompat(MaterialR.attr.colorSurfaceContainerHigh).defaultColor
+        val card = semanticCardContainer()
+
+        stats.forEachIndexed { index, stat ->
+            if (index > 0) {
+                card.addView(cardHairlineDivider())
+            }
+            val row =
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(16), dp(12), dp(16), dp(12))
+                    isClickable = true
+                    background = ripple()
+                    setOnClickListener { onSelectCv(stat.name) }
+                }
+
+            val topLine =
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+            topLine.addView(
+                text(
+                    stat.name,
+                    appearanceRes = R.style.TextAppearance_Auxio_BodyMedium_Emphasized,
+                    colorAttr = MaterialR.attr.colorOnSurface,
+                    maxLines = 1,
+                ),
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            val metricText =
+                context.getString(
+                    if (stat.workCount == 1) R.string.fmt_profile_cv_share_one
+                    else R.string.fmt_profile_cv_share,
+                    stat.workCount,
+                    stat.sharePercent,
+                )
+            topLine.addView(
+                text(
+                    metricText,
+                    appearanceRes = R.style.TextAppearance_Auxio_Mono_Semibold,
+                    colorAttr = AppCompatR.attr.colorPrimary,
+                    maxLines = 1,
+                ),
+                LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    )
+                    .apply { marginStart = dp(12) },
+            )
+            row.addView(topLine)
+
+            stat.yearSpanLabel?.let { span ->
+                row.addView(
+                    text(
+                            span,
+                            appearanceRes = R.style.TextAppearance_Auxio_Mono,
+                            colorAttr = MaterialR.attr.colorOutline,
+                            maxLines = 1,
+                        )
+                        .apply { textSize = 11f },
+                    LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        )
+                        .apply { topMargin = dp(2) },
+                )
+            }
+
+            // 极细横向比例进度条：以社团内最高合作次数为基准，一眼分辨头尾分布
+            val ratio = (stat.workCount.toFloat() / peak.toFloat()).coerceIn(0.06f, 1f)
+            val barTrack =
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    background =
+                        GradientDrawable().apply {
+                            setColor(trackColor)
+                            cornerRadius = dp(999).toFloat()
+                        }
+                }
+            barTrack.addView(
+                View(context).apply {
+                    background =
+                        GradientDrawable().apply {
+                            setColor(primaryColor)
+                            cornerRadius = dp(999).toFloat()
+                        }
+                    alpha = if (stat.workCount == peak) 1f else 0.72f
+                },
+                LinearLayout.LayoutParams(0, dp(4), ratio),
+            )
+            if (ratio < 1f) {
+                barTrack.addView(
+                    View(context),
+                    LinearLayout.LayoutParams(0, dp(4), 1f - ratio),
+                )
+            }
+            row.addView(
+                barTrack,
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(4)).apply {
+                    topMargin = dp(8)
+                },
+            )
+            card.addView(row)
+        }
+        container.addView(card)
+    }
+
+    /** 轻量二级小标题（如常驻卡片下方的「其余合作（各 1 作）」）。 */
+    fun addSubheading(title: CharSequence) {
+        container.addView(
+            text(
+                    title.toString(),
+                    appearanceRes = R.style.TextAppearance_Auxio_LabelMedium,
+                    colorAttr = MaterialR.attr.colorOnSurfaceVariant,
+                    maxLines = 1,
+                )
+                .apply { setPadding(0, dp(14), 0, dp(4)) }
+        )
+    }
+
+    /**
+     * 可折叠胶囊标签云：长尾 CV 超过 [initialLimit] 位时默认折叠，点击「展开其余 N 位」平滑展开。
+     */
+    fun addCollapsibleTags(tags: List<Tag>, initialLimit: Int = 12) {
+        if (tags.isEmpty()) return
+        if (tags.size <= initialLimit) {
+            addTags(tags)
+            return
+        }
+        val group = ChipGroup(context)
+        val containerColor =
+            ColorStateList.valueOf(
+                context.getAttrColorCompat(MaterialR.attr.colorSurfaceContainerHigh).defaultColor
+            )
+        val toggleBg =
+            ColorStateList.valueOf(
+                context.getAttrColorCompat(MaterialR.attr.colorPrimaryContainer).defaultColor
+            )
+        val toggleFg =
+            ColorStateList.valueOf(
+                context.getAttrColorCompat(MaterialR.attr.colorOnPrimaryContainer).defaultColor
+            )
+        val pillShape =
+            ShapeAppearanceModel.builder().setAllCornerSizes(dp(999).toFloat()).build()
+        var expanded = false
+
+        fun renderChips() {
+            group.removeAllViews()
+            val shown = if (expanded) tags else tags.take(initialLimit)
+            for (tag in shown) {
+                group.addView(buildTagChip(tag, containerColor, pillShape))
+            }
+            val hiddenCount = tags.size - initialLimit
+            group.addView(
+                Chip(context).apply {
+                    id = View.generateViewId()
+                    isCheckable = false
+                    isClickable = true
+                    textSize = 12f
+                    shapeAppearanceModel = pillShape
+                    chipStrokeWidth = 0f
+                    chipBackgroundColor = toggleBg
+                    setTextColor(toggleFg)
+                    setEnsureMinTouchTargetSize(false)
+                    chipMinHeight = dp(34).toFloat()
+                    text =
+                        if (expanded) {
+                            context.getString(R.string.lbl_profile_collapse)
+                        } else {
+                            context.getString(R.string.fmt_profile_expand_more, hiddenCount)
+                        }
+                    setOnClickListener {
+                        expanded = !expanded
+                        renderChips()
+                    }
+                }
+            )
+        }
+        renderChips()
+        container.addView(
+            group,
+            LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                )
+                .apply { topMargin = tiny / 2 },
+        )
+    }
+
+    /**
+     * CV 资料页「登场人物」双视角目录：
+     * - 默认「按角色」：按身份键跨作品归并、展示 1–2 行人设简介、多作常驻置顶、可展开直达专辑，共演作品诚实标注；
+     * - 可切「按作品」：按专辑分组折叠展示卡司与跳转入口，兼顾两种查找心智。
+     */
+    internal fun <T> addCharacterDirectory(
+        title: CharSequence,
+        characters: List<MergedArtistCharacter<T>>,
+        workGroups: List<WorkCharacterGroup<T>>,
+        onOpenAlbum: (T) -> Unit,
+        initialLimit: Int = 8,
+    ) {
+        if (characters.isEmpty() && workGroups.isEmpty()) return
+
+        var byCharacter = true
+        val headerRow = headingRow(title)
+        headerRow.addView(
+            text(characters.size.toString(), colorAttr = MaterialR.attr.colorOutline).apply {
+                layoutParams =
+                    LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        )
+                        .apply { marginEnd = dp(10) }
+            }
+        )
+
+        val toggleContainer =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(2), dp(2), dp(2), dp(2))
+                background =
+                    GradientDrawable().apply {
+                        setColor(
+                            context
+                                .getAttrColorCompat(MaterialR.attr.colorSurfaceContainerHigh)
+                                .defaultColor
+                        )
+                        cornerRadius = dp(999).toFloat()
+                    }
+            }
+        val activeBgColor =
+            context.getAttrColorCompat(MaterialR.attr.colorPrimaryContainer).defaultColor
+        val activeTextColor =
+            context.getAttrColorCompat(MaterialR.attr.colorOnPrimaryContainer).defaultColor
+        val inactiveTextColor =
+            context.getAttrColorCompat(MaterialR.attr.colorOnSurfaceVariant).defaultColor
+
+        fun makeSegmentTab(labelRes: Int): TextView =
+            TextView(context).apply {
+                setTextAppearance(R.style.TextAppearance_Auxio_LabelSmall)
+                textSize = 11f
+                text = context.getString(labelRes)
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+                isClickable = true
+            }
+
+        val tabByChar = makeSegmentTab(R.string.lbl_profile_view_by_character)
+        val tabByWork = makeSegmentTab(R.string.lbl_profile_view_by_work)
+        toggleContainer.addView(tabByChar)
+        toggleContainer.addView(tabByWork)
+        headerRow.addView(toggleContainer)
+        container.addView(headerRow)
+
+        val bodyHost =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams =
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    )
+            }
+        container.addView(bodyHost)
+
+        fun styleTabs() {
+            val charDrawable =
+                if (byCharacter) {
+                    GradientDrawable().apply {
+                        setColor(activeBgColor)
+                        cornerRadius = dp(999).toFloat()
+                    }
+                } else null
+            val workDrawable =
+                if (!byCharacter) {
+                    GradientDrawable().apply {
+                        setColor(activeBgColor)
+                        cornerRadius = dp(999).toFloat()
+                    }
+                } else null
+            tabByChar.background = charDrawable
+            tabByChar.setTextColor(if (byCharacter) activeTextColor else inactiveTextColor)
+            tabByWork.background = workDrawable
+            tabByWork.setTextColor(if (!byCharacter) activeTextColor else inactiveTextColor)
+        }
+
+        var showAllChars = false
+        var showAllWorks = false
+
+        fun renderBody() {
+            bodyHost.removeAllViews()
+            if (byCharacter) {
+                bodyHost.addView(
+                    buildCharactersCard(
+                        characters = characters,
+                        showAll = showAllChars,
+                        initialLimit = initialLimit,
+                        onOpenAlbum = onOpenAlbum,
+                        onToggleShowAll = {
+                            showAllChars = !showAllChars
+                            renderBody()
+                        },
+                    )
+                )
+            } else {
+                bodyHost.addView(
+                    buildWorkCharactersCard(
+                        workGroups = workGroups,
+                        showAll = showAllWorks,
+                        initialLimit = initialLimit,
+                        onOpenAlbum = onOpenAlbum,
+                        onToggleShowAll = {
+                            showAllWorks = !showAllWorks
+                            renderBody()
+                        },
+                    )
+                )
+            }
+        }
+
+        tabByChar.setOnClickListener {
+            if (!byCharacter) {
+                byCharacter = true
+                styleTabs()
+                renderBody()
+            }
+        }
+        tabByWork.setOnClickListener {
+            if (byCharacter) {
+                byCharacter = false
+                styleTabs()
+                renderBody()
+            }
+        }
+        styleTabs()
+        renderBody()
+    }
+
+    private fun <T> buildCharactersCard(
+        characters: List<MergedArtistCharacter<T>>,
+        showAll: Boolean,
+        initialLimit: Int,
+        onOpenAlbum: (T) -> Unit,
+        onToggleShowAll: () -> Unit,
+    ): View {
+        val card = semanticCardContainer()
+        val visible = if (showAll) characters else characters.take(initialLimit)
+        val mutedColor =
+            context.getAttrColorCompat(MaterialR.attr.colorOnSurfaceVariant).defaultColor
+
+        visible.forEachIndexed { index, ch ->
+            if (index > 0) {
+                card.addView(cardHairlineDivider())
+            }
+            val canExpand = ch.albums.size > 1 || ch.description.isNotBlank()
+            val row =
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(16), dp(12), dp(16), dp(12))
+                    isClickable = true
+                    background = ripple()
+                }
+
+            val topLine =
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                }
+            val chevronView =
+                if (canExpand) {
+                    text("▸", colorAttr = MaterialR.attr.colorOutline).apply { textSize = 10f }
+                } else null
+            if (chevronView != null) {
+                topLine.addView(
+                    chevronView,
+                    LinearLayout.LayoutParams(dp(14), LinearLayout.LayoutParams.WRAP_CONTENT),
+                )
+            }
+
+            // 角色主名（粗体）+ 别名（浅灰括号附注）
+            val nameSpannable = SpannableStringBuilder(ch.primaryName)
+            val firstAlias = ch.aliases.firstOrNull()
+            if (!firstAlias.isNullOrBlank() && !ch.primaryName.contains('（') && !ch.primaryName.contains('(')) {
+                val start = nameSpannable.length
+                nameSpannable.append("（").append(firstAlias).append("）")
+                nameSpannable.setSpan(
+                    ForegroundColorSpan(mutedColor),
+                    start,
+                    nameSpannable.length,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+            }
+            val nameView =
+                TextView(context).apply {
+                    setTextAppearance(R.style.TextAppearance_Auxio_BodyMedium_Emphasized)
+                    setTextColor(context.getAttrColorCompat(MaterialR.attr.colorOnSurface))
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    text = nameSpannable
+                }
+            topLine.addView(
+                nameView,
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+            )
+
+            if (ch.canonicalWorkCount >= 2) {
+                topLine.addView(
+                    badge(
+                        context.getString(R.string.fmt_profile_work_count_short, ch.canonicalWorkCount),
+                        emphasized = true,
+                    ),
+                    LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        )
+                        .apply { marginStart = dp(6) },
+                )
+            }
+            if (ch.isCoStarOnly) {
+                topLine.addView(
+                    badge(
+                        context.getString(R.string.lbl_profile_badge_costar),
+                        emphasized = false,
+                    ),
+                    LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        )
+                        .apply { marginStart = dp(6) },
+                )
+            }
+            if (!canExpand) {
+                topLine.addView(
+                    text("›", colorAttr = MaterialR.attr.colorOutline).apply { textSize = 14f },
+                    LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        )
+                        .apply { marginStart = dp(6) },
+                )
+            }
+            row.addView(topLine)
+
+            val contentIndent = if (canExpand) dp(14) else 0
+            val descView =
+                if (ch.description.isNotBlank()) {
+                    text(
+                            ch.description,
+                            colorAttr = MaterialR.attr.colorOnSurfaceVariant,
+                            appearanceRes = R.style.TextAppearance_Auxio_BodySmall,
+                            maxLines = 2,
+                        )
+                        .apply {
+                            setLineSpacing(dp(2).toFloat(), 1f)
+                            setPadding(contentIndent, dp(4), 0, 0)
+                        }
+                } else null
+            if (descView != null) {
+                row.addView(descView)
+            }
+
+            // 出处摘要行：《系列/作品名》 · 年份
+            val sourceBase =
+                when {
+                    ch.albums.size > 1 -> {
+                        val rawAnchor = ch.seriesLabel ?: ch.albums.first().title
+                        val anchor =
+                            if (rawAnchor.length > 16) rawAnchor.take(16) + "…" else rawAnchor
+                        context.getString(
+                            R.string.fmt_profile_character_from_multi,
+                            anchor,
+                            ch.albums.size,
+                        )
+                    }
+                    else -> "《${ch.albums.first().title}》"
+                }
+            val sourceLine =
+                listOfNotNull(sourceBase, ch.yearSpanLabel).joinToString(" · ")
+            val sourceView =
+                text(sourceLine, colorAttr = MaterialR.attr.colorOutline, maxLines = 1).apply {
+                    textSize = 11f
+                    setPadding(contentIndent, dp(4), 0, 0)
+                }
+            row.addView(sourceView)
+
+            if (canExpand) {
+                val expandedBox =
+                    LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        visibility = View.GONE
+                        setPadding(contentIndent, dp(8), 0, 0)
+                    }
+                for (ref in ch.albums) {
+                    val albumRow =
+                        LinearLayout(context).apply {
+                            orientation = LinearLayout.HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                            setPadding(dp(8), dp(6), dp(4), dp(6))
+                            isClickable = true
+                            background = ripple()
+                            setOnClickListener { onOpenAlbum(ref.album) }
+                        }
+                    val albumTextCol =
+                        LinearLayout(context).apply {
+                            orientation = LinearLayout.VERTICAL
+                            layoutParams =
+                                LinearLayout.LayoutParams(
+                                    0,
+                                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                                    1f,
+                                )
+                        }
+                    albumTextCol.addView(
+                        text(
+                            ref.title,
+                            colorAttr = AppCompatR.attr.colorPrimary,
+                            appearanceRes = R.style.TextAppearance_Auxio_BodySmall,
+                            maxLines = 1,
+                        )
+                    )
+                    if (ref.detailLine.isNotBlank()) {
+                        albumTextCol.addView(
+                            text(
+                                    ref.detailLine,
+                                    appearanceRes = R.style.TextAppearance_Auxio_Mono,
+                                    colorAttr = MaterialR.attr.colorOutline,
+                                    maxLines = 1,
+                                )
+                                .apply { textSize = 11f }
+                        )
+                    }
+                    albumRow.addView(albumTextCol)
+                    albumRow.addView(
+                        text("›", colorAttr = MaterialR.attr.colorOutline).apply { textSize = 14f },
+                        LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                            )
+                            .apply { marginStart = dp(6) },
+                    )
+                    expandedBox.addView(albumRow)
+                }
+                row.addView(expandedBox)
+
+                var isExpanded = false
+                row.setOnClickListener {
+                    isExpanded = !isExpanded
+                    chevronView?.text = if (isExpanded) "▾" else "▸"
+                    descView?.maxLines = if (isExpanded) Int.MAX_VALUE else 2
+                    descView?.ellipsize = if (isExpanded) null else TextUtils.TruncateAt.END
+                    sourceView.visibility = if (isExpanded) View.GONE else View.VISIBLE
+                    expandedBox.visibility = if (isExpanded) View.VISIBLE else View.GONE
+                }
+            } else {
+                val targetAlbum = ch.albums.first().album
+                row.setOnClickListener { onOpenAlbum(targetAlbum) }
+            }
+
+            card.addView(row)
+        }
+
+        if (characters.size > initialLimit) {
+            card.addView(cardHairlineDivider())
+            card.addView(
+                buildCardFooterToggle(
+                    label =
+                        if (showAll) context.getString(R.string.lbl_profile_collapse)
+                        else context.getString(R.string.fmt_profile_show_all_characters, characters.size),
+                    onClick = onToggleShowAll,
+                )
+            )
+        }
+        return card
+    }
+
+    private fun <T> buildWorkCharactersCard(
+        workGroups: List<WorkCharacterGroup<T>>,
+        showAll: Boolean,
+        initialLimit: Int,
+        onOpenAlbum: (T) -> Unit,
+        onToggleShowAll: () -> Unit,
+    ): View {
+        val card = semanticCardContainer()
+        val visible = if (showAll) workGroups else workGroups.take(initialLimit)
+        val chipBg =
+            ColorStateList.valueOf(
+                context.getAttrColorCompat(MaterialR.attr.colorSurfaceContainerHigh).defaultColor
+            )
+        val pillShape =
+            ShapeAppearanceModel.builder().setAllCornerSizes(dp(999).toFloat()).build()
+
+        visible.forEachIndexed { index, wg ->
+            if (index > 0) {
+                card.addView(cardHairlineDivider())
+            }
+            val block =
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(16), dp(12), dp(16), dp(12))
+                }
+            val head =
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    isClickable = true
+                    background = ripple()
+                    setOnClickListener { onOpenAlbum(wg.album) }
+                }
+            val titleCol =
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    layoutParams =
+                        LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                }
+            titleCol.addView(
+                text(
+                    wg.title,
+                    appearanceRes = R.style.TextAppearance_Auxio_BodyMedium_Emphasized,
+                    colorAttr = AppCompatR.attr.colorPrimary,
+                    maxLines = 1,
+                )
+            )
+            if (wg.shortLine.isNotBlank()) {
+                titleCol.addView(
+                    text(
+                            wg.shortLine,
+                            appearanceRes = R.style.TextAppearance_Auxio_Mono,
+                            colorAttr = MaterialR.attr.colorOutline,
+                            maxLines = 1,
+                        )
+                        .apply { textSize = 11f }
+                )
+            }
+            head.addView(titleCol)
+            if (wg.isCoStarWork) {
+                head.addView(
+                    badge(context.getString(R.string.lbl_profile_badge_costar), emphasized = false),
+                    LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        )
+                        .apply { marginStart = dp(6) },
+                )
+            }
+            head.addView(
+                text("›", colorAttr = MaterialR.attr.colorOutline).apply { textSize = 14f },
+                LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    )
+                    .apply { marginStart = dp(6) },
+            )
+            block.addView(head)
+
+            val chipGroup = ChipGroup(context).apply { chipSpacingVertical = dp(4) }
+            for (ch in wg.characters) {
+                chipGroup.addView(
+                    buildTagChip(Tag(ch.displayName), chipBg, pillShape)
+                )
+            }
+            block.addView(
+                chipGroup,
+                LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    )
+                    .apply { topMargin = dp(6) },
+            )
+            card.addView(block)
+        }
+
+        if (workGroups.size > initialLimit) {
+            card.addView(cardHairlineDivider())
+            card.addView(
+                buildCardFooterToggle(
+                    label =
+                        if (showAll) context.getString(R.string.lbl_profile_collapse)
+                        else context.getString(
+                            R.string.fmt_profile_expand_more,
+                            workGroups.size - initialLimit,
+                        ),
+                    onClick = onToggleShowAll,
+                )
+            )
+        }
+        return card
+    }
+
+    private fun semanticCardContainer(): LinearLayout {
+        val surfaceColor =
+            context.getAttrColorCompat(MaterialR.attr.colorSurfaceContainerLow).defaultColor
+        val strokeColor =
+            context.getAttrColorCompat(MaterialR.attr.colorOutlineVariant).defaultColor
+        val radiusPx = dp(16).toFloat()
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background =
+                GradientDrawable().apply {
+                    setColor(surfaceColor)
+                    setStroke(dp(1), strokeColor)
+                    cornerRadius = radiusPx
+                }
+            outlineProvider =
+                object : ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: android.graphics.Outline) {
+                        outline.setRoundRect(0, 0, view.width, view.height, radiusPx)
+                    }
+                }
+            clipToOutline = true
+            layoutParams =
+                LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    )
+                    .apply { topMargin = dp(4) }
+        }
+    }
+
+    private fun cardHairlineDivider(): View =
+        View(context).apply {
+            setBackgroundColor(
+                context.getAttrColorCompat(MaterialR.attr.colorOutlineVariant).defaultColor
+            )
+            alpha = 0.55f
+            layoutParams =
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(1)).apply {
+                    marginStart = dp(16)
+                    marginEnd = dp(16)
+                }
+        }
+
+    private fun buildCardFooterToggle(label: String, onClick: () -> Unit): View =
+        TextView(context).apply {
+            setTextAppearance(R.style.TextAppearance_Auxio_LabelLarge)
+            textSize = 13f
+            setTextColor(context.getAttrColorCompat(AppCompatR.attr.colorPrimary))
+            gravity = Gravity.CENTER
+            text = label
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            isClickable = true
+            background = ripple()
+            setOnClickListener { onClick() }
+        }
+
+    private fun buildTagChip(
+        tag: Tag,
+        containerColor: ColorStateList,
+        pillShape: ShapeAppearanceModel,
+    ): Chip =
+        Chip(context).apply {
+            id = View.generateViewId()
+            isCheckable = false
+            isClickable = tag.onClick != null
+            textSize = 13f
+            shapeAppearanceModel = pillShape
+            chipStrokeWidth = 0f
+            chipBackgroundColor = containerColor
+            setEnsureMinTouchTargetSize(false)
+            chipMinHeight = dp(34).toFloat()
+            text =
+                if (tag.count != null) {
+                    context.getString(R.string.fmt_tag_count, tag.label, tag.count)
+                } else {
+                    tag.label
+                }
+            tag.onClick?.let { handler -> setOnClickListener { handler() } }
+        }
+
     /** 标签云：十几个社团或 CV 不再一人一行，计数直接写进标签。 */
     fun addTags(tags: List<Tag>) {
         if (tags.isEmpty()) {
@@ -504,26 +1296,7 @@ class DetailProfile(private val context: Context, private val container: LinearL
         val pillShape =
             ShapeAppearanceModel.builder().setAllCornerSizes(dp(999).toFloat()).build()
         for (tag in tags) {
-            group.addView(
-                Chip(context).apply {
-                    id = View.generateViewId()
-                    isCheckable = false
-                    isClickable = tag.onClick != null
-                    textSize = 13f
-                    shapeAppearanceModel = pillShape
-                    chipStrokeWidth = 0f
-                    chipBackgroundColor = containerColor
-                    setEnsureMinTouchTargetSize(false)
-                    chipMinHeight = dp(34).toFloat()
-                    text =
-                        if (tag.count != null) {
-                            context.getString(R.string.fmt_tag_count, tag.label, tag.count)
-                        } else {
-                            tag.label
-                        }
-                    tag.onClick?.let { handler -> setOnClickListener { handler() } }
-                }
-            )
+            group.addView(buildTagChip(tag, containerColor, pillShape))
         }
         container.addView(
             group,

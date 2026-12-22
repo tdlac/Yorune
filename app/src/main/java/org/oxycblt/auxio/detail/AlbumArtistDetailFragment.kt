@@ -312,10 +312,10 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
                 referenceAlbums = musicRepository.library?.albums ?: albums,
             )
         val series = seriesIndex.groups
-        val roster = LinkedHashMap<String, Int>()
+        val sortedAlbums = albums.sortedByProfileRelease()
         val years = LinkedHashMap<String, Int>()
         var durationMs = 0L
-        for (album in albums.sortedByProfileRelease()) {
+        for (album in sortedAlbums) {
             durationMs += album.durationMs
             album
                 .profileReleaseDay()
@@ -324,12 +324,21 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
                     val year = day.take(4)
                     years[year] = (years[year] ?: 0) + 1
                 }
-            metaOf(album) ?: continue
-            for (cv in cvNamesOf(album).distinct()) {
-                roster[cv] = (roster[cv] ?: 0) + 1
-            }
         }
-        if (series.isEmpty() && roster.isEmpty()) {
+        // 社团用 CV 统计按规范独立作品去重，避免同一作品的多语言/重制版把合作次数虚高
+        val canonicalAlbums = seriesIndex.deduplicateCanonicalWorks(sortedAlbums)
+        val cvInputs =
+            canonicalAlbums.mapNotNull { album ->
+                metaOf(album) ?: return@mapNotNull null
+                val cvs = cvNamesOf(album)
+                if (cvs.isEmpty()) return@mapNotNull null
+                CircleCvWorkInput(
+                    cvNames = cvs,
+                    releaseYear = album.profileReleaseDay()?.takeIf { it.length >= 4 }?.take(4),
+                )
+            }
+        val cvBreakdown = DetailProfileAggregator.aggregateCircleCvStats(cvInputs)
+        if (series.isEmpty() && cvBreakdown.isEmpty) {
             container.showEmpty(R.string.lbl_artist_profile_empty)
             return
         }
@@ -389,18 +398,46 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
             }
         }
 
-        if (roster.isNotEmpty()) {
-            container.addHeading(getString(R.string.lbl_circle_cv_roster), roster.size.toString())
-            container.addTags(
-                roster.entries
-                    .sortedByDescending { it.value }
-                    .map { (cv, count) ->
-                        DetailProfile.Tag(cv, count.toString()) {
-                            applyCvFilter(cv)
-                            tabBar?.select(TAB_ALBUMS)
-                        }
-                    }
+        if (!cvBreakdown.isEmpty) {
+            val selectCvInPlace: (String) -> Unit = { cv ->
+                applyCvFilter(cv)
+                tabBar?.select(TAB_ALBUMS)
+            }
+            container.addHeading(
+                getString(
+                    if (cvBreakdown.featured.isNotEmpty()) R.string.lbl_profile_cv_frequent
+                    else R.string.lbl_circle_cv_roster
+                ),
+                cvBreakdown.totalUniqueCvs.toString(),
             )
+            if (cvBreakdown.featured.isNotEmpty()) {
+                container.addCvStatsCard(cvBreakdown.featured, selectCvInPlace)
+                if (cvBreakdown.remaining.isNotEmpty()) {
+                    val allSingle = cvBreakdown.remaining.all { it.workCount == 1 }
+                    container.addSubheading(
+                        getString(
+                            if (allSingle) R.string.lbl_profile_cv_others_single
+                            else R.string.lbl_profile_cv_others
+                        )
+                    )
+                    container.addCollapsibleTags(
+                        cvBreakdown.remaining.map { stat ->
+                            DetailProfile.Tag(
+                                label = stat.name,
+                                count = stat.workCount.takeIf { it > 1 }?.toString(),
+                            ) {
+                                selectCvInPlace(stat.name)
+                            }
+                        }
+                    )
+                }
+            } else {
+                container.addCollapsibleTags(
+                    cvBreakdown.remaining.map { stat ->
+                        DetailProfile.Tag(label = stat.name) { selectCvInPlace(stat.name) }
+                    }
+                )
+            }
         }
     }
 

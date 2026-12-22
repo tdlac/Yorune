@@ -446,7 +446,7 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
 
         val circles = LinkedHashMap<String, CircleStat>()
         val series = LinkedHashMap<String, ArtistSeriesStat>()
-        val castGroups = mutableListOf<Pair<Album, List<CharacterProfileNames>>>()
+        val castInputs = mutableListOf<ArtistCharacterAlbumInput<Album>>()
         val years = LinkedHashMap<String, Int>()
         val inSeriesBlock = mutableSetOf<Music.UID>()
         var durationMs = 0L
@@ -498,25 +498,51 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
             }
             val meta = DoujinAggregator.metaOf(album) ?: continue
             // 一张专辑的 CV 栏可能写了多人，人物表也是整张专辑的，不能算这位艺术家独占
+            val splitCvs =
+                meta.cv
+                    .flatMap { CV_NAME_SPLIT.split(it) }
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() }
+            val distinctCvs = mutableListOf<String>()
+            for (cv in splitCvs) {
+                if (distinctCvs.none { cvNamesLooselyMatch(it, cv) }) {
+                    distinctCvs += cv
+                }
+            }
             val appears =
-                ownName.isNotBlank() &&
-                    meta.cv
-                        .flatMap { CV_NAME_SPLIT.split(it) }
-                        .any { cvNamesLooselyMatch(it, ownName) }
+                ownName.isNotBlank() && distinctCvs.any { cvNamesLooselyMatch(it, ownName) }
             if (appears) {
                 val cast = meta.albumCharacterProfiles
                 if (cast.isNotEmpty()) {
-                    castGroups += album to cast
+                    castInputs +=
+                        ArtistCharacterAlbumInput(
+                            album = album,
+                            title = album.name.resolve(context),
+                            detailLine = album.profileDetailLine(),
+                            shortLine = album.profileShortLine(),
+                            releaseDay = album.profileReleaseDay(),
+                            seriesName = resolvedSeries?.name,
+                            cast = cast,
+                            descriptionsByKey =
+                                DetailProfileAggregator.buildCharacterDescriptionIndex(
+                                    meta.characters
+                                ),
+                            isCoStarWork = distinctCvs.size > 1,
+                        )
                 }
             }
         }
 
-        if (circles.isEmpty() && series.isEmpty() && castGroups.isEmpty()) {
+        val mergedCharacters =
+            DetailProfileAggregator.aggregateArtistCharacters(castInputs) { list ->
+                seriesIndex.deduplicateCanonicalWorks(list).size
+            }
+        if (circles.isEmpty() && series.isEmpty() && mergedCharacters.isEmpty()) {
             container.showEmpty(R.string.lbl_artist_profile_empty)
             return
         }
 
-        val distinctCharacterCount = countDistinctCharacters(castGroups.flatMap { it.second })
+        val distinctCharacterCount = mergedCharacters.size
         val breakdown =
             listOfNotNull(
                 context.getPlural(R.plurals.fmt_circle_count, circles.size).takeIf {
@@ -527,7 +553,7 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
                 },
                 context
                     .getPlural(R.plurals.fmt_character_count, distinctCharacterCount)
-                    .takeIf { castGroups.isNotEmpty() },
+                    .takeIf { mergedCharacters.isNotEmpty() },
             )
         container.addSummary(
             context.getString(
@@ -642,17 +668,28 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
             container.addCollapsibleGroups(groups.sortedByDescending { it.count })
         }
 
-        if (castGroups.isNotEmpty()) {
-            container.addHeading(
-                getString(R.string.lbl_artist_profile_characters),
-                distinctCharacterCount.toString(),
+        if (mergedCharacters.isNotEmpty()) {
+            val canonicalCastUids =
+                seriesIndex.deduplicateCanonicalWorks(castInputs.map { it.album }).map { it.uid }.toSet()
+            val workGroups =
+                castInputs
+                    .filter { it.album.uid in canonicalCastUids }
+                    .asReversed()
+                    .map { inp ->
+                        DetailProfile.WorkCharacterGroup(
+                            album = inp.album,
+                            title = inp.title,
+                            shortLine = inp.shortLine,
+                            characters = inp.cast,
+                            isCoStarWork = inp.isCoStarWork,
+                        )
+                    }
+            container.addCharacterDirectory(
+                title = getString(R.string.lbl_artist_profile_characters),
+                characters = mergedCharacters,
+                workGroups = workGroups,
+                onOpenAlbum = { detailModel.showAlbum(it) },
             )
-            for ((album, cast) in castGroups) {
-                container.addGroupHeading(album.name.resolve(context), album.profileShortLine()) {
-                    detailModel.showAlbum(album)
-                }
-                container.addTags(cast.map { DetailProfile.Tag(it.displayName) })
-            }
         }
     }
 

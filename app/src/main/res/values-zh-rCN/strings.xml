@@ -1120,7 +1120,20 @@
     <string name="lbl_profile_years">发行年份</string>
     <string name="lbl_profile_badge_circle">社团</string>
     <string name="lbl_profile_badge_series">系列</string>
+    <string name="lbl_profile_badge_costar">多人共演</string>
     <string name="lbl_profile_open_circle">查看社团页</string>
+    <string name="lbl_profile_cv_frequent">常驻合作 CV</string>
+    <string name="lbl_profile_cv_others">其余合作</string>
+    <string name="lbl_profile_cv_others_single">其余合作（各 1 作）</string>
+    <string name="fmt_profile_cv_share">%1$d 作 · %2$d%%</string>
+    <string name="fmt_profile_cv_share_one">%1$d 作 · %2$d%%</string>
+    <string name="fmt_profile_work_count_short">%1$d 作</string>
+    <string name="fmt_profile_expand_more">展开其余 %1$d 位</string>
+    <string name="lbl_profile_collapse">收起</string>
+    <string name="lbl_profile_view_by_character">按角色</string>
+    <string name="lbl_profile_view_by_work">按作品</string>
+    <string name="fmt_profile_character_from_multi">《%1$s》等 %2$d 部作品</string>
+    <string name="fmt_profile_show_all_characters">展开全部 %1$d 位角色</string>
 
     <plurals name="fmt_circle_count">
         <item quantity="other">%d 个社团</item>

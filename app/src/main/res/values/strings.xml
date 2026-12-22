@@ -1279,7 +1279,20 @@
     <string name="lbl_profile_years">Release years</string>
     <string name="lbl_profile_badge_circle">Circle</string>
     <string name="lbl_profile_badge_series">Series</string>
+    <string name="lbl_profile_badge_costar">Multi-CV</string>
     <string name="lbl_profile_open_circle">Open circle page</string>
+    <string name="lbl_profile_cv_frequent">Frequent CVs</string>
+    <string name="lbl_profile_cv_others">Other CVs</string>
+    <string name="lbl_profile_cv_others_single">Other CVs (1 work each)</string>
+    <string name="fmt_profile_cv_share">%1$d works · %2$d%%</string>
+    <string name="fmt_profile_cv_share_one">%1$d work · %2$d%%</string>
+    <string name="fmt_profile_work_count_short">%1$d works</string>
+    <string name="fmt_profile_expand_more">Show %1$d more</string>
+    <string name="lbl_profile_collapse">Collapse</string>
+    <string name="lbl_profile_view_by_character">By character</string>
+    <string name="lbl_profile_view_by_work">By work</string>
+    <string name="fmt_profile_character_from_multi">%1$s &amp; %2$d works</string>
+    <string name="fmt_profile_show_all_characters">Show all %1$d characters</string>
 
     <plurals name="fmt_circle_count">
         <item quantity="one">%d circle</item>
