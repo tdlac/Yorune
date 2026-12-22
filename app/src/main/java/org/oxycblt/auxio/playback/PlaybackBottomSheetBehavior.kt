@@ -295,17 +295,18 @@ class PlaybackBottomSheetBehavior<V : View>(context: Context, attributeSet: Attr
 
     override fun applyWindowInsets(child: View, insets: WindowInsets): WindowInsets {
         super.applyWindowInsets(child, insets)
-        // Offset our expanded panel by the size of the playback bar, as that is shown when
-        // we slide up the panel.
+        // Keep expandedOffset at 0 so the expanded playback sheet covers the status bar area
+        // completely (preventing underlying page content from bleeding through y=0..bars.top).
+        // PlaybackPanelFragment consumes bars.top as internal top padding.
         val bars = insets.systemBarInsetsCompat
         safeInsetLeft = bars.left
         safeInsetRight = bars.right
-        expandedOffset = bars.top
+        expandedOffset = 0
         return insets.replaceSystemBarInsetsCompat(
             bars.left,
             bars.top,
             bars.right,
-            expandedOffset + bars.bottom,
+            bars.bottom,
         )
     }
 }

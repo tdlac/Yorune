@@ -21,6 +21,7 @@ package org.oxycblt.auxio.webdav
 import android.net.Uri
 import org.oxycblt.auxio.settings.RemoteBackendMode
 import org.oxycblt.auxio.webdav.doujin.normalizeCircleKey
+import org.oxycblt.auxio.webdav.doujin.personIdentityKey
 import org.oxycblt.auxio.webdav.zip.ZipUrl
 import org.oxycblt.musikr.Music
 import org.oxycblt.musikr.covers.CoverCollection
@@ -41,7 +42,11 @@ object WebDavLibraryBuilder {
         val file: WebDavFileInfo,
         var meta: WebDavParsedMetadata,
         val uid: Music.UID,
+        val anchorKey: String,
+        val isSigned: Boolean,
     ) {
+        var clusterKey: String = ""
+        var song: WebDavSong? = null
         var trackArtists: List<String> = emptyList()
         var trackAlbumArtists: List<String> = emptyList()
         var songArtists: List<String> = emptyList()
@@ -50,18 +55,75 @@ object WebDavLibraryBuilder {
         var effectiveGenres: List<String> = emptyList()
     }
 
-    private fun splitArtistNames(rawNames: List<String>): List<String> =
-        rawNames
-            .flatMap { raw -> ArtistSplitter.splitAndNormalize(raw) }
-            .distinct()
-            .filter { it.isNotEmpty() }
+    private class ClusterTables(
+        val albumMap: LinkedHashMap<String, MutableList<Candidate>>,
+        val artistMap: LinkedHashMap<String, MutableList<Candidate>>,
+        val artistNameVotes: HashMap<String, LinkedHashMap<String, Int>>,
+        val albumArtistMap: LinkedHashMap<String, MutableList<Candidate>>,
+        val genreMap: LinkedHashMap<String, MutableList<Candidate>>,
+        val circleKeyByCluster: HashMap<String, String>,
+        val circleNameByKey: HashMap<String, String>,
+    )
+
+    private fun splitArtistNames(
+        rawNames: List<String>,
+        splitCache: HashMap<String, List<String>>? = null,
+    ): List<String> {
+        if (rawNames.isEmpty()) return emptyList()
+        if (rawNames.size == 1) {
+            val single = rawNames[0]
+            if (single.isBlank()) return emptyList()
+            val parts =
+                if (splitCache != null) {
+                    splitCache.getOrPut(single) { ArtistSplitter.splitAndNormalize(single) }
+                } else {
+                    ArtistSplitter.splitAndNormalize(single)
+                }
+            if (parts.isEmpty()) return emptyList()
+            if (parts.size == 1) return if (parts[0].isNotEmpty()) parts else emptyList()
+            val seen = HashSet<String>(parts.size * 2)
+            val out = ArrayList<String>(parts.size)
+            for (p in parts) {
+                if (p.isNotEmpty() && seen.add(artistKeyOf(p))) {
+                    out.add(p)
+                }
+            }
+            return out
+        }
+        val seen = HashSet<String>(rawNames.size * 2)
+        val out = ArrayList<String>(rawNames.size)
+        for (raw in rawNames) {
+            val parts =
+                if (splitCache != null) {
+                    splitCache.getOrPut(raw) { ArtistSplitter.splitAndNormalize(raw) }
+                } else {
+                    ArtistSplitter.splitAndNormalize(raw)
+                }
+            for (p in parts) {
+                if (p.isNotEmpty() && seen.add(artistKeyOf(p))) {
+                    out.add(p)
+                }
+            }
+        }
+        return out
+    }
+
+    private fun artistKeyOf(name: String): String =
+        personIdentityKey(name).ifEmpty { name.trim().lowercase() }
 
     /**
      * 标签兜底会把纯 RJ 号目录名当成 CV（如 "RJ01735453"）。有 dlsite 记录的真声优时， 这类占位值不该留在声优列表里，否则 CV 页会出现一个点进去空空的 RJ
      * 号条目。
      */
-    private fun String.isRjCodePlaceholder(): Boolean =
-        RjCodeExtractor.extractFromText(this)?.uppercase() == this.trim().uppercase()
+    private fun String.isRjCodePlaceholder(): Boolean {
+        val trimmed = this.trim()
+        if (trimmed.length !in 8..10) return false
+        val c0 = trimmed[0]
+        if (c0 != 'R' && c0 != 'r' && c0 != 'B' && c0 != 'b' && c0 != 'V' && c0 != 'v') {
+            return false
+        }
+        return RjCodeExtractor.extractFromText(trimmed)?.uppercase() == trimmed.uppercase()
+    }
 
     fun build(
         list: List<Pair<WebDavFileInfo, WebDavParsedMetadata>>,
@@ -72,35 +134,117 @@ object WebDavLibraryBuilder {
             return WebDavLibrary(emptyList(), emptyList(), emptyList())
         }
 
-        val dedupedList = LinkedHashMap<String, Pair<WebDavFileInfo, WebDavParsedMetadata>>(list.size)
+        val (candidates, candidatesByAnchor) = buildCandidatesAndAnchors(list)
+        val tPhase1Start = System.currentTimeMillis()
+
+        val tables = clusterCandidates(candidatesByAnchor)
+        val tPhase2Start = System.currentTimeMillis()
+
+        val dummyAlbum =
+            WebDavAlbum(
+                createMusicUid('a', "placeholder:WebDAV"),
+                naming.name("WebDAV", null),
+                emptyList(),
+                emptyList(),
+            )
+        val dummyArtist =
+            WebDavArtist(
+                createMusicUid('r', "placeholder:WebDAV"),
+                naming.name("WebDAV", null),
+                emptyList(),
+                emptyList(),
+            )
+        val coverByUrl = HashMap<Pair<String, String?>, WebDavCover>(1024)
+        val songs = buildSongs(candidates, dummyAlbum, authHeader, buildStart, coverByUrl)
+        val tPhase3Start = System.currentTimeMillis()
+
+        val library =
+            buildMusicGraph(
+                candidates = candidates,
+                songs = songs,
+                tables = tables,
+                dummyAlbum = dummyAlbum,
+                dummyArtist = dummyArtist,
+                authHeader = authHeader,
+                buildStart = buildStart,
+                coverByUrl = coverByUrl,
+            )
+        val buildEnd = System.currentTimeMillis()
+        L.d(
+            "WebDavLibraryBuilder.build took ${buildEnd - buildStart}ms (candidates: ${candidates.size}, " +
+                "uid+anchor=${tPhase1Start - buildStart}ms, cluster=${tPhase2Start - tPhase1Start}ms, " +
+                "songs=${tPhase3Start - tPhase2Start}ms, graph=${buildEnd - tPhase3Start}ms)"
+        )
+        return library
+    }
+
+    private fun buildCandidatesAndAnchors(
+        list: List<Pair<WebDavFileInfo, WebDavParsedMetadata>>
+    ): Pair<ArrayList<Candidate>, LinkedHashMap<String, ArrayList<Candidate>>> {
+        val dedupedList = LinkedHashMap<String, Pair<WebDavFileInfo, WebDavParsedMetadata>>(list.size * 4 / 3 + 16)
         for (pair in list) {
             dedupedList[pair.first.url] = pair
         }
 
-        val candidates =
-            dedupedList.values.mapNotNull { (file, meta) ->
-                runCatching { Candidate(file, meta, createMusicUid('s', file.url)) }
-                    .getOrElse { e ->
-                        L.w(e, "Failed to create candidate for %s", file.url)
-                        null
-                    }
+        val anchorCache = HashMap<String, Pair<String, Boolean>>(1024)
+        val candidates = ArrayList<Candidate>(dedupedList.size)
+        val candidatesByAnchor = LinkedHashMap<String, ArrayList<Candidate>>(1024)
+        for ((file, meta) in dedupedList.values) {
+            try {
+                val uid = file.precomputedUid ?: createMusicUid('s', file.url)
+                val cachedAnchorKey = file.precomputedAnchorKey
+                val anchorKey: String
+                val isSigned: Boolean
+                if (cachedAnchorKey != null) {
+                    anchorKey = cachedAnchorKey
+                    isSigned = file.precomputedIsSigned
+                } else {
+                    val resolved = anchorPath(file, anchorCache)
+                    anchorKey = resolved.first
+                    isSigned = resolved.second
+                }
+                val c = Candidate(file, meta, uid, anchorKey, isSigned)
+                candidates.add(c)
+                val bucket = candidatesByAnchor[anchorKey]
+                if (bucket != null) {
+                    bucket.add(c)
+                } else {
+                    val created = ArrayList<Candidate>(8)
+                    created.add(c)
+                    candidatesByAnchor[anchorKey] = created
+                }
+            } catch (e: Throwable) {
+                L.w(e, "Failed to create candidate for %s", file.url)
             }
+        }
+        return candidates to candidatesByAnchor
+    }
 
-        val anchorCache = mutableMapOf<String, Pair<String, Boolean>>()
-        val anchorResultMap = candidates.associate { it.uid to anchorPath(it.file, anchorCache) }
-        val candidatesByAnchor =
-            candidates.groupBy { anchorResultMap[it.uid]?.first ?: it.file.parentDirName }
-        val candidateClusterKeyMap = mutableMapOf<Music.UID, String>()
-        val albumMap = mutableMapOf<String, MutableList<Candidate>>()
-        val artistMap = mutableMapOf<String, MutableList<Candidate>>()
-        val albumArtistMap = mutableMapOf<String, MutableList<Candidate>>()
-        val genreMap = mutableMapOf<String, MutableList<Candidate>>()
+    private fun clusterCandidates(
+        candidatesByAnchor: Map<String, List<Candidate>>
+    ): ClusterTables {
+        val albumMap = LinkedHashMap<String, MutableList<Candidate>>(candidatesByAnchor.size * 4 / 3 + 16)
+        val artistMap = LinkedHashMap<String, MutableList<Candidate>>(512)
+        val artistNameVotes = HashMap<String, LinkedHashMap<String, Int>>(512)
+        val albumArtistMap = LinkedHashMap<String, MutableList<Candidate>>(512)
+        val genreMap = LinkedHashMap<String, MutableList<Candidate>>(256)
         /** [normalizeCircleKey] of each album cluster's circle, and the spelling to show for it. */
-        val circleKeyByCluster = mutableMapOf<String, String>()
-        val circleNameByKey = mutableMapOf<String, String>()
+        val circleKeyByCluster = HashMap<String, String>(candidatesByAnchor.size * 4 / 3 + 16)
+        val circleNameByKey = HashMap<String, String>(512)
+        // 同一张专辑的所有曲目共享同一个 DoujinMeta 实例与相同的艺人/流派文本，缓存切分结果避免重复跑正则
+        val dmCvCache = java.util.IdentityHashMap<org.oxycblt.auxio.webdav.doujin.DoujinMeta, List<String>>()
+        val dmGenresCache = java.util.IdentityHashMap<org.oxycblt.auxio.webdav.doujin.DoujinMeta, List<String>>()
+        val artistSplitCache = HashMap<String, List<String>>(512)
+        val genreSplitCache = HashMap<String?, List<String>>(256)
 
         for ((anchorKey, groupCandidates) in candidatesByAnchor) {
-            val isSigned = groupCandidates.any { anchorResultMap[it.uid]?.second == true }
+            var isSigned = false
+            for (c in groupCandidates) {
+                if (c.isSigned) {
+                    isSigned = true
+                    break
+                }
+            }
 
             if (isSigned) {
                 val anchorDirName = anchorKey.substringAfterLast('/')
@@ -191,12 +335,13 @@ object WebDavLibraryBuilder {
                 if (recordCircle.isNotEmpty() || !circleNameByKey.containsKey(circleKey)) {
                     circleNameByKey[circleKey] = circleName
                 }
-                albumArtistMap.getOrPut(circleKey) { mutableListOf() }.addAll(groupCandidates)
+                albumArtistMap.getOrPut(circleKey) { ArrayList() }.addAll(groupCandidates)
             }
 
+            val albumBucket = albumMap.getOrPut(albumClusterKey) { ArrayList(groupCandidates.size) }
             for (c in groupCandidates) {
-                candidateClusterKeyMap[c.uid] = albumClusterKey
-                albumMap.getOrPut(albumClusterKey) { mutableListOf() }.add(c)
+                c.clusterKey = albumClusterKey
+                albumBucket.add(c)
 
                 // 语义 1（:111 与 :154）：artists 非空用之，否则 [artist]
                 val tagArtists =
@@ -205,17 +350,33 @@ object WebDavLibraryBuilder {
                             c.meta.artists
                         } else {
                             listOfNotNull(c.meta.artist.takeIf { it.isNotBlank() })
-                        }
+                        },
+                        artistSplitCache,
                     )
                 // otome 整理的专辑把 CV 写进 TPE1 标签，手机端新加的只有 dlsite.json 的 cv 字段。
                 // 两者合并去重（不丢弃标签里可能多出来的声优），但标签兜底出来的「RJ 号假 CV」
                 // 在有真声优时必须剔除，否则 CV 页会多一个 RJ 号幽灵条目。uid 规则与 TPE1 派生的
                 // 一致，故新专辑的声优能与同 CV 的其他作品聚合到同一个艺术家页。
-                val dmCv = c.file.doujinMeta?.cv.orEmpty().flatMap { splitArtistNames(listOf(it)) }
+                val dm = c.file.doujinMeta
+                val dmCv =
+                    if (dm == null) {
+                        emptyList()
+                    } else {
+                        dmCvCache.getOrPut(dm) {
+                            splitArtistNames(dm.cv, artistSplitCache)
+                        }
+                    }
                 val tagArtistsReal =
                     if (dmCv.isEmpty()) tagArtists
                     else tagArtists.filterNot { it.isRjCodePlaceholder() }
-                val effectiveArtists = (tagArtistsReal + dmCv).distinct()
+                val effectiveArtists =
+                    if (dmCv.isEmpty()) {
+                        tagArtistsReal
+                    } else if (tagArtistsReal.isEmpty()) {
+                        dmCv.distinctBy { artistKeyOf(it) }
+                    } else {
+                        (tagArtistsReal + dmCv).distinctBy { artistKeyOf(it) }
+                    }
                 val hasDmCv = dmCv.isNotEmpty()
                 c.trackArtists = effectiveArtists
 
@@ -242,288 +403,397 @@ object WebDavLibraryBuilder {
                         effectiveArtists
                     }
 
-                // 声优列表（CV）：只由 track 自身的 artist 聚合，确保不混入社团名
+                // 声优列表（CV）：按统一身份键聚类，合并全半角空格与繁简异体写法，展示名取出现频次最高者
                 for (artistName in c.trackArtists) {
-                    artistMap.getOrPut(artistName) { mutableListOf() }.add(c)
+                    val key = artistKeyOf(artistName)
+                    artistMap.getOrPut(key) { ArrayList() }.add(c)
+                    val votes = artistNameVotes.getOrPut(key) { LinkedHashMap() }
+                    votes[artistName] = (votes[artistName] ?: 0) + 1
                 }
 
                 // 流派口径统一（与属性弹窗、DoujinMeta 的注释一致）：DLsite 官方分类优先，
                 // 音频标签只在记录没带分类时兜底。手动 RJ 抓取的专辑因此能进流派页——
                 // 与社团/CV 的注入路径同构。custom_genres 译制标签不参与，别混进来。
-                val dmGenres = c.file.doujinMeta?.genres.orEmpty().filter { it.isNotBlank() }
+                val dmGenres =
+                    if (dm == null) {
+                        emptyList()
+                    } else {
+                        dmGenresCache.getOrPut(dm) {
+                            dm.genres
+                                .filter { it.isNotBlank() }
+                                .flatMap { GenreSplitter.split(it) }
+                                .distinct()
+                        }
+                    }
                 val effectiveGenres =
                     if (dmGenres.isNotEmpty()) {
-                        dmGenres.flatMap { GenreSplitter.split(it) }.distinct()
+                        dmGenres
                     } else {
-                        GenreSplitter.split(c.meta.genre)
+                        genreSplitCache.getOrPut(c.meta.genre) { GenreSplitter.split(c.meta.genre) }
                     }
                 c.effectiveGenres = effectiveGenres
                 for (genreName in effectiveGenres) {
-                    genreMap.getOrPut(genreName) { mutableListOf() }.add(c)
+                    genreMap.getOrPut(genreName) { ArrayList() }.add(c)
                 }
             }
         }
 
-        val dummyAlbum =
-            WebDavAlbum(
-                createMusicUid('a', "placeholder:WebDAV"),
-                naming.name("WebDAV", null),
-                emptyList(),
-                emptyList(),
-            )
-        val dummyArtist =
-            WebDavArtist(
-                createMusicUid('r', "placeholder:WebDAV"),
-                naming.name("WebDAV", null),
-                emptyList(),
-                emptyList(),
-            )
+        return ClusterTables(
+            albumMap = albumMap,
+            artistMap = artistMap,
+            artistNameVotes = artistNameVotes,
+            albumArtistMap = albumArtistMap,
+            genreMap = genreMap,
+            circleKeyByCluster = circleKeyByCluster,
+            circleNameByKey = circleNameByKey,
+        )
+    }
 
-        // 同一张专辑的歌共用一个封面地址，而每个 WebDavCover 构造都要对地址做一次 MD5
-        val coverByUrl = HashMap<Pair<String, String?>, WebDavCover>()
-        val songs =
-            candidates.mapNotNull { c ->
-                runCatching {
-                        val uri = Uri.parse(c.file.url)
-                        val path =
-                            Path(
-                                Volume.ThirdParty(uri),
-                                Components.parseUnix(uri?.path ?: "/${c.file.name}"),
-                            )
-                        val songCover =
-                            c.file.coverUrl?.let { coverUrl ->
-                                coverByUrl.getOrPut(coverUrl to c.file.coverStamp) {
-                                    val effectiveAuth =
-                                        if (
-                                            authHeader != null &&
-                                                RemoteBackendMode.fromUrl(coverUrl) ==
-                                                    RemoteBackendMode.WEBDAV
-                                        ) {
-                                            authHeader
-                                        } else {
-                                            null
-                                        }
-                                    WebDavCover(coverUrl, effectiveAuth, c.file.coverStamp)
+    private fun buildSongs(
+        candidates: List<Candidate>,
+        dummyAlbum: WebDavAlbum,
+        authHeader: String?,
+        buildStart: Long,
+        coverByUrl: HashMap<Pair<String, String?>, WebDavCover>,
+    ): ArrayList<WebDavSong> {
+        val parentComponentsCache = HashMap<String, Components>(1024)
+        val songs = ArrayList<WebDavSong>(candidates.size)
+        for (c in candidates) {
+            try {
+                val uri = Uri.parse(c.file.url)
+                // c.file.path 已在解析/快缓存阶段完成目录级缓存解码，避免每首歌重复触发 uri.path 的全量 URLDecode
+                val components =
+                    if (ZipUrl.isZipUrl(c.file.url)) {
+                        Components.root()
+                    } else {
+                        val rawPath = c.file.path.ifEmpty { uri?.path ?: "/${c.file.name}" }
+                        val lastSlash = rawPath.lastIndexOf('/')
+                        if (lastSlash > 0 && lastSlash < rawPath.length - 1) {
+                            val dirPart = rawPath.substring(0, lastSlash)
+                            val leafPart = rawPath.substring(lastSlash + 1)
+                            val parentComp =
+                                parentComponentsCache.getOrPut(dirPart) {
+                                    Components.parseUnix(dirPart)
                                 }
-                            }
-                        val effTrack = if (c.meta.trackNo > 0) c.meta.trackNo else c.meta.track
-                        WebDavSong(
-                            uid = c.uid,
-                            name = naming.name(c.meta.title, null),
-                            track = effTrack,
-                            uri = uri,
-                            path = path,
-                            format = inferFormat(c.file.name),
-                            size = c.file.size,
-                            durationMs = c.meta.durationMs,
-                            album = dummyAlbum,
-                            artists = emptyList(),
-                            genres = emptyList(),
-                            bitrateKbps = c.meta.bitrateKbps,
-                            sampleRateHz = c.meta.sampleRateHz,
-                            modifiedMs = c.file.modifiedMs,
-                            addedMs = c.file.addedMs ?: buildStart,
-                            cover = songCover,
-                            lyrics = c.meta.lyrics,
-                            albumArtist = c.meta.albumArtist,
-                            genre = c.meta.genre,
-                            year = c.meta.year,
-                            trackNo = c.meta.trackNo,
-                            trackTotal = c.meta.trackTotal,
-                            discNo = c.meta.discNo,
-                            discTotal = c.meta.discTotal,
-                            audioFormat = c.meta.format,
-                            comment = c.meta.comment,
-                            description = c.meta.description,
-                            summary = c.meta.summary,
-                            rjCode = c.meta.rjCode,
-                            etag = c.file.etag,
-                        )
+                            parentComp.child(leafPart)
+                        } else {
+                            Components.parseUnix(rawPath)
+                        }
                     }
-                    .getOrElse { e ->
-                        L.w(e, "Failed to build song for %s", c.file.url)
-                        null
-                    }
-            }
-
-        val songByUid = songs.associateBy { it.uid }
-        val candidateByUid = candidates.associateBy { it.uid }
-
-        // 合并因目录拆分导致的同专辑多份：按 (社团, 去碟片号后的专辑名) 归并
-        // 同时更新 candidateClusterKeyMap，让被合并的歌曲指向主专辑 key
-        val mergedAlbumMap = mergeSplitAlbums(albumMap, candidateClusterKeyMap)
-
-        val albumsWithKey =
-            mergedAlbumMap.mapNotNull { (clusterKey, cList) ->
-                runCatching {
-                        // 显示名优先用 dlsite.json 的正式作品名，取代 RJ 号/目录名这类兜底值——这正是
-                        // otome 写进 TALB 标签的效果。只改显示名，不动 clusterKey，album.uid 因此不变，
-                        // 专辑评分/播放历史/歌单关联全部保全。
-                        val recordTitle =
-                            cList
-                                .firstNotNullOfOrNull { it.file.doujinMeta }
-                                ?.title
-                                ?.trim()
-                                .takeUnless { it.isNullOrBlank() }
-                        val albumName = recordTitle ?: albumNameFromKey(clusterKey)
-                        val albumSongs = cList.mapNotNull { songByUid[it.uid] }
-                        val albumUid = createMusicUid('a', "album:$clusterKey")
-                        val albumCoverPairs =
-                            cList.mapNotNull { c -> c.file.coverUrl?.let { it to c.file.coverStamp } }.distinct()
-                        val dlsiteCoverUrl =
-                            cList.firstNotNullOfOrNull { c ->
-                                c.file.doujinMeta
-                                    ?.coverUrl
-                                    ?.trim()
-                                    ?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
-                            }
-                        // 若当前封面仅来自压缩包内自动猜图，优先采用 DLsite 原网页官方封面；特典图片作为可选项保留在画册中
-                        val onlyAutoGuessedZipCover =
-                            albumCoverPairs.isNotEmpty() &&
-                                albumCoverPairs.all { (u, _) -> ZipUrl.isZipUrl(u) }
-                        val resolvedAlbumCovers =
-                            if (dlsiteCoverUrl != null && (albumCoverPairs.isEmpty() || onlyAutoGuessedZipCover)) {
-                                val official =
-                                    coverByUrl.getOrPut(dlsiteCoverUrl to null) {
-                                        WebDavCover(dlsiteCoverUrl, null, null)
-                                    }
-                                for (song in albumSongs) {
-                                    song.cover = official
-                                }
-                                listOf(official)
-                            } else if (albumCoverPairs.isNotEmpty()) {
-                                albumCoverPairs.map { (url, stamp) ->
-                                    coverByUrl.getOrPut(url to stamp) {
-                                        val effectiveAuth =
-                                            if (
-                                                authHeader != null &&
-                                                    RemoteBackendMode.fromUrl(url) ==
-                                                        RemoteBackendMode.WEBDAV &&
-                                                    !url.contains("dlsite.jp", ignoreCase = true)
-                                            ) {
-                                                authHeader
-                                            } else {
-                                                null
-                                            }
-                                        WebDavCover(url, effectiveAuth, stamp)
-                                    }
-                                }
-                            } else {
-                                albumSongs.mapNotNull { it.cover }
-                            }
-                        val albumCovers = CoverCollection.from(resolvedAlbumCovers)
-                        val albumRjCode = cList.mapNotNull { it.meta.rjCode }.firstOrNull()
-                        val albumExtras =
-                            cList
-                                .flatMap { it.file.extraMedia }
-                                .distinctBy { it.uri.toString() }
-                                .map {
+                val path = Path(Volume.ThirdParty(uri), components)
+                val coverUrl = c.file.coverUrl
+                val songCover =
+                    if (coverUrl != null) {
+                        val coverKey = coverUrl to c.file.coverStamp
+                        coverByUrl[coverKey]
+                            ?: run {
+                                val effectiveAuth =
                                     if (
                                         authHeader != null &&
-                                            it.authHeader == null &&
-                                            RemoteBackendMode.fromUrl(it.uri.toString()) ==
+                                            RemoteBackendMode.fromUrl(coverUrl) ==
                                                 RemoteBackendMode.WEBDAV
                                     ) {
-                                        it.copy(authHeader = authHeader)
+                                        authHeader
                                     } else {
-                                        it
+                                        null
                                     }
+                                WebDavCover(coverUrl, effectiveAuth, c.file.coverStamp).also {
+                                    coverByUrl[coverKey] = it
                                 }
-                        val album =
-                            WebDavAlbum(
-                                uid = albumUid,
-                                name = naming.name(albumName, null),
-                                songs = albumSongs,
-                                artists = emptyList(),
-                                // 专辑没有独立的首次入库记录：取成员歌曲里最早的 addedMs。
-                                addedMs = albumSongs.minOfOrNull { it.addedMs } ?: buildStart,
-                                covers = albumCovers,
-                                rjCode = albumRjCode,
-                                extraMedia = albumExtras,
-                                doujinMeta = cList.firstNotNullOfOrNull { it.file.doujinMeta },
-                                doujinStamp = cList.firstNotNullOfOrNull { it.file.doujinStamp },
-                                scannedDoujinUrl = cList.firstNotNullOfOrNull { it.file.scannedDoujinUrl },
-                                scannedDoujinStamp = cList.firstNotNullOfOrNull { it.file.scannedDoujinStamp },
-                            )
-                        clusterKey to album
-                    }
-                    .getOrElse { e ->
-                        L.w(e, "Failed to build album for %s", clusterKey)
+                            }
+                    } else {
                         null
                     }
+                val effTrack = if (c.meta.trackNo > 0) c.meta.trackNo else c.meta.track
+                val song =
+                    WebDavSong(
+                        uid = c.uid,
+                        name = naming.name(c.meta.title, null),
+                        track = effTrack,
+                        uri = uri,
+                        path = path,
+                        format = inferFormat(c.file.name),
+                        size = c.file.size,
+                        durationMs = c.meta.durationMs,
+                        album = dummyAlbum,
+                        artists = emptyList(),
+                        genres = emptyList(),
+                        bitrateKbps = c.meta.bitrateKbps,
+                        sampleRateHz = c.meta.sampleRateHz,
+                        modifiedMs = c.file.modifiedMs,
+                        addedMs = c.file.addedMs ?: buildStart,
+                        cover = songCover,
+                        lyrics = c.meta.lyrics,
+                        albumArtist = c.meta.albumArtist,
+                        genre = c.meta.genre,
+                        year = c.meta.year,
+                        trackNo = c.meta.trackNo,
+                        trackTotal = c.meta.trackTotal,
+                        discNo = c.meta.discNo,
+                        discTotal = c.meta.discTotal,
+                        audioFormat = c.meta.format,
+                        comment = c.meta.comment,
+                        description = c.meta.description,
+                        summary = c.meta.summary,
+                        rjCode = c.meta.rjCode,
+                        etag = c.file.etag,
+                    )
+                c.song = song
+                songs.add(song)
+            } catch (e: Throwable) {
+                L.w(e, "Failed to build song for %s", c.file.url)
             }
-        val albums = albumsWithKey.map { it.second }
-        val albumByClusterKey = albumsWithKey.toMap()
-
-        // 关键：在构建 Artist 之前，立即将真实的 Album 实体赋给每个歌曲，避免 artist.explicitAlbums 引用 dummyAlbum("WebDAV")
-        for (song in songs) {
-            val clusterKey = candidateClusterKeyMap[song.uid]
-            val alb =
-                if (clusterKey != null) albumByClusterKey[clusterKey] ?: dummyAlbum else dummyAlbum
-            song.album = alb
         }
+        return songs
+    }
 
-        val artists =
-            artistMap.mapNotNull { (artistName, cList) ->
-                runCatching {
-                        val artistSongs = cList.mapNotNull { songByUid[it.uid] }
-                        val artistUid = createMusicUid('r', "artist:$artistName")
-                        // 此时 song.album 已经是真实专辑，过滤掉 dummyAlbum 和 "WebDAV" 假专辑
-                        val artistAlbums =
-                            artistSongs
-                                .map { it.album }
-                                .filter {
-                                    it != dummyAlbum && (it.name as? Name.Known)?.raw != "WebDAV"
+    private fun buildMusicGraph(
+        candidates: List<Candidate>,
+        songs: List<WebDavSong>,
+        tables: ClusterTables,
+        dummyAlbum: WebDavAlbum,
+        dummyArtist: WebDavArtist,
+        authHeader: String?,
+        buildStart: Long,
+        coverByUrl: HashMap<Pair<String, String?>, WebDavCover>,
+    ): WebDavLibrary {
+        // 合并因目录拆分导致的同专辑多份：按 (社团, 去碟片号后的专辑名) 归并，同时更新候选的 clusterKey
+        val mergedAlbumMap = mergeSplitAlbums(tables.albumMap)
+
+        val albumsWithKey = ArrayList<Pair<String, WebDavAlbum>>(mergedAlbumMap.size)
+        val albumByClusterKey = HashMap<String, WebDavAlbum>(mergedAlbumMap.size * 4 / 3 + 16)
+        var totalSanitizedExtrasRemoved = 0
+        var sanitizedAlbumsCount = 0
+        for ((clusterKey, cList) in mergedAlbumMap) {
+            try {
+                // 显示名优先用 dlsite.json 的正式作品名，取代 RJ 号/目录名这类兜底值——这正是
+                // otome 写进 TALB 标签的效果。只改显示名，不动 clusterKey，album.uid 因此不变，
+                // 专辑评分/播放历史/歌单关联全部保全。
+                val recordTitle =
+                    cList
+                        .firstNotNullOfOrNull { it.file.doujinMeta }
+                        ?.title
+                        ?.trim()
+                        .takeUnless { it.isNullOrBlank() }
+                val albumName = recordTitle ?: albumNameFromKey(clusterKey)
+                val albumSongs = cList.mapNotNull { it.song }
+                val albumUid = createMusicUid('a', "album:$clusterKey")
+                val albumCoverPairs =
+                    cList.mapNotNull { c -> c.file.coverUrl?.let { it to c.file.coverStamp } }.distinct()
+                val dlsiteCoverUrl =
+                    cList.firstNotNullOfOrNull { c ->
+                        c.file.doujinMeta
+                            ?.coverUrl
+                            ?.trim()
+                            ?.takeIf { it.startsWith("http://") || it.startsWith("https://") }
+                    }
+                // 若当前封面仅来自压缩包内自动猜图，优先采用 DLsite 原网页官方封面；特典图片作为可选项保留在画册中
+                val onlyAutoGuessedZipCover =
+                    albumCoverPairs.isNotEmpty() &&
+                        albumCoverPairs.all { (u, _) -> ZipUrl.isZipUrl(u) }
+                val resolvedAlbumCovers =
+                    if (dlsiteCoverUrl != null && (albumCoverPairs.isEmpty() || onlyAutoGuessedZipCover)) {
+                        val official =
+                            coverByUrl.getOrPut(dlsiteCoverUrl to null) {
+                                WebDavCover(dlsiteCoverUrl, null, null)
+                            }
+                        for (song in albumSongs) {
+                            song.cover = official
+                        }
+                        listOf(official)
+                    } else if (albumCoverPairs.isNotEmpty()) {
+                        albumCoverPairs.map { (url, stamp) ->
+                            coverByUrl.getOrPut(url to stamp) {
+                                val effectiveAuth =
+                                    if (
+                                        authHeader != null &&
+                                            RemoteBackendMode.fromUrl(url) ==
+                                                RemoteBackendMode.WEBDAV &&
+                                            !url.contains("dlsite.jp", ignoreCase = true)
+                                    ) {
+                                        authHeader
+                                    } else {
+                                        null
+                                    }
+                                WebDavCover(url, effectiveAuth, stamp)
+                            }
+                        }
+                    } else {
+                        albumSongs.mapNotNull { it.cover }
+                    }
+                val albumCovers = CoverCollection.from(resolvedAlbumCovers)
+                val albumRjCode = cList.firstNotNullOfOrNull { it.meta.rjCode }
+                // 同专辑所有歌曲通常共享同一份 extraMedia 引用，先按引用去重再按 URI 去重，避免 20 首歌把 50 个特典展开成 1000 份
+                val distinctExtraLists = ArrayList<List<org.oxycblt.auxio.detail.extra.ExtraMediaItem>>(2)
+                for (c in cList) {
+                    val list = c.file.extraMedia
+                    if (list.isNotEmpty() && distinctExtraLists.none { it === list }) {
+                        distinctExtraLists.add(list)
+                    }
+                }
+                val albumExtras =
+                    if (distinctExtraLists.isEmpty()) {
+                        emptyList()
+                    } else if (distinctExtraLists.size == 1 && authHeader == null) {
+                        val single = distinctExtraLists[0]
+                        if (single.size <= 1) {
+                            single
+                        } else {
+                            val seen = HashSet<String>(single.size * 4 / 3 + 4)
+                            var hasDup = false
+                            for (item in single) {
+                                if (!seen.add(item.uri.toString())) {
+                                    hasDup = true
+                                    break
                                 }
-                                .distinctBy { it.uid }
-                        WebDavArtist(
-                            uid = artistUid,
-                            name = naming.name(artistName, null),
-                            songs = artistSongs,
-                            explicitAlbums = artistAlbums,
-                            implicitAlbums = emptyList(),
+                            }
+                            if (!hasDup) single else single.distinctBy { it.uri.toString() }
+                        }
+                    } else {
+                        distinctExtraLists
+                            .flatten()
+                            .distinctBy { it.uri.toString() }
+                            .map {
+                                if (
+                                    authHeader != null &&
+                                        it.authHeader == null &&
+                                        RemoteBackendMode.fromUrl(it.uri.toString()) ==
+                                            RemoteBackendMode.WEBDAV
+                                ) {
+                                    it.copy(authHeader = authHeader)
+                                } else {
+                                    it
+                                }
+                            }
+                    }
+                val sanitizedExtrasResult =
+                    if (albumExtras.isEmpty()) {
+                        AlbumExtraSanitizer.SanitizeResult(emptyList(), 0)
+                    } else {
+                        // 同一张专辑同目录下的多首歌曲作用域完全相同，按父目录/zip归档去重后传入，减少 8~10× 重复解码
+                        val sampleUrls = ArrayList<String>(4)
+                        val samplePaths = ArrayList<String>(4)
+                        val seenDirs = HashSet<String>(8)
+                        for (c in cList) {
+                            val dirSig =
+                                if (ZipUrl.isZipUrl(c.file.url)) {
+                                    c.file.url.substringBefore("&path=")
+                                } else {
+                                    c.file.path.substringBeforeLast('/', "")
+                                }
+                            if (seenDirs.add(dirSig)) {
+                                sampleUrls.add(c.file.url)
+                                samplePaths.add(c.file.path)
+                            }
+                        }
+                        AlbumExtraSanitizer.sanitize(
+                            songUrls = sampleUrls,
+                            songDecodedPaths = samplePaths,
+                            albumRjCode = albumRjCode,
+                            extras = albumExtras,
                         )
                     }
-                    .getOrElse { e ->
-                        L.w(e, "Failed to build artist for %s", artistName)
-                        null
-                    }
+                if (sanitizedExtrasResult.removedCount > 0) {
+                    totalSanitizedExtrasRemoved += sanitizedExtrasResult.removedCount
+                    sanitizedAlbumsCount++
+                }
+                val album =
+                    WebDavAlbum(
+                        uid = albumUid,
+                        name = naming.name(albumName, null),
+                        songs = albumSongs,
+                        artists = emptyList(),
+                        // 专辑没有独立的首次入库记录：取成员歌曲里最早的 addedMs。
+                        addedMs = albumSongs.minOfOrNull { it.addedMs } ?: buildStart,
+                        covers = albumCovers,
+                        rjCode = albumRjCode,
+                        extraMedia = sanitizedExtrasResult.extras,
+                        doujinMeta = cList.firstNotNullOfOrNull { it.file.doujinMeta },
+                        doujinStamp = cList.firstNotNullOfOrNull { it.file.doujinStamp },
+                        scannedDoujinUrl = cList.firstNotNullOfOrNull { it.file.scannedDoujinUrl },
+                        scannedDoujinStamp = cList.firstNotNullOfOrNull { it.file.scannedDoujinStamp },
+                    )
+                albumsWithKey.add(clusterKey to album)
+                albumByClusterKey[clusterKey] = album
+            } catch (e: Throwable) {
+                L.w(e, "Failed to build album for %s", clusterKey)
             }
-        val artistByName = artists.associateBy { it.name.raw }
+        }
+        val albums = albumsWithKey.map { it.second }
 
-        for (song in songs) {
-            val c = candidateByUid[song.uid] ?: continue
-            val arts = c.songArtists.mapNotNull { artistByName[it] }.ifEmpty { listOf(dummyArtist) }
+        // 关键：在构建 Artist 之前，立即将真实的 Album 实体赋给每个歌曲，避免 artist.explicitAlbums 引用 dummyAlbum("WebDAV")
+        for (c in candidates) {
+            val song = c.song ?: continue
+            song.album = albumByClusterKey[c.clusterKey] ?: dummyAlbum
+        }
+
+        val artists = ArrayList<WebDavArtist>(tables.artistMap.size)
+        val artistByKey = HashMap<String, WebDavArtist>(tables.artistMap.size * 4 / 3 + 16)
+        for ((artistKey, cList) in tables.artistMap) {
+            val votes = tables.artistNameVotes[artistKey].orEmpty()
+            val canonicalName = votes.entries.maxByOrNull { it.value }?.key ?: artistKey
+            try {
+                val artistSongs = cList.mapNotNull { it.song }.distinctBy { it.uid }
+                val artistUid = createMusicUid('r', "artist:$canonicalName")
+                val artistAlbums =
+                    artistSongs
+                        .map { it.album }
+                        .filter {
+                            it != dummyAlbum && (it.name as? Name.Known)?.raw != "WebDAV"
+                        }
+                        .distinctBy { it.uid }
+                val artist =
+                    WebDavArtist(
+                        uid = artistUid,
+                        name = naming.name(canonicalName, null),
+                        songs = artistSongs,
+                        explicitAlbums = artistAlbums,
+                        implicitAlbums = emptyList(),
+                    )
+                artists.add(artist)
+                artistByKey[artistKey] = artist
+            } catch (e: Throwable) {
+                L.w(e, "Failed to build artist for %s", canonicalName)
+            }
+        }
+
+        for (c in candidates) {
+            val song = c.song ?: continue
+            val arts =
+                c.songArtists
+                    .mapNotNull { artistByKey[artistKeyOf(it)] }
+                    .distinctBy { it.uid }
+                    .ifEmpty { listOf(dummyArtist) }
             song.artists = arts
         }
 
-        val genres =
-            genreMap.mapNotNull { (genreName, cList) ->
-                runCatching {
-                        val genreSongs = cList.mapNotNull { songByUid[it.uid] }
-                        val genreUid = createMusicUid('g', "genre:$genreName")
-                        val genreArtists =
-                            genreSongs
-                                .flatMap { it.artists }
-                                .filter { it != dummyArtist }
-                                .distinctBy { it.uid }
-                        WebDavGenre(
-                            uid = genreUid,
-                            name = naming.name(genreName, null),
-                            songs = genreSongs,
-                            artists = genreArtists,
-                        )
-                    }
-                    .getOrElse { e ->
-                        L.w(e, "Failed to build genre for %s", genreName)
-                        null
-                    }
+        val genres = ArrayList<WebDavGenre>(tables.genreMap.size)
+        val genreByName = HashMap<String, WebDavGenre>(tables.genreMap.size * 4 / 3 + 16)
+        for ((genreName, cList) in tables.genreMap) {
+            try {
+                val genreSongs = cList.mapNotNull { it.song }
+                val genreUid = createMusicUid('g', "genre:$genreName")
+                val genreArtists =
+                    genreSongs
+                        .flatMap { it.artists }
+                        .filter { it != dummyArtist }
+                        .distinctBy { it.uid }
+                val genre =
+                    WebDavGenre(
+                        uid = genreUid,
+                        name = naming.name(genreName, null),
+                        songs = genreSongs,
+                        artists = genreArtists,
+                    )
+                genres.add(genre)
+                genreByName[genre.name.raw] = genre
+            } catch (e: Throwable) {
+                L.w(e, "Failed to build genre for %s", genreName)
             }
-        val genreByName = genres.associateBy { it.name.raw }
+        }
 
-        for (song in songs) {
-            val c = candidateByUid[song.uid] ?: continue
-            // 与聚合阶段同一份 effectiveGenres，保证流派实体回填与 genreMap 一致
+        for (c in candidates) {
+            val song = c.song ?: continue
             val songGenres = c.effectiveGenres.mapNotNull { genreByName[it] }
             if (songGenres.isNotEmpty()) {
                 song.genres = songGenres
@@ -531,9 +801,11 @@ object WebDavLibraryBuilder {
         }
 
         for ((clusterKey, album) in albumsWithKey) {
-            val cList = albumMap[clusterKey] ?: emptyList()
-            val primaryArtistNames = cList.flatMap { it.albumPrimaryArtists }.distinct()
-            val primaryArtists = primaryArtistNames.mapNotNull { artistByName[it] }
+            val cList = tables.albumMap[clusterKey] ?: emptyList()
+            val primaryArtistNames =
+                cList.flatMap { it.albumPrimaryArtists }.distinctBy { artistKeyOf(it) }
+            val primaryArtists =
+                primaryArtistNames.mapNotNull { artistByKey[artistKeyOf(it)] }.distinctBy { it.uid }
             album.artists =
                 if (primaryArtists.isNotEmpty()) {
                     primaryArtists
@@ -545,44 +817,52 @@ object WebDavLibraryBuilder {
                 }
         }
 
-        val albumArtistsByKey =
-            albumArtistMap
-                .mapNotNull { (circleKey, cList) ->
-                    runCatching {
-                            val circleName = circleNameByKey[circleKey].orEmpty()
-                            val circleSongs = cList.mapNotNull { songByUid[it.uid] }
-                            val circleUid = createMusicUid('r', "artist:circle_$circleKey")
-                            val circleAlbums =
-                                circleSongs
-                                    .map { it.album }
-                                    .filter {
-                                        it != dummyAlbum &&
-                                            (it.name as? Name.Known)?.raw != "WebDAV"
-                                    }
-                                    .distinctBy { it.uid }
-                            circleKey to
-                                WebDavArtist(
-                                    uid = circleUid,
-                                    name = naming.name(circleName, null),
-                                    songs = circleSongs,
-                                    explicitAlbums = circleAlbums,
-                                    implicitAlbums = emptyList(),
-                                )
+        val albumArtistsByKey = HashMap<String, WebDavArtist>(tables.albumArtistMap.size * 4 / 3 + 16)
+        val albumArtists = ArrayList<WebDavArtist>(tables.albumArtistMap.size)
+        for ((circleKey, cList) in tables.albumArtistMap) {
+            try {
+                val circleName = tables.circleNameByKey[circleKey].orEmpty()
+                val circleSongs = cList.mapNotNull { it.song }
+                val circleUid = createMusicUid('r', "artist:circle_$circleKey")
+                val circleAlbums =
+                    circleSongs
+                        .map { it.album }
+                        .filter {
+                            it != dummyAlbum && (it.name as? Name.Known)?.raw != "WebDAV"
                         }
-                        .getOrElse { e ->
-                            L.w(e, "Failed to build albumArtist for %s", circleKey)
-                            null
-                        }
-                }
-                .toMap()
-        val albumArtists = albumArtistsByKey.values.toList()
+                        .distinctBy { it.uid }
+                val circleArtist =
+                    WebDavArtist(
+                        uid = circleUid,
+                        name = naming.name(circleName, null),
+                        songs = circleSongs,
+                        explicitAlbums = circleAlbums,
+                        implicitAlbums = emptyList(),
+                    )
+                albumArtistsByKey[circleKey] = circleArtist
+                albumArtists.add(circleArtist)
+            } catch (e: Throwable) {
+                L.w(e, "Failed to build albumArtist for %s", circleKey)
+            }
+        }
         for ((clusterKey, album) in albumsWithKey) {
-            album.albumArtist = circleKeyByCluster[clusterKey]?.let { albumArtistsByKey[it] }
+            album.albumArtist = tables.circleKeyByCluster[clusterKey]?.let { albumArtistsByKey[it] }
         }
 
-        val buildDuration = System.currentTimeMillis() - buildStart
-        L.d("WebDavLibraryBuilder.build took ${buildDuration}ms (candidates: ${candidates.size})")
-        return WebDavLibrary(songs, albums, artists, genres, emptyList(), albumArtists)
+        if (totalSanitizedExtrasRemoved > 0) {
+            L.i(
+                "Sanitized $totalSanitizedExtrasRemoved cross-album extraMedia entries across $sanitizedAlbumsCount albums"
+            )
+        }
+        return WebDavLibrary(
+            songs,
+            albums,
+            artists,
+            genres,
+            emptyList(),
+            albumArtists,
+            sanitizedExtraRemovedCount = totalSanitizedExtrasRemoved,
+        )
     }
 
     private fun inferFormat(fileName: String): Format {
@@ -647,9 +927,16 @@ object WebDavLibraryBuilder {
         cache: MutableMap<String, Pair<String, Boolean>>? = null,
     ): Pair<String, Boolean> {
         if (ZipUrl.isZipUrl(file.url)) {
+            val archiveKey = file.url.substringBefore("&path=")
+            if (cache != null) {
+                val cached = cache[archiveKey]
+                if (cached != null) return cached
+            }
             val archiveUrl = ZipUrl.extractRootArchiveUrl(file.url)
             if (!archiveUrl.isNullOrEmpty()) {
-                return "zip:$archiveUrl" to false
+                val res = "zip:$archiveUrl" to false
+                cache?.put(archiveKey, res)
+                return res
             }
         }
         val dirKey = file.path.substringBeforeLast('/')
@@ -715,14 +1002,13 @@ object WebDavLibraryBuilder {
      * @return 合并后的专辑映射
      */
     private fun mergeSplitAlbums(
-        albumMap: Map<String, MutableList<Candidate>>,
-        candidateClusterKeyMap: MutableMap<Music.UID, String>,
+        albumMap: Map<String, MutableList<Candidate>>
     ): Map<String, MutableList<Candidate>> {
         if (albumMap.size <= 1) return albumMap
 
         // 解析每个 clusterKey 的 (artist, albumName)
         val parsed =
-            albumMap.map { (key, list) ->
+            albumMap.map { (key, _) ->
                 val artist = key.substringBefore("|||")
                 val albumName = key.substringAfter("|||")
                 key to (artist to albumName)
@@ -747,10 +1033,10 @@ object WebDavLibraryBuilder {
             for ((key, _) in entries) {
                 albumMap[key]?.let { list ->
                     mergedList.addAll(list)
-                    // 更新 candidateClusterKeyMap，让被合并的歌曲指向主 key
+                    // 更新候选的 clusterKey，让被合并的歌曲指向主 key
                     if (key != primaryKey) {
                         for (candidate in list) {
-                            candidateClusterKeyMap[candidate.uid] = primaryKey
+                            candidate.clusterKey = primaryKey
                         }
                     }
                 }

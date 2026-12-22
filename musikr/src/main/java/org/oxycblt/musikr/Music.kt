@@ -195,6 +195,23 @@ sealed interface Music {
             internal fun musicBrainz(item: Item, mbid: UUID) = UID(Format.MUSICBRAINZ, item, mbid)
 
             /**
+             * Creates an Auxio-style [UID] directly from a micro-namespace char (`s`/`a`/`r`/`g`/`p`)
+             * and a pre-computed [UUID], avoiding the format-and-parse round-trip of [fromString].
+             */
+            fun auxio(itemChar: Char, uuid: UUID): UID? {
+                val item =
+                    when (itemChar) {
+                        Item.SONG.microNamespace -> Item.SONG
+                        Item.ALBUM.microNamespace -> Item.ALBUM
+                        Item.ARTIST.microNamespace -> Item.ARTIST
+                        Item.GENRE.microNamespace -> Item.GENRE
+                        Item.PLAYLIST.microNamespace -> Item.PLAYLIST
+                        else -> return null
+                    }
+                return UID(Format.AUXIO, item, uuid)
+            }
+
+            /**
              * Convert a [UID]'s string representation back into a concrete [UID] instance.
              *
              * @param uid The [UID]'s string representation, formatted as

@@ -33,33 +33,40 @@ import org.oxycblt.musikr.Album
  * stay visually identical. The rating comes from the module's snapshot, not a bind-time peek.
  */
 class HomeModuleGridAdapter(
-    private val ratings: Map<String, Float>,
+    private var ratings: Map<String, Float>,
     private val spanCount: Int,
     private val interactive: Boolean,
     private val onClick: (Album) -> Unit,
 ) : ListAdapter<Album, HomeModuleGridAdapter.ViewHolder>(DIFF) {
 
+    fun updateRatings(newRatings: Map<String, Float>) {
+        if (ratings != newRatings) {
+            ratings = newRatings
+            if (itemCount > 0) {
+                notifyItemRangeChanged(0, itemCount)
+            }
+        }
+    }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder =
         ViewHolder(
             ItemAlbumGridBinding.inflate(LayoutInflater.from(parent.context), parent, false),
-            ratings,
             spanCount,
             interactive,
             onClick,
         )
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) =
-        holder.bind(getItem(position))
+        holder.bind(getItem(position), ratings)
 
     class ViewHolder(
         private val binding: ItemAlbumGridBinding,
-        private val ratings: Map<String, Float>,
         private val spanCount: Int,
         private val interactive: Boolean,
         private val onClick: (Album) -> Unit,
     ) : RecyclerView.ViewHolder(binding.root) {
 
-        fun bind(album: Album) {
+        fun bind(album: Album, ratings: Map<String, Float>) {
             AlbumGridCard.bind(binding, album, spanCount, ratings[ReviewKeys.album(album)] ?: 0f)
             binding.root.isEnabled = interactive
             binding.root.setOnClickListener(

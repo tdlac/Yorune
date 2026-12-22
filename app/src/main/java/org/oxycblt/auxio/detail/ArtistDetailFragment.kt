@@ -52,6 +52,7 @@ import org.oxycblt.auxio.webdav.doujin.CV_NAME_SPLIT
 import org.oxycblt.auxio.webdav.doujin.DoujinAggregator
 import org.oxycblt.auxio.webdav.doujin.SeriesResolver
 import org.oxycblt.auxio.webdav.doujin.cvNamesLooselyMatch
+import org.oxycblt.auxio.webdav.doujin.personIdentityKey
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Artist
 import org.oxycblt.musikr.Music
@@ -84,7 +85,24 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
         super.onBindingCreated(binding, savedInstanceState)
 
         setupDetailGrid()
-        if (binding.detailTabs != null) {
+        if (isTabletDualPane) {
+            // 平板双栏：资料常驻左栏，右栏只留「作品 / 曲目」两标签，不再有「资料」页。
+            binding.detailProfileDivider?.isVisible = true
+            binding.detailProfileContent?.isVisible = true
+            val bar =
+                DetailTabBar(
+                    binding.detailTabs,
+                    binding.detailRecycler,
+                    null,
+                    TABLET_TAB_TITLES,
+                    ::applyArtistTabletTab,
+                    swipeEnabled = { listModel.selected.value.isEmpty() },
+                )
+            tabBar = bar
+            bar.install(savedInstanceState?.getInt(KEY_TAB, TAB_WORKS) ?: TAB_WORKS)
+            binding.detailTabsDivider?.isVisible = true
+        } else if (binding.detailTabs != null) {
+            // 手机端：原「作品 / 资料 / 曲目」三标签逻辑保持不变
             val bar =
                 DetailTabBar(
                     binding.detailTabs,
@@ -274,7 +292,8 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
         val name = artist.name.resolve(context)
         binding.detailNormalToolbar.title = name
         updateFollowReleaseMenu(binding, name)
-        if (binding.detailProfile?.isVisible == true) {
+        // 平板双栏模式下资料常驻左栏，进入页面与数据刷新都要重新渲染
+        if (isTabletDualPane || binding.detailProfile?.isVisible == true) {
             bindArtistProfile(artist)
         }
 
@@ -372,6 +391,17 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
         artistListAdapter.update(list, detailModel.artistSongInstructions.consume())
     }
 
+    /** 平板双栏：右栏始终是列表，两标签只切换作品/曲目区段；资料常驻左栏，不参与互斥。 */
+    private fun applyArtistTabletTab(index: Int) {
+        detailModel.setArtistTab(
+            when (index) {
+                0 -> setOf(SectionKind.Albums)
+                else -> setOf(SectionKind.Songs)
+            }
+        )
+        binding?.detailRecycler?.isVisible = true
+    }
+
     /** 作品与曲目各取一类区段；资料页不铺列表，内容接在标签下方。 */
     private fun applyArtistTab(index: Int) {
         val kinds =
@@ -416,7 +446,7 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
 
         val circles = LinkedHashMap<String, CircleStat>()
         val series = LinkedHashMap<String, ArtistSeriesStat>()
-        val castGroups = mutableListOf<Pair<Album, List<String>>>()
+        val castGroups = mutableListOf<Pair<Album, List<CharacterProfileNames>>>()
         val years = LinkedHashMap<String, Int>()
         val inSeriesBlock = mutableSetOf<Music.UID>()
         var durationMs = 0L
@@ -474,7 +504,7 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
                         .flatMap { CV_NAME_SPLIT.split(it) }
                         .any { cvNamesLooselyMatch(it, ownName) }
             if (appears) {
-                val cast = meta.castNames.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+                val cast = meta.albumCharacterProfiles
                 if (cast.isNotEmpty()) {
                     castGroups += album to cast
                 }
@@ -486,6 +516,7 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
             return
         }
 
+        val distinctCharacterCount = countDistinctCharacters(castGroups.flatMap { it.second })
         val breakdown =
             listOfNotNull(
                 context.getPlural(R.plurals.fmt_circle_count, circles.size).takeIf {
@@ -495,7 +526,7 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
                     series.isNotEmpty()
                 },
                 context
-                    .getPlural(R.plurals.fmt_character_count, castGroups.sumOf { it.second.size })
+                    .getPlural(R.plurals.fmt_character_count, distinctCharacterCount)
                     .takeIf { castGroups.isNotEmpty() },
             )
         container.addSummary(
@@ -614,13 +645,13 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
         if (castGroups.isNotEmpty()) {
             container.addHeading(
                 getString(R.string.lbl_artist_profile_characters),
-                castGroups.sumOf { it.second.size }.toString(),
+                distinctCharacterCount.toString(),
             )
             for ((album, cast) in castGroups) {
                 container.addGroupHeading(album.name.resolve(context), album.profileShortLine()) {
                     detailModel.showAlbum(album)
                 }
-                container.addTags(cast.map { DetailProfile.Tag(it) })
+                container.addTags(cast.map { DetailProfile.Tag(it.displayName) })
             }
         }
     }
@@ -774,6 +805,8 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
                 R.string.lbl_album_tab_info,
                 R.string.lbl_album_tab_songs,
             )
+        // 平板双栏只保留「作品 / 曲目」，资料已在左栏常驻
+        val TABLET_TAB_TITLES = intArrayOf(R.string.lbl_tab_works, R.string.lbl_album_tab_songs)
     }
 
     private fun handlePlaybackDecision(decision: PlaybackDecision?) {

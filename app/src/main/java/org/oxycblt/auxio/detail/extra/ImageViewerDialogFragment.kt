@@ -51,6 +51,7 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import coil3.ImageLoader
 import coil3.asDrawable
+import coil3.request.CachePolicy
 import coil3.request.Disposable
 import coil3.request.ImageRequest
 import coil3.request.target
@@ -555,6 +556,7 @@ class ImageViewerDialogFragment : DialogFragment() {
         _binding?.let {
             org.oxycblt.auxio.ui.Effect.cancel(it.imageViewerToolbarContainer)
             org.oxycblt.auxio.ui.Effect.cancel(it.imageViewerBottomBar)
+            it.imageViewerPager.adapter = null
         }
         _binding = null
         pendingSaveAction = null
@@ -624,12 +626,16 @@ class ImageViewerDialogFragment : DialogFragment() {
             // short edge is where ZoomableImageView's double-tap lands, so maxed-out zoom stays
             // pixel-exact while the peak becomes tens of MB.
             val cap =
-                with(context.resources.displayMetrics) { minOf(widthPixels, heightPixels) } * 5 / 2
+                minOf(
+                    with(context.resources.displayMetrics) { minOf(widthPixels, heightPixels) } * 2,
+                    2048,
+                )
 
             val request =
                 ImageRequest.Builder(context)
                     .data(data)
                     .size(cap, cap)
+                    .memoryCachePolicy(CachePolicy.DISABLED)
                     .apply {
                         if (!authHeader.isNullOrEmpty()) {
                             addHeader("Authorization", authHeader)
@@ -685,6 +691,7 @@ class ImageViewerDialogFragment : DialogFragment() {
         override fun onViewRecycled(holder: ViewHolder) {
             holder.request?.dispose()
             holder.request = null
+            holder.binding.pageImage.setImageDrawable(null)
             super.onViewRecycled(holder)
         }
 

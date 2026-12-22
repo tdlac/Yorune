@@ -53,6 +53,7 @@ class DoujinMetaLoaderTest {
             mockk<WebDavSettings>(relaxed = true),
             mockk<LocalDoujinStore>(relaxed = true),
             mockk<PendingPaidStore>(relaxed = true),
+            mockk<ManualOverrideStore>(relaxed = true),
             mockk(relaxed = true),
             mockk(relaxed = true),
         )
@@ -175,6 +176,7 @@ class DoujinMetaLoaderTest {
                     settings,
                     localStore,
                     mockk(relaxed = true),
+                    mockk<ManualOverrideStore>(relaxed = true),
                     mockk(relaxed = true),
                     mockk(relaxed = true),
                 )
@@ -243,6 +245,7 @@ class DoujinMetaLoaderTest {
                     settings,
                     LocalDoujinStore(emptyLocalContext),
                     mockk(relaxed = true),
+                    mockk<ManualOverrideStore>(relaxed = true),
                     mockk(relaxed = true),
                     mockk(relaxed = true),
                 )
@@ -256,6 +259,79 @@ class DoujinMetaLoaderTest {
             assertNull(cleanLoader.fetch(cleanAlbum))
             cleanLoader.clearMissingRoots()
             assertNotNull(cleanLoader.fetch(cleanAlbum))
+        } finally {
+            server.stop(0)
+            tempDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun writeOverrideBackDoesNotCreateFileOn404() = runBlocking {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        var getCount = 0
+        var putCount = 0
+        server.createContext("/dav/RJ294700/dlsite.json") { exchange ->
+            if (exchange.requestMethod == "PUT") putCount++ else getCount++
+            // 云盘原本没有 dlsite.json：404
+            exchange.sendResponseHeaders(404, -1)
+            exchange.close()
+        }
+        server.start()
+        val tempDir: File = Files.createTempDirectory("doujin_404_test").toFile()
+        try {
+            val baseUrl = "http://127.0.0.1:${server.address.port}/dav/RJ294700"
+            val settings =
+                mockk<WebDavSettings>(relaxed = true).also {
+                    every { it.backendMode } returns RemoteBackendMode.WEBDAV
+                }
+            val context =
+                mockk<Context>(relaxed = true).also { every { it.filesDir } returns tempDir }
+
+            val folder = "RJ294700"
+            val productId = "RJ294700"
+            val pendingPaid = PendingPaidStore(context).also { it.note(folder, productId, 1980) }
+            val manualOverrides =
+                ManualOverrideStore(context).also {
+                    it.put(
+                        album = mockk(relaxed = true),
+                        folder = folder,
+                        paidJpy = 1980,
+                        purchaseDate = "",
+                        seriesOverride = "",
+                        fields = setOf(ManualOverrideStore.FIELD_PAID),
+                    )
+                }
+            val loader =
+                DoujinMetaLoader(
+                    settings,
+                    mockk<LocalDoujinStore>(relaxed = true),
+                    pendingPaid,
+                    manualOverrides,
+                    mockk(relaxed = true),
+                    mockk(relaxed = true),
+                )
+
+            val uri = mockk<Uri>(relaxed = true)
+            every { uri.toString() } returns "$baseUrl/01.mp3"
+            every { uri.scheme } returns "http"
+            val song = mockk<Song>(relaxed = true)
+            every { song.uri } returns uri
+            val album =
+                WebDavAlbum(
+                    uid = createMusicUid('a', "test:RJ294700_404"),
+                    name = SimpleNaming.name("RJ294700", null),
+                    songs = listOf(song),
+                    artists = emptyList(),
+                )
+
+            // 404 时 writeOverrideBack 直接成功：清掉待补写队列，但绝不发起 PUT 新建空壳
+            assertEquals(1, loader.flushPendingPaid(listOf(album)))
+            assertTrue(getCount >= 1)
+            assertEquals(0, putCount)
+            assertTrue(pendingPaid.isEmpty)
+            val stillThere = manualOverrides.find(folder, productId)
+            assertNotNull(stillThere)
+            assertEquals(1980, stillThere?.paidJpy)
         } finally {
             server.stop(0)
             tempDir.deleteRecursively()

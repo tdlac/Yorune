@@ -797,8 +797,9 @@ class WebDavLibraryCacheTest {
             val spans = HashMap<String, LyricsSpan>()
             val entries = cache.readRecords(lineReaderOf(second), null, spans)
             assertNotNull(entries)
-            assertEquals(1, spans.size)
-            assertEquals(lyrics, spanText(second, spans.getValue(url)))
+            assertTrue("外置歌词模式下主曲库不再内联歌词", spans.isEmpty())
+            assertTrue("外置歌词文件应已创建", File(dir, WebDavLibraryCache.LYRICS_FILE_NAME).isFile)
+            assertEquals(lyrics, cache.readLyrics(sameUrl))
         } finally {
             dir.deleteRecursively()
         }
@@ -854,9 +855,10 @@ class WebDavLibraryCacheTest {
             val second = File(dir, "webdav_library.json").readBytes()
             val spans = HashMap<String, LyricsSpan>()
             assertNotNull(cache.readRecords(lineReaderOf(second), null, spans))
-            // 没改网址的那首照旧搬得回；改过网址的这首只能靠上层补
-            assertEquals(setOf(keptUrl), spans.keys)
-            assertEquals(keptLyrics, spanText(second, spans.getValue(keptUrl)))
+            assertTrue("外置歌词模式下主曲库不再内联歌词", spans.isEmpty())
+            // 没改网址的那首照旧读得回；改过网址且没登记别名的这首查不到
+            assertEquals(keptLyrics, cache.readLyrics(mockSong(keptUrl, "标题一", "社团", "专辑", 1, lyrics = null)))
+            assertNull(cache.readLyrics(mockSong(newUrl, "标题二", "社团", "专辑", 2, lyrics = null)))
             // 上一版那个位置本身没坏：按旧 url 仍读得回正文，只是新 url 查不到它，所以它算一个孤儿
             val snapshot = File(dir, "first_snapshot.json").apply { writeBytes(first) }
             val oldSpans = HashMap<String, LyricsSpan>()
@@ -922,9 +924,9 @@ class WebDavLibraryCacheTest {
             val second = File(dir, "webdav_library.json").readBytes()
             val spans = HashMap<String, LyricsSpan>()
             assertNotNull(cache.readRecords(lineReaderOf(second), null, spans))
-            assertEquals(setOf(keptUrl, newUrl), spans.keys)
-            assertEquals(keptLyrics, spanText(second, spans.getValue(keptUrl)))
-            assertEquals(carried, spanText(second, spans.getValue(newUrl)))
+            assertTrue("外置歌词模式下主曲库不再内联歌词", spans.isEmpty())
+            assertEquals(keptLyrics, cache.readLyrics(mockSong(keptUrl, "标题一", "社团", "专辑", 1, lyrics = null)))
+            assertEquals(carried, cache.readLyrics(mockSong(newUrl, "标题二", "社团", "专辑", 2, lyrics = null)))
         } finally {
             dir.deleteRecursively()
         }
@@ -972,8 +974,12 @@ class WebDavLibraryCacheTest {
             val second = File(dir, "webdav_library.json").readBytes()
             val spans = HashMap<String, LyricsSpan>()
             assertNotNull(cache.readRecords(lineReaderOf(second), null, spans))
-            assertEquals("整库唯一一段正文丢了的话，这次写盘会被拒绝、旧文件原样留着", setOf(newUrl), spans.keys)
-            assertEquals(lyrics, spanText(second, spans.getValue(newUrl)))
+            assertTrue("外置歌词模式下主曲库不再内联歌词", spans.isEmpty())
+            assertEquals(
+                "连续两次改名折叠后，新 URL 必须读得回原歌词",
+                lyrics,
+                cache.readLyrics(mockSong(newUrl, "标题", "社团", "专辑", 1, lyrics = null)),
+            )
         } finally {
             dir.deleteRecursively()
         }

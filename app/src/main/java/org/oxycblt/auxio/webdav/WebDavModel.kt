@@ -57,6 +57,14 @@ data class WebDavFileInfo(
     /** 首次入库时间；null 表示这份缓存条目还没有记录过（老缓存），由构建时种成当天。 */
     val addedMs: Long? = null,
 ) {
+    /**
+     * 快速缓存 v3 反序列化时附带的预计算结果（位于 data class 主构造之外，不影响 equals/hashCode/copy）：
+     * 冷启动构建曲库图时直接复用，跳过 6,400+ 次 MD5 与路径锚点扫描。
+     */
+    @Transient internal var precomputedUid: Music.UID? = null
+    @Transient internal var precomputedAnchorKey: String? = null
+    @Transient internal var precomputedIsSigned: Boolean = false
+
     companion object {
         /** 同一张专辑的歌只差最后一段，整条路径逐首解码等于把同一个目录解几千遍；目录段解一次存下来。 */
         private const val DECODED_DIR_LIMIT = 20000
@@ -116,6 +124,30 @@ data class WebDavParsedMetadata(
     val rjCode: String? = null,
 )
 
+private val md5Local: ThreadLocal<java.security.MessageDigest> =
+    object : ThreadLocal<java.security.MessageDigest>() {
+        override fun initialValue(): java.security.MessageDigest =
+            java.security.MessageDigest.getInstance("MD5")
+    }
+
+/** 与 [UUID.nameUUIDFromBytes] 逐比特等价，但复用线程局部 MD5 实例避免高频安全提供方锁查找。 */
+internal fun fastNameUuid(key: String): UUID {
+    val md = md5Local.get()!!
+    md.reset()
+    val md5Bytes = md.digest(key.toByteArray(Charsets.UTF_8))
+    md5Bytes[6] = (md5Bytes[6].toInt() and 0x0f or 0x30).toByte()
+    md5Bytes[8] = (md5Bytes[8].toInt() and 0x3f or 0x80).toByte()
+    var msb = 0L
+    var lsb = 0L
+    for (i in 0 until 8) {
+        msb = (msb shl 8) or (md5Bytes[i].toLong() and 0xffL)
+    }
+    for (i in 8 until 16) {
+        lsb = (lsb shl 8) or (md5Bytes[i].toLong() and 0xffL)
+    }
+    return UUID(msb, lsb)
+}
+
 fun createMusicUid(itemChar: Char, key: String): Music.UID {
     val validItemChar =
         when (itemChar) {
@@ -134,19 +166,9 @@ fun createMusicUid(itemChar: Char, key: String): Music.UID {
             else -> 's'
         }
     return try {
-        val uuid = UUID.nameUUIDFromBytes(key.toByteArray())
-        Music.UID.fromString("ua$validItemChar$uuid")
-            ?: run {
-                val fallbackUuid =
-                    UUID.nameUUIDFromBytes(
-                        "fallback:$validItemChar:${key.hashCode()}".toByteArray()
-                    )
-                Music.UID.fromString("ua$validItemChar$fallbackUuid")!!
-            }
+        Music.UID.auxio(validItemChar, fastNameUuid(key))!!
     } catch (e: Exception) {
-        val fallbackUuid =
-            UUID.nameUUIDFromBytes("fallback:$validItemChar:${key.hashCode()}".toByteArray())
-        Music.UID.fromString("ua$validItemChar$fallbackUuid")!!
+        Music.UID.auxio(validItemChar, fastNameUuid("fallback:$validItemChar:${key.hashCode()}"))!!
     }
 }
 
@@ -171,12 +193,13 @@ class WebDavCover(
     val authHeader: String? = null,
     val stamp: String? = null,
 ) : Cover {
-    override val id: String =
+    override val id: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
         if (stamp.isNullOrEmpty()) {
-            "webdav_cover:${UUID.nameUUIDFromBytes(url.toByteArray())}"
+            "webdav_cover:${fastNameUuid(url)}"
         } else {
-            "webdav_cover:${UUID.nameUUIDFromBytes(url.toByteArray())}:$stamp"
+            "webdav_cover:${fastNameUuid(url)}:$stamp"
         }
+    }
 
     override suspend fun open(): InputStream? {
         return WebDavCoverCache.openStream(url, authHeader)
@@ -239,7 +262,7 @@ val Song.rjCode: String?
 class WebDavAlbum(
     override val uid: Music.UID,
     override val name: Name.Known,
-    override val songs: Collection<Song>,
+    override var songs: Collection<Song>,
     override var artists: List<Artist>,
     override val addedMs: Long = System.currentTimeMillis(),
     override var covers: CoverCollection = CoverCollection.from(songs.mapNotNull { it.cover }),
@@ -251,11 +274,32 @@ class WebDavAlbum(
     var scannedDoujinUrl: String? = null,
     var scannedDoujinStamp: String? = null,
 ) : Album {
+    @Volatile private var cachedDatesSongs: Collection<Song>? = null
+    @Volatile private var cachedDatesRange: Date.Range? = null
+
     override val durationMs: Long
-        get() = songs.sumOf { it.durationMs }
+        get() {
+            var total = 0L
+            for (s in songs) total += s.durationMs
+            return total
+        }
 
     override val dates: Date.Range?
-        get() = songs.mapNotNull { it.date }.ifEmpty { null }?.run { Date.Range(min(), max()) }
+        get() {
+            val current = songs
+            if (cachedDatesSongs === current) return cachedDatesRange
+            var minDate: Date? = null
+            var maxDate: Date? = null
+            for (s in current) {
+                val d = s.date ?: continue
+                if (minDate == null || d < minDate) minDate = d
+                if (maxDate == null || d > maxDate) maxDate = d
+            }
+            val range = if (minDate != null && maxDate != null) Date.Range(minDate, maxDate) else null
+            cachedDatesRange = range
+            cachedDatesSongs = current
+            return range
+        }
 
     override val releaseType: ReleaseType = ReleaseType.Album(null)
 
@@ -269,14 +313,20 @@ class WebDavAlbum(
 class WebDavArtist(
     override val uid: Music.UID,
     override val name: Name.Known,
-    override val songs: Collection<Song>,
+    override var songs: Collection<Song>,
     override val explicitAlbums: Collection<Album>,
     override val implicitAlbums: Collection<Album> = emptyList(),
 ) : Artist {
     override val durationMs: Long?
-        get() = songs.sumOf { it.durationMs }
+        get() {
+            var total = 0L
+            for (s in songs) total += s.durationMs
+            return total
+        }
 
-    override val covers: CoverCollection = CoverCollection.from(songs.mapNotNull { it.cover })
+    override val covers: CoverCollection by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        CoverCollection.from(songs.mapNotNull { it.cover })
+    }
     override val genres: List<Genre> = emptyList()
 
     override fun hashCode() = uid.hashCode()
@@ -289,13 +339,19 @@ class WebDavArtist(
 class WebDavGenre(
     override val uid: Music.UID,
     override val name: Name.Known,
-    override val songs: Collection<Song>,
+    override var songs: Collection<Song>,
     override val artists: Collection<Artist>,
 ) : Genre {
     override val durationMs: Long
-        get() = songs.sumOf { it.durationMs }
+        get() {
+            var total = 0L
+            for (s in songs) total += s.durationMs
+            return total
+        }
 
-    override val covers: CoverCollection = CoverCollection.from(songs.mapNotNull { it.cover })
+    override val covers: CoverCollection by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        CoverCollection.from(songs.mapNotNull { it.cover })
+    }
 
     override fun hashCode() = uid.hashCode()
 

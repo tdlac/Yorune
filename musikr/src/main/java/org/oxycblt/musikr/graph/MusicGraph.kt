@@ -28,6 +28,7 @@ import org.oxycblt.musikr.tag.interpret.PreArtist
 import org.oxycblt.musikr.tag.interpret.PreArtistsFrom
 import org.oxycblt.musikr.tag.interpret.PreGenre
 import org.oxycblt.musikr.tag.interpret.PreSong
+import org.oxycblt.musikr.util.artistIdentityKey
 import org.oxycblt.musikr.util.unlikelyToBeNull
 
 internal data class MusicGraph(
@@ -250,8 +251,11 @@ private class MusicGraphBuilderImpl : MusicGraph.Builder {
             simplifyGenreCluster(cluster)
         }
 
-        // first pass: cluster artists by name and process MBIDs where valid
-        val artistClusters = artistVertices.values.groupBy { it.preArtist.rawName?.lowercase() }
+        // first pass: cluster artists by name and process MBIDs where valid. The identity key
+        // drops whitespace and folds width variants, so 「高畠 雷斗」 and 「高畠雷斗」 (the same
+        // person tagged with/without a full-width space on different works) become one artist.
+        val artistClusters =
+            artistVertices.values.groupBy { it.preArtist.rawName?.let(::artistIdentityKey) }
         for (cluster in artistClusters.values) {
             simplifyArtistCluster(cluster)
         }

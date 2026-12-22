@@ -48,6 +48,9 @@ import org.oxycblt.auxio.util.showToast
 import org.oxycblt.auxio.webdav.WebDavCoverCache
 import org.oxycblt.auxio.webdav.WebDavDownload
 import org.oxycblt.auxio.webdav.doujin.LocalDoujinStore
+import org.oxycblt.auxio.webdav.doujin.ManualOverrideStore
+import org.oxycblt.auxio.webdav.doujin.SeriesResolver
+import org.oxycblt.auxio.webdav.zip.RemoteZipReader
 import timber.log.Timber as L
 
 /**
@@ -62,11 +65,14 @@ class DataPreferenceFragment : BasePreferenceFragment(R.xml.preferences_data) {
     @Inject lateinit var reviewStore: ReviewStore
     @Inject lateinit var listenStats: ListenStatsStore
     @Inject lateinit var localDoujinStore: LocalDoujinStore
+    @Inject lateinit var manualOverrideStore: ManualOverrideStore
     @Inject lateinit var lyricFrameStore: LyricFrameStore
+    @Inject lateinit var remoteZipReader: RemoteZipReader
 
     private val musicModel: MusicViewModel by activityViewModels()
 
     private var coverCacheBytes: Long = 0L
+    private var zipCacheBytes: Long = 0L
     private var backupIncludeCovers = false
     private var backupLauncher: ActivityResultLauncher<String>? = null
     private var restoreLauncher: ActivityResultLauncher<Array<String>>? = null
@@ -92,6 +98,7 @@ class DataPreferenceFragment : BasePreferenceFragment(R.xml.preferences_data) {
         super.onResume()
         updateCoverCacheSummary()
         updateResidueSummary()
+        updateZipCacheSummary()
     }
 
     override fun onPreferenceTreeClick(preference: Preference): Boolean {
@@ -100,6 +107,7 @@ class DataPreferenceFragment : BasePreferenceFragment(R.xml.preferences_data) {
                 findNavController().navigateSafe(DataPreferenceFragmentDirections.downloadManage())
             getString(R.string.set_key_clear_covers) -> confirmClearCoverCache()
             getString(R.string.set_key_clear_residue) -> confirmClearResidue()
+            getString(R.string.set_key_clear_zip_cache) -> confirmClearZipCache()
             getString(R.string.set_key_rebuild_cache) -> confirmRebuildCache()
             getString(R.string.set_key_backup) -> confirmBackup()
             getString(R.string.set_key_restore) -> restoreLauncher?.launch(arrayOf(MIME_ANY))
@@ -185,6 +193,47 @@ class DataPreferenceFragment : BasePreferenceFragment(R.xml.preferences_data) {
             requireContext()
                 .showToast(getString(R.string.msg_residue_cleared, coverCacheSizeText(freed)))
             updateResidueSummary()
+        }
+    }
+
+    private fun updateZipCacheSummary() {
+        val preference =
+            findPreference<Preference>(getString(R.string.set_key_clear_zip_cache)) ?: return
+        viewLifecycleOwner.lifecycleScope.launch {
+            val bytes = withContext(Dispatchers.IO) { remoteZipReader.streamCacheSizeBytes() }
+            zipCacheBytes = bytes
+            preference.summary =
+                if (bytes > 0L) {
+                    getString(R.string.set_clear_zip_cache_desc, coverCacheSizeText(bytes))
+                } else {
+                    getString(R.string.set_clear_zip_cache_desc_empty)
+                }
+        }
+    }
+
+    private fun confirmClearZipCache() {
+        val bytes = zipCacheBytes
+        val builder = MaterialAlertDialogBuilder(requireContext())
+        if (bytes <= 0L) {
+            builder
+                .setMessage(R.string.msg_clear_zip_cache_confirm_empty)
+                .setPositiveButton(R.string.lbl_ok, null)
+                .show()
+        } else {
+            builder
+                .setMessage(getString(R.string.msg_clear_zip_cache_confirm, coverCacheSizeText(bytes)))
+                .setPositiveButton(R.string.lbl_clear) { _, _ -> clearZipCache() }
+                .setNegativeButton(R.string.lbl_cancel, null)
+                .show()
+        }
+    }
+
+    private fun clearZipCache() {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val freed = withContext(Dispatchers.IO) { remoteZipReader.clearStreamCache() }
+            requireContext()
+                .showToast(getString(R.string.msg_zip_cache_cleared, coverCacheSizeText(freed)))
+            updateZipCacheSummary()
         }
     }
 
@@ -336,6 +385,11 @@ class DataPreferenceFragment : BasePreferenceFragment(R.xml.preferences_data) {
                     .onFailure { L.e(it, "Failed to reload listen stats after restore") }
                 runCatching { localDoujinStore.reloadAfterRestore() }
                     .onFailure { L.e(it, "Failed to reload local DLsite metadata after restore") }
+                runCatching { manualOverrideStore.reloadAfterRestore() }
+                    .onFailure { L.e(it, "Failed to reload manual overrides after restore") }
+                // 恢复的本地记录可能只改了 editionIds/seriesWorks（系列签名不含这些字段），
+                // 不显式失效的话系列页会继续用恢复前的旧索引。
+                SeriesResolver.invalidateCache()
                 // 图片框配置刚写到盘上，立即重读内存，否则下一次写入会把刚恢复的内容顶掉。
                 runCatching { lyricFrameStore.reloadAfterRestore() }
                     .onFailure { L.e(it, "Failed to reload lyric frame config after restore") }

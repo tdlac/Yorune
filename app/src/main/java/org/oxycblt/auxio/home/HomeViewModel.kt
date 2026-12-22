@@ -452,6 +452,18 @@ constructor(
     /** Re-evaluate date-based modules when Discover becomes visible again. */
     fun refreshHomeModules() = invalidateHomeModules()
 
+    /**
+     * Re-read every grid span after a configuration change (rotation or multi-window resize) so
+     * that the value remembered for the new orientation takes effect immediately.
+     */
+    fun syncGridSpansForConfig(isLandscape: Boolean, screenWidthDp: Int) {
+        _albumGridSpan.value = listSettings.getAlbumGridSpan(isLandscape, screenWidthDp)
+        _artistGridSpan.value = listSettings.getArtistGridSpan(isLandscape, screenWidthDp)
+        _albumArtistGridSpan.value =
+            listSettings.getAlbumArtistGridSpan(isLandscape, screenWidthDp)
+        _genreGridSpan.value = listSettings.getGenreGridSpan(isLandscape, screenWidthDp)
+    }
+
     fun showAlbumsTab() {
         _showAlbumsTab.put(Unit)
     }
@@ -461,15 +473,97 @@ constructor(
         homeGenerator.release()
     }
 
+    private var parentMetaJob: kotlinx.coroutines.Job? = null
+    private val listSortJobs = mutableMapOf<MusicType, kotlinx.coroutines.Job>()
+
     override fun invalidateEmpty() {
         val library = musicRepository.library
         _empty.value = library?.empty() ?: true
         refreshFavoriteSongUids()
-        _parentMetaSnapshot.value =
-            library?.let(::buildParentMetaSnapshot) ?: ParentMetaSnapshot()
+        parentMetaJob?.cancel()
+        if (library == null) {
+            _parentMetaSnapshot.value = ParentMetaSnapshot()
+            return
+        }
+        val parentCount = library.albumArtists.size + library.artists.size + library.genres.size
+        if (parentCount <= SYNC_COMPUTE_THRESHOLD) {
+            _parentMetaSnapshot.value = buildParentMetaSnapshot(library)
+        } else {
+            parentMetaJob =
+                viewModelScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+                    val computed = buildParentMetaSnapshot(library)
+                    _parentMetaSnapshot.value = computed
+                }
+        }
     }
 
     override fun invalidateMusic(type: MusicType, instructions: UpdateInstructions) {
+        if (type == MusicType.DISCOVER) return
+        if (type == MusicType.PLAYLISTS) {
+            refreshFavoriteSongUids()
+            _playlistInstructions.put(instructions)
+            _playlistList.value = homeGenerator.playlists()
+            return
+        }
+        val library = musicRepository.library
+        val itemCount =
+            runCatching {
+                    when (type) {
+                        MusicType.SONGS -> library?.songs?.size ?: 0
+                        MusicType.ALBUMS -> library?.albums?.size ?: 0
+                        MusicType.ALBUM_ARTISTS -> library?.albumArtists?.size ?: 0
+                        MusicType.ARTISTS -> library?.artists?.size ?: 0
+                        MusicType.GENRES -> library?.genres?.size ?: 0
+                        MusicType.DISCOVER, MusicType.PLAYLISTS -> 0
+                    }
+                }
+                .getOrDefault(0)
+        listSortJobs.remove(type)?.cancel()
+        if (itemCount <= SYNC_COMPUTE_THRESHOLD) {
+            applyMusicListSync(type, instructions)
+            return
+        }
+        listSortJobs[type] =
+            viewModelScope.launch {
+                val sorted =
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        when (type) {
+                            MusicType.SONGS -> homeGenerator.songs()
+                            MusicType.ALBUMS -> homeGenerator.albums()
+                            MusicType.ALBUM_ARTISTS -> homeGenerator.albumArtists()
+                            MusicType.ARTISTS -> homeGenerator.artists()
+                            MusicType.GENRES -> homeGenerator.genres()
+                            MusicType.DISCOVER, MusicType.PLAYLISTS -> emptyList()
+                        }
+                    }
+                @Suppress("UNCHECKED_CAST")
+                when (type) {
+                    MusicType.SONGS -> {
+                        _allSongList.value = sorted as List<Song>
+                        refreshSongs(instructions)
+                    }
+                    MusicType.ALBUMS -> {
+                        _allAlbumList.value = sorted as List<Album>
+                        refreshAlbums(instructions)
+                    }
+                    MusicType.ALBUM_ARTISTS -> {
+                        _albumArtistInstructions.put(instructions)
+                        _albumArtistList.value = sorted as List<Artist>
+                    }
+                    MusicType.ARTISTS -> {
+                        _artistInstructions.put(instructions)
+                        _artistList.value = sorted as List<Artist>
+                    }
+                    MusicType.GENRES -> {
+                        _genreInstructions.put(instructions)
+                        _genreList.value = sorted as List<Genre>
+                    }
+                    MusicType.DISCOVER, MusicType.PLAYLISTS -> {}
+                }
+            }
+    }
+
+    private fun applyMusicListSync(type: MusicType, instructions: UpdateInstructions) {
         when (type) {
             MusicType.SONGS -> {
                 _allSongList.value = homeGenerator.songs()
@@ -491,12 +585,7 @@ constructor(
                 _genreInstructions.put(instructions)
                 _genreList.value = homeGenerator.genres()
             }
-            MusicType.PLAYLISTS -> {
-                refreshFavoriteSongUids()
-                _playlistInstructions.put(instructions)
-                _playlistList.value = homeGenerator.playlists()
-            }
-            MusicType.DISCOVER -> {}
+            MusicType.DISCOVER, MusicType.PLAYLISTS -> {}
         }
     }
 
@@ -529,11 +618,22 @@ constructor(
      * Apply a new column count for the album view (1 for list, 2..6 for grid).
      *
      * @param span The new column count.
+     * @param isLandscape When non-null, store the value for that specific orientation; when null,
+     *   use the legacy orientation-agnostic setter.
      */
-    fun setAlbumGridSpan(span: Int) {
+    fun setAlbumGridSpan(span: Int, isLandscape: Boolean? = null) {
         val coerced = span.coerceIn(1, 6)
-        listSettings.albumGridSpan = coerced
+        if (isLandscape == null) {
+            listSettings.albumGridSpan = coerced
+        } else {
+            listSettings.setAlbumGridSpan(coerced, isLandscape)
+        }
         _albumGridSpan.value = coerced
+    }
+
+    /** Clear the stored album span for this orientation and fall back to the screen-size default. */
+    fun resetAlbumGridSpan(isLandscape: Boolean, screenWidthDp: Int) {
+        _albumGridSpan.value = listSettings.resetAlbumGridSpan(isLandscape, screenWidthDp)
     }
 
     /** Apply a new main-album display configuration and listening filter. */
@@ -591,33 +691,70 @@ constructor(
      * Apply a new column count for the artist view (1 for list, 2..6 for grid).
      *
      * @param span The new column count.
+     * @param isLandscape When non-null, store the value for that specific orientation; when null,
+     *   use the legacy orientation-agnostic setter.
      */
-    fun setArtistGridSpan(span: Int) {
+    fun setArtistGridSpan(span: Int, isLandscape: Boolean? = null) {
         val coerced = span.coerceIn(1, 6)
-        listSettings.artistGridSpan = coerced
+        if (isLandscape == null) {
+            listSettings.artistGridSpan = coerced
+        } else {
+            listSettings.setArtistGridSpan(coerced, isLandscape)
+        }
         _artistGridSpan.value = coerced
+    }
+
+    /** Clear the stored artist span for this orientation and fall back to the screen-size default. */
+    fun resetArtistGridSpan(isLandscape: Boolean, screenWidthDp: Int) {
+        _artistGridSpan.value = listSettings.resetArtistGridSpan(isLandscape, screenWidthDp)
     }
 
     /**
      * Apply a new column count for the album artist view (1 for list, 2..6 for grid).
      *
      * @param span The new column count.
+     * @param isLandscape When non-null, store the value for that specific orientation; when null,
+     *   use the legacy orientation-agnostic setter.
      */
-    fun setAlbumArtistGridSpan(span: Int) {
+    fun setAlbumArtistGridSpan(span: Int, isLandscape: Boolean? = null) {
         val coerced = span.coerceIn(1, 6)
-        listSettings.albumArtistGridSpan = coerced
+        if (isLandscape == null) {
+            listSettings.albumArtistGridSpan = coerced
+        } else {
+            listSettings.setAlbumArtistGridSpan(coerced, isLandscape)
+        }
         _albumArtistGridSpan.value = coerced
+    }
+
+    /**
+     * Clear the stored album artist span for this orientation and fall back to the screen-size
+     * default.
+     */
+    fun resetAlbumArtistGridSpan(isLandscape: Boolean, screenWidthDp: Int) {
+        _albumArtistGridSpan.value =
+            listSettings.resetAlbumArtistGridSpan(isLandscape, screenWidthDp)
     }
 
     /**
      * Apply a new column count for the genre view (1 for list, 2..6 for grid).
      *
      * @param span The new column count.
+     * @param isLandscape When non-null, store the value for that specific orientation; when null,
+     *   use the legacy orientation-agnostic setter.
      */
-    fun setGenreGridSpan(span: Int) {
+    fun setGenreGridSpan(span: Int, isLandscape: Boolean? = null) {
         val coerced = span.coerceIn(1, 6)
-        listSettings.genreGridSpan = coerced
+        if (isLandscape == null) {
+            listSettings.genreGridSpan = coerced
+        } else {
+            listSettings.setGenreGridSpan(coerced, isLandscape)
+        }
         _genreGridSpan.value = coerced
+    }
+
+    /** Clear the stored genre span for this orientation and fall back to the screen-size default. */
+    fun resetGenreGridSpan(isLandscape: Boolean, screenWidthDp: Int) {
+        _genreGridSpan.value = listSettings.resetGenreGridSpan(isLandscape, screenWidthDp)
     }
 
     fun setAlbumArtistViewConfig(config: ParentViewConfig) {
@@ -724,6 +861,10 @@ constructor(
 
     fun showAbout() {
         _showOuter.put(Outer.About)
+    }
+
+    private companion object {
+        private const val SYNC_COMPUTE_THRESHOLD = 128
     }
 }
 

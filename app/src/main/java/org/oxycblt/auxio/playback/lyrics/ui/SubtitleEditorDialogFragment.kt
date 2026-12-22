@@ -19,19 +19,21 @@
 package org.oxycblt.auxio.playback.lyrics.ui
 
 import android.app.Dialog
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
-import android.widget.EditText
-import android.widget.LinearLayout
+import android.view.inputmethod.InputMethodManager
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -44,18 +46,20 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.databinding.DialogSubtitleBatchShiftBinding
 import org.oxycblt.auxio.databinding.DialogSubtitleEditorBinding
+import org.oxycblt.auxio.databinding.DialogSubtitleTimeEditBinding
 import org.oxycblt.auxio.databinding.ItemSubtitleEditorCueBinding
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.playback.lyrics.EditableSubtitleCue
@@ -70,10 +74,12 @@ import org.oxycblt.auxio.util.showToast
 import org.oxycblt.musikr.Song
 
 /**
- * 全屏可视化字幕时间轴编辑器（参考 Mantra 编辑器体验）。
+ * 移动端优化的全屏可视化字幕时间轴编辑器。
  *
- * 上方为可编辑起止时间与句子内容的字幕列表，下方为播放控制 + 可拖拽边缘手柄与缩放的可视化时间轴与波形轨，
- * 保存后仅写入 App 私有字幕库（[LocalSubtitleStore]）并实时热刷新播放端歌词。
+ * - 上方为可编辑起止时间与句子内容的字幕列表；
+ * - 软键盘弹起时自动收起底部时间轴，仅保留精简播控 + 完成输入栏，避免列表被挤压；
+ * - 底部提供「起点/终点→此处」一键打轴、±0.1s/±0.5s 精准步进、合并下句、批量平移、双指缩放时间轴与加高波形；
+ * - 全流程支持撤销/重做，保存后写入 App 私有字幕库（[LocalSubtitleStore]）并实时热刷新播放端歌词。
  */
 @AndroidEntryPoint
 class SubtitleEditorDialogFragment : DialogFragment() {
@@ -93,14 +99,32 @@ class SubtitleEditorDialogFragment : DialogFragment() {
         TRANSLATION,
     }
 
+    private enum class NudgeTarget {
+        BOTH,
+        START,
+        END,
+    }
+
+    private data class EditorSnapshot(
+        val cues: List<EditableSubtitleCue>,
+        val selectedCueId: Long?,
+    )
+
     private var editingSong: Song? = null
     private var editTarget: EditTarget = EditTarget.SOURCE
+    private var nudgeTarget: NudgeTarget = NudgeTarget.BOTH
     private var hasBothTracks: Boolean = false
     private var isDirty: Boolean = false
     private var nextCueId: Long = 10_000L
+    private var syncingZoomSlider: Boolean = false
 
     private val cues = mutableListOf<EditableSubtitleCue>()
     private var selectedCueId: Long? = null
+    private val undoStack = ArrayDeque<EditorSnapshot>()
+    private val redoStack = ArrayDeque<EditorSnapshot>()
+    private var preFocusTextSnapshot: EditorSnapshot? = null
+    private var preFocusCueId: Long? = null
+
     private lateinit var adapter: CueAdapter
     private lateinit var layoutManager: LinearLayoutManager
 
@@ -128,6 +152,13 @@ class SubtitleEditorDialogFragment : DialogFragment() {
         window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        val isNight =
+            (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !isNight
+            isAppearanceLightNavigationBars = !isNight
+        }
         @Suppress("DEPRECATION")
         window.statusBarColor = Color.TRANSPARENT
         @Suppress("DEPRECATION")
@@ -150,13 +181,15 @@ class SubtitleEditorDialogFragment : DialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // Android 15+ Edge-to-Edge 安全区避让（系统栏 + 挖孔 + 软键盘）
+        // Android 15+ Edge-to-Edge 安全区避让 + 软键盘弹起时自动折叠底部时间轴释放列表空间
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val sys =
                 insets.getInsets(
                     WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
                 )
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val imeVisible = ime.bottom > sys.bottom + dp(24)
+
             binding.subtitleEditorHeader.updatePadding(
                 left = sys.left + dp(12),
                 top = sys.top + dp(8),
@@ -167,6 +200,8 @@ class SubtitleEditorDialogFragment : DialogFragment() {
                 right = sys.right,
                 bottom = maxOf(sys.bottom, ime.bottom),
             )
+            binding.editorImeBar.isVisible = imeVisible
+            binding.editorTimelineSection.isVisible = !imeVisible
             insets
         }
 
@@ -203,6 +238,20 @@ class SubtitleEditorDialogFragment : DialogFragment() {
                         }
                     }
                 },
+                onTextFocusChanged = { cueId, hasFocus ->
+                    if (hasFocus) {
+                        preFocusCueId = cueId
+                        preFocusTextSnapshot = captureSnapshot()
+                        selectCue(cueId, scrollList = false, scrollTimeline = true)
+                    } else if (preFocusCueId == cueId) {
+                        val before = preFocusTextSnapshot
+                        if (before != null && before.cues != cues) {
+                            pushUndoSnapshot(before)
+                        }
+                        preFocusCueId = null
+                        preFocusTextSnapshot = null
+                    }
+                },
                 onTextEdited = { cueId, newText ->
                     val idx = cues.indexOfFirst { it.id == cueId }
                     if (idx >= 0 && cues[idx].text != newText) {
@@ -226,10 +275,10 @@ class SubtitleEditorDialogFragment : DialogFragment() {
 
     private fun setupControls(song: Song) {
         binding.btnEditorClose.setOnClickListener { confirmClose() }
-
         binding.btnEditorSave.setOnClickListener { saveChangesAndClose() }
-
-        binding.btnEditorAddCue.setOnClickListener { addNewCueAtPlayhead() }
+        binding.btnEditorUndo.setOnClickListener { performUndo() }
+        binding.btnEditorRedo.setOnClickListener { performRedo() }
+        updateUndoRedoButtons()
 
         binding.btnEditorTrackSwitch.setOnClickListener {
             if (!hasBothTracks) return@setOnClickListener
@@ -258,28 +307,51 @@ class SubtitleEditorDialogFragment : DialogFragment() {
             }
         }
 
-        binding.btnEditorPlayPause.setOnClickListener { playbackModel.togglePlaying() }
-        binding.btnEditorRewind.setOnClickListener {
-            val curMs = playbackModel.positionDs.value * 100L
-            playbackModel.seekToMs((curMs - 2_000L).coerceAtLeast(0L))
-        }
-        binding.btnEditorForward.setOnClickListener {
-            val curMs = playbackModel.positionDs.value * 100L
-            val maxMs = song.durationMs.coerceAtLeast(curMs + 2_000L)
-            playbackModel.seekToMs((curMs + 2_000L).coerceAtMost(maxMs))
-        }
+        // 软键盘精简栏控制
+        binding.btnImePlayPause.setOnClickListener { playbackModel.togglePlaying() }
+        binding.btnImeRewind.setOnClickListener { seekByDelta(song, -2_000L) }
+        binding.btnImeDone.setOnClickListener { hideKeyboardAndClearFocus() }
 
-        binding.editorZoomSlider.addOnChangeListener { _, value, _ ->
-            binding.editorTimelineView.setZoomFraction(value)
+        // 选中句快捷调轴条
+        binding.btnEditorSetStartHere.setOnClickListener { setSelectedBoundaryToPlayhead(isStart = true) }
+        binding.btnEditorSetEndHere.setOnClickListener { setSelectedBoundaryToPlayhead(isStart = false) }
+        binding.btnEditorNudgeTarget.setOnClickListener { cycleNudgeTarget() }
+        binding.btnEditorNudgeM500.setOnClickListener { nudgeSelectedCue(-500L) }
+        binding.btnEditorNudgeM100.setOnClickListener { nudgeSelectedCue(-100L) }
+        binding.btnEditorNudgeP100.setOnClickListener { nudgeSelectedCue(100L) }
+        binding.btnEditorNudgeP500.setOnClickListener { nudgeSelectedCue(500L) }
+        binding.btnEditorMergeNext.setOnClickListener { mergeSelectedWithNext() }
+        binding.btnEditorAddCue.setOnClickListener { addNewCueAtPlayhead() }
+        binding.btnEditorBatchShift.setOnClickListener { showBatchShiftDialog() }
+        updateNudgeTargetButton()
+
+        // 播放控制
+        binding.btnEditorPlayPause.setOnClickListener { playbackModel.togglePlaying() }
+        binding.btnEditorRewind.setOnClickListener { seekByDelta(song, -2_000L) }
+        binding.btnEditorForward.setOnClickListener { seekByDelta(song, 2_000L) }
+
+        // 缩放滑杆与时间轴双指缩放双向同步
+        binding.editorZoomSlider.addOnChangeListener { _, value, fromUser ->
+            if (fromUser && !syncingZoomSlider) {
+                binding.editorTimelineView.setZoomFraction(value)
+            }
         }
 
         val timeline = binding.editorTimelineView
         timeline.setDurationMs(song.durationMs)
         timeline.setZoomFraction(binding.editorZoomSlider.value)
 
+        timeline.onZoomChanged = { fraction ->
+            syncingZoomSlider = true
+            binding.editorZoomSlider.value = fraction.coerceIn(0f, 1f)
+            syncingZoomSlider = false
+        }
         timeline.onCueSelected = { cueId ->
             selectCue(cueId, scrollList = true, scrollTimeline = false)
             cues.firstOrNull { it.id == cueId }?.let { playbackModel.seekToMs(it.startMs) }
+        }
+        timeline.onCueDragStarted = {
+            pushUndoSnapshot()
         }
         timeline.onCueTimeChanged = { cueId, newStart, newEnd, isFinal ->
             val idx = cues.indexOfFirst { it.id == cueId }
@@ -297,7 +369,7 @@ class SubtitleEditorDialogFragment : DialogFragment() {
             playbackModel.seekToMs(posMs)
         }
 
-        // 异步提取轻量波形（本地曲目直读；已离线下载或已播放过的远端曲目直接复用 Media3 本地缓存分片）
+        // 异步提取轻量波形
         viewLifecycleOwner.lifecycleScope.launch {
             val wave =
                 SubtitleWaveformExtractor.extractForSong(
@@ -312,21 +384,37 @@ class SubtitleEditorDialogFragment : DialogFragment() {
         }
     }
 
+    private fun seekByDelta(song: Song, deltaMs: Long) {
+        val curMs = playbackModel.positionDs.value * 100L
+        val maxMs = song.durationMs.coerceAtLeast(curMs + 2_000L)
+        playbackModel.seekToMs((curMs + deltaMs).coerceIn(0L, maxMs))
+    }
+
+    private fun hideKeyboardAndClearFocus() {
+        val focused = dialog?.currentFocus ?: binding.root.findFocus()
+        focused?.clearFocus()
+        val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.hideSoftInputFromWindow(binding.root.windowToken, 0)
+    }
+
     private fun observePlayback(song: Song) {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch {
                     playbackModel.isPlaying.collectLatest { playing ->
-                        binding.btnEditorPlayPause.setIconResource(
+                        val iconRes =
                             if (playing) R.drawable.ic_pause_rounded_24
                             else R.drawable.ic_play_arrow_rounded_24
-                        )
+                        binding.btnEditorPlayPause.setIconResource(iconRes)
+                        binding.btnImePlayPause.setIconResource(iconRes)
                     }
                 }
                 launch {
                     playbackModel.positionDs.collectLatest { posDs ->
                         val posMs = posDs * 100L
-                        binding.editorPlayheadTime.text = SubtitleCueCodec.formatEditorTime(posMs)
+                        val formatted = SubtitleCueCodec.formatEditorTime(posMs)
+                        binding.editorPlayheadTime.text = formatted
+                        binding.editorImeTime.text = formatted
                         binding.editorTimelineView.setPlayheadMs(
                             positionMs = posMs,
                             autoFollow = playbackModel.isPlaying.value,
@@ -335,9 +423,10 @@ class SubtitleEditorDialogFragment : DialogFragment() {
                 }
             }
         }
-        // 初始化当前位置
         val initMs = playbackModel.positionDs.value * 100L
-        binding.editorPlayheadTime.text = SubtitleCueCodec.formatEditorTime(initMs)
+        val formatted = SubtitleCueCodec.formatEditorTime(initMs)
+        binding.editorPlayheadTime.text = formatted
+        binding.editorImeTime.text = formatted
         binding.editorTimelineView.setPlayheadMs(initMs, autoFollow = false)
         binding.editorTimelineView.centerOnMs(initMs)
         binding.editorTimelineView.setDurationMs(song.durationMs)
@@ -354,7 +443,6 @@ class SubtitleEditorDialogFragment : DialogFragment() {
                     val offsetMs = lyricRepository.getSongOffsetMs(song)
                     val isTrans = editTarget == EditTarget.TRANSLATION && secondary != null
 
-                    // 若私有库有精确 SRT 原文/译文文件，优先直接解析以完整保留 endMs
                     val privateParsed: List<EditableSubtitleCue>? =
                         if (isTrans) {
                             val transFile =
@@ -388,7 +476,6 @@ class SubtitleEditorDialogFragment : DialogFragment() {
                         if (track == null) {
                             emptyList()
                         } else {
-                            // 还原单曲偏移，确保编辑器里改的是原始时间轴，不二次叠加
                             val unshifted =
                                 if (offsetMs != 0L) {
                                     SubtitleSplitter.applyOffset(track.lyric, -offsetMs)
@@ -405,10 +492,15 @@ class SubtitleEditorDialogFragment : DialogFragment() {
             cues.addAll(loaded)
             nextCueId = (cues.maxOfOrNull { it.id } ?: 0L) + 100L
             isDirty = false
+            undoStack.clear()
+            redoStack.clear()
+            preFocusTextSnapshot = null
+            preFocusCueId = null
+            updateUndoRedoButtons()
 
             binding.btnEditorTrackSwitch.isVisible = hasBothTracks
             binding.btnEditorTrackSwitch.text =
-                if (editTarget == EditTarget.TRANSLATION) "当前：AI 译文" else "当前：原文轨"
+                if (editTarget == EditTarget.TRANSLATION) "译文轨" else "原文轨"
 
             val curMs = playbackModel.positionDs.value * 100L
             val initialSelected =
@@ -426,8 +518,70 @@ class SubtitleEditorDialogFragment : DialogFragment() {
                 }
             }
             updateSubtitleHeader()
+            updateSelectionActionStates()
         }
     }
+
+    // --- 撤销 / 重做 ---
+
+    private fun captureSnapshot(): EditorSnapshot =
+        EditorSnapshot(cues = cues.map { it.copy() }, selectedCueId = selectedCueId)
+
+    private fun pushUndoSnapshot(snapshot: EditorSnapshot = captureSnapshot()) {
+        undoStack.addLast(snapshot)
+        while (undoStack.size > MAX_UNDO_STEPS) {
+            undoStack.removeFirst()
+        }
+        redoStack.clear()
+        updateUndoRedoButtons()
+    }
+
+    private fun performUndo() {
+        if (undoStack.isEmpty()) return
+        hideKeyboardAndClearFocus()
+        redoStack.addLast(captureSnapshot())
+        val prev = undoStack.removeLast()
+        applySnapshot(prev)
+        updateUndoRedoButtons()
+    }
+
+    private fun performRedo() {
+        if (redoStack.isEmpty()) return
+        hideKeyboardAndClearFocus()
+        undoStack.addLast(captureSnapshot())
+        val next = redoStack.removeLast()
+        applySnapshot(next)
+        updateUndoRedoButtons()
+    }
+
+    @android.annotation.SuppressLint("NotifyDataSetChanged")
+    private fun applySnapshot(snapshot: EditorSnapshot) {
+        cues.clear()
+        cues.addAll(snapshot.cues.map { it.copy() })
+        selectedCueId = snapshot.selectedCueId
+        isDirty = true
+        adapter.notifyDataSetChanged()
+        binding.editorTimelineView.setCues(cues, selectedCueId)
+        selectedCueId?.let { id ->
+            val idx = cues.indexOfFirst { it.id == id }
+            if (idx >= 0) {
+                binding.editorTimelineView.centerOnMs(cues[idx].startMs)
+            }
+        }
+        updateSubtitleHeader()
+        updateSelectionActionStates()
+    }
+
+    private fun updateUndoRedoButtons() {
+        val canUndo = undoStack.isNotEmpty()
+        val canRedo = redoStack.isNotEmpty()
+        binding.btnEditorUndo.isEnabled = canUndo
+        binding.btnEditorUndo.alpha = if (canUndo) 1f else 0.32f
+        binding.btnEditorRedo.isEnabled = canRedo
+        binding.btnEditorRedo.alpha = if (canRedo) 1f else 0.32f
+    }
+
+    // --- 选中句快捷打轴 / 步进微调 / 合并 ---
 
     private fun selectCue(cueId: Long?, scrollList: Boolean, scrollTimeline: Boolean) {
         val oldId = selectedCueId
@@ -448,6 +602,139 @@ class SubtitleEditorDialogFragment : DialogFragment() {
             }
         }
         binding.editorTimelineView.setSelectedCue(cueId, scrollIntoView = scrollTimeline)
+        updateSelectionActionStates()
+        updateSubtitleHeader()
+    }
+
+    private fun updateSelectionActionStates() {
+        val selIdx = cues.indexOfFirst { it.id == selectedCueId }
+        val hasSelection = selIdx >= 0
+        val canMergeNext = selIdx >= 0 && selIdx + 1 < cues.size
+
+        binding.btnEditorSetStartHere.isEnabled = hasSelection
+        binding.btnEditorSetEndHere.isEnabled = hasSelection
+        binding.btnEditorNudgeTarget.isEnabled = hasSelection
+        binding.btnEditorNudgeM500.isEnabled = hasSelection
+        binding.btnEditorNudgeM100.isEnabled = hasSelection
+        binding.btnEditorNudgeP100.isEnabled = hasSelection
+        binding.btnEditorNudgeP500.isEnabled = hasSelection
+        binding.btnEditorMergeNext.isEnabled = canMergeNext
+        binding.btnEditorBatchShift.isEnabled = cues.isNotEmpty()
+    }
+
+    private fun cycleNudgeTarget() {
+        nudgeTarget =
+            when (nudgeTarget) {
+                NudgeTarget.BOTH -> NudgeTarget.START
+                NudgeTarget.START -> NudgeTarget.END
+                NudgeTarget.END -> NudgeTarget.BOTH
+            }
+        updateNudgeTargetButton()
+    }
+
+    private fun updateNudgeTargetButton() {
+        binding.btnEditorNudgeTarget.setText(
+            when (nudgeTarget) {
+                NudgeTarget.BOTH -> R.string.lbl_editor_nudge_both
+                NudgeTarget.START -> R.string.lbl_editor_nudge_start
+                NudgeTarget.END -> R.string.lbl_editor_nudge_end
+            }
+        )
+    }
+
+    private fun setSelectedBoundaryToPlayhead(isStart: Boolean) {
+        val idx = cues.indexOfFirst { it.id == selectedCueId }
+        if (idx < 0) return
+        val cue = cues[idx]
+        val curMs = (playbackModel.positionDs.value * 100L).coerceAtLeast(0L)
+        val prevEnd = if (idx > 0) cues[idx - 1].endMs else 0L
+        val nextStart =
+            if (idx + 1 < cues.size) cues[idx + 1].startMs
+            else (editingSong?.durationMs ?: (curMs + 10_000L)).coerceAtLeast(curMs + 1_500L)
+
+        val updated =
+            if (isStart) {
+                val maxStart = (nextStart - MIN_CUE_MS).coerceAtLeast(prevEnd)
+                val newStart = curMs.coerceIn(prevEnd.coerceAtMost(maxStart), maxStart)
+                val newEnd =
+                    if (cue.endMs < newStart + MIN_CUE_MS) {
+                        (newStart + 1_500L).coerceAtMost(nextStart.coerceAtLeast(newStart + MIN_CUE_MS))
+                    } else {
+                        cue.endMs
+                    }
+                cue.copy(startMs = newStart, endMs = newEnd)
+            } else {
+                val minEnd = cue.startMs + MIN_CUE_MS
+                val newEnd = curMs.coerceIn(minEnd, nextStart.coerceAtLeast(minEnd))
+                cue.copy(endMs = newEnd)
+            }
+
+        if (updated == cue) return
+        pushUndoSnapshot()
+        cues[idx] = updated
+        isDirty = true
+        adapter.notifyItemChanged(idx, PAYLOAD_TIME)
+        binding.editorTimelineView.setCues(cues, selectedCueId)
+        binding.editorTimelineView.centerOnMs(if (isStart) updated.startMs else updated.endMs)
+        updateSubtitleHeader()
+    }
+
+    private fun nudgeSelectedCue(deltaMs: Long) {
+        val idx = cues.indexOfFirst { it.id == selectedCueId }
+        if (idx < 0) return
+        val cue = cues[idx]
+        val prevEnd = if (idx > 0) cues[idx - 1].endMs else 0L
+        val maxEndLimit =
+            if (idx + 1 < cues.size) cues[idx + 1].startMs
+            else (editingSong?.durationMs ?: Long.MAX_VALUE).coerceAtLeast(cue.endMs + 10_000L)
+
+        val updated =
+            when (nudgeTarget) {
+                NudgeTarget.BOTH -> {
+                    val dur = (cue.endMs - cue.startMs).coerceAtLeast(MIN_CUE_MS)
+                    val maxStart = (maxEndLimit - dur).coerceAtLeast(prevEnd)
+                    val newStart = (cue.startMs + deltaMs).coerceIn(prevEnd.coerceAtMost(maxStart), maxStart)
+                    cue.copy(startMs = newStart, endMs = newStart + dur)
+                }
+                NudgeTarget.START -> {
+                    val maxStart = (cue.endMs - MIN_CUE_MS).coerceAtLeast(prevEnd)
+                    val newStart = (cue.startMs + deltaMs).coerceIn(prevEnd.coerceAtMost(maxStart), maxStart)
+                    cue.copy(startMs = newStart)
+                }
+                NudgeTarget.END -> {
+                    val minEnd = cue.startMs + MIN_CUE_MS
+                    val newEnd = (cue.endMs + deltaMs).coerceIn(minEnd, maxEndLimit.coerceAtLeast(minEnd))
+                    cue.copy(endMs = newEnd)
+                }
+            }
+
+        if (updated == cue) return
+        pushUndoSnapshot()
+        cues[idx] = updated
+        isDirty = true
+        adapter.notifyItemChanged(idx, PAYLOAD_TIME)
+        binding.editorTimelineView.setCues(cues, selectedCueId)
+        updateSubtitleHeader()
+    }
+
+    private fun mergeSelectedWithNext() {
+        val idx = cues.indexOfFirst { it.id == selectedCueId }
+        if (idx < 0 || idx + 1 >= cues.size) return
+        val cur = cues[idx]
+        val next = cues[idx + 1]
+        pushUndoSnapshot()
+        val mergedText =
+            listOf(cur.text.trim(), next.text.trim())
+                .filter { it.isNotEmpty() }
+                .joinToString("\n")
+        cues[idx] = cur.copy(endMs = next.endMs.coerceAtLeast(cur.startMs + MIN_CUE_MS), text = mergedText)
+        cues.removeAt(idx + 1)
+        isDirty = true
+        adapter.notifyItemChanged(idx)
+        adapter.notifyItemRemoved(idx + 1)
+        binding.editorTimelineView.setCues(cues, selectedCueId)
+        updateSubtitleHeader()
+        updateSelectionActionStates()
     }
 
     private fun addNewCueAtPlayhead() {
@@ -461,6 +748,7 @@ class SubtitleEditorDialogFragment : DialogFragment() {
             } else {
                 minOf(curMs + 3_000L, durationMs)
             }
+        pushUndoSnapshot()
         val newCue =
             EditableSubtitleCue(
                 id = nextCueId++,
@@ -477,6 +765,7 @@ class SubtitleEditorDialogFragment : DialogFragment() {
         binding.editorTimelineView.centerOnMs(curMs)
         layoutManager.scrollToPositionWithOffset(insertIdx, dp(32))
         updateSubtitleHeader()
+        updateSelectionActionStates()
     }
 
     private fun splitCueAtIndex(cueId: Long) {
@@ -488,6 +777,7 @@ class SubtitleEditorDialogFragment : DialogFragment() {
             requireContext().showToast("该句时长过短，无法继续拆分")
             return
         }
+        pushUndoSnapshot()
         val playMs = playbackModel.positionDs.value * 100L
         val splitMs =
             if (playMs in (cue.startMs + 180L)..(cue.endMs - 180L)) {
@@ -519,11 +809,13 @@ class SubtitleEditorDialogFragment : DialogFragment() {
         adapter.notifyItemInserted(idx + 1)
         binding.editorTimelineView.setCues(cues, selectedCueId)
         updateSubtitleHeader()
+        updateSelectionActionStates()
     }
 
     private fun deleteCueById(cueId: Long) {
         val idx = cues.indexOfFirst { it.id == cueId }
         if (idx < 0) return
+        pushUndoSnapshot()
         cues.removeAt(idx)
         isDirty = true
         if (selectedCueId == cueId) {
@@ -532,7 +824,10 @@ class SubtitleEditorDialogFragment : DialogFragment() {
         adapter.notifyItemRemoved(idx)
         binding.editorTimelineView.setCues(cues, selectedCueId)
         updateSubtitleHeader()
+        updateSelectionActionStates()
     }
+
+    // --- MD3 28dp 居中模态卡：精确修改起止时间 ---
 
     private fun showEditTimeDialog(cueId: Long, isStart: Boolean) {
         val idx = cues.indexOfFirst { it.id == cueId }
@@ -545,100 +840,208 @@ class SubtitleEditorDialogFragment : DialogFragment() {
             else (editingSong?.durationMs ?: Long.MAX_VALUE)
 
         val ctx = requireContext()
-        val pad = dp(20)
-        val container =
-            LinearLayout(ctx).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(pad, dp(8), pad, 0)
-            }
-        val input =
-            EditText(ctx).apply {
-                setText(SubtitleCueCodec.formatEditorTime(currentMs))
-                setSelection(text.length)
-                isSingleLine = true
-            }
-        container.addView(input)
+        val b = DialogSubtitleTimeEditBinding.inflate(layoutInflater)
+        val modal = createCenteredModalDialog(b.root)
 
-        val btnRow =
-            LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(0, dp(8), 0, 0)
-            }
-        fun addNudge(label: String, delta: Long) {
-            btnRow.addView(
-                MaterialButton(
-                        ctx,
-                        null,
-                        com.google.android.material.R.attr.materialButtonOutlinedStyle,
-                    )
-                    .apply {
-                        text = label
-                        textSize = 12f
-                        minWidth = 0
-                        minimumWidth = 0
-                        setPadding(dp(8), 0, dp(8), 0)
-                        setOnClickListener {
-                            val parsed = SubtitleCueCodec.parseEditorTime(input.text.toString()) ?: currentMs
-                            val next = (parsed + delta).coerceAtLeast(0L)
-                            input.setText(SubtitleCueCodec.formatEditorTime(next))
-                        }
-                    },
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    marginEnd = dp(4)
-                },
-            )
+        b.timeEditTitle.text = if (isStart) "修改开始时间" else "修改结束时间"
+        b.timeEditInput.setText(SubtitleCueCodec.formatEditorTime(currentMs))
+        b.timeEditInput.setSelection(b.timeEditInput.text?.length ?: 0)
+
+        fun updateRangeHint() {
+            val parsed = SubtitleCueCodec.parseEditorTime(b.timeEditInput.text?.toString().orEmpty()) ?: currentMs
+            val previewStart = if (isStart) parsed else cue.startMs
+            val previewEnd = if (isStart) cue.endMs else parsed
+            val durSec = (previewEnd - previewStart).coerceAtLeast(0L) / 1000.0
+            val minRange = if (isStart) prevEnd else cue.startMs + MIN_CUE_MS
+            val maxRange = if (isStart) (cue.endMs - MIN_CUE_MS).coerceAtLeast(prevEnd) else nextStart
+            val maxLabel =
+                if (maxRange == Long.MAX_VALUE) "曲末" else SubtitleCueCodec.formatEditorTime(maxRange)
+            b.timeEditHintRange.text =
+                String.format(
+                    Locale.US,
+                    "本句时长 %.2fs · 建议范围 %s ~ %s",
+                    durSec,
+                    SubtitleCueCodec.formatEditorTime(minRange),
+                    maxLabel,
+                )
         }
-        addNudge("-0.5s", -500L)
-        addNudge("-0.1s", -100L)
-        addNudge("+0.1s", 100L)
-        addNudge("+0.5s", 500L)
-        container.addView(btnRow)
+        updateRangeHint()
 
-        val usePlayheadBtn =
-            MaterialButton(ctx, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
-                .apply {
-                    text = "设为当前播放位置"
-                    setOnClickListener {
-                        val posMs = playbackModel.positionDs.value * 100L
-                        input.setText(SubtitleCueCodec.formatEditorTime(posMs))
-                    }
+        b.timeEditInput.addTextChangedListener(
+            object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: Editable?) {
+                    b.timeEditInputLayout.error = null
+                    updateRangeHint()
                 }
-        container.addView(usePlayheadBtn)
+            }
+        )
 
-        MaterialAlertDialogBuilder(ctx)
-            .setTitle(if (isStart) "修改开始时间" else "修改结束时间")
-            .setView(container)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                val parsed = SubtitleCueCodec.parseEditorTime(input.text.toString())
-                if (parsed == null) {
-                    ctx.showToast("时间格式无效，示例：00:12.350")
-                    return@setPositiveButton
+        fun nudgeInput(deltaMs: Long) {
+            val parsed = SubtitleCueCodec.parseEditorTime(b.timeEditInput.text?.toString().orEmpty()) ?: currentMs
+            val next = (parsed + deltaMs).coerceAtLeast(0L)
+            b.timeEditInput.setText(SubtitleCueCodec.formatEditorTime(next))
+            b.timeEditInput.setSelection(b.timeEditInput.text?.length ?: 0)
+        }
+
+        b.btnTimeM1000.setOnClickListener { nudgeInput(-1_000L) }
+        b.btnTimeM500.setOnClickListener { nudgeInput(-500L) }
+        b.btnTimeM100.setOnClickListener { nudgeInput(-100L) }
+        b.btnTimeP100.setOnClickListener { nudgeInput(100L) }
+        b.btnTimeP500.setOnClickListener { nudgeInput(500L) }
+        b.btnTimeP1000.setOnClickListener { nudgeInput(1_000L) }
+        b.btnTimeUsePlayhead.setOnClickListener {
+            val posMs = playbackModel.positionDs.value * 100L
+            b.timeEditInput.setText(SubtitleCueCodec.formatEditorTime(posMs))
+            b.timeEditInput.setSelection(b.timeEditInput.text?.length ?: 0)
+        }
+
+        b.btnTimeEditClose.setOnClickListener { modal.dismiss() }
+        b.btnTimeCancel.setOnClickListener { modal.dismiss() }
+        b.btnTimeConfirm.setOnClickListener {
+            val parsed = SubtitleCueCodec.parseEditorTime(b.timeEditInput.text?.toString().orEmpty())
+            if (parsed == null) {
+                b.timeEditInputLayout.error = "格式无效，示例：00:12.350"
+                return@setOnClickListener
+            }
+            val updated =
+                if (isStart) {
+                    val clamped =
+                        parsed.coerceIn(
+                            prevEnd.coerceAtMost((cue.endMs - MIN_CUE_MS).coerceAtLeast(0L)),
+                            (cue.endMs - MIN_CUE_MS).coerceAtLeast(0L),
+                        )
+                    cue.copy(startMs = clamped)
+                } else {
+                    val clamped =
+                        parsed.coerceIn(
+                            cue.startMs + MIN_CUE_MS,
+                            nextStart.coerceAtLeast(cue.startMs + MIN_CUE_MS),
+                        )
+                    cue.copy(endMs = clamped)
                 }
-                val updated =
-                    if (isStart) {
-                        val clamped =
-                            parsed.coerceIn(
-                                prevEnd.coerceAtMost(cue.endMs - 150L),
-                                (cue.endMs - 150L).coerceAtLeast(0L),
-                            )
-                        cue.copy(startMs = clamped)
-                    } else {
-                        val clamped =
-                            parsed.coerceIn(
-                                cue.startMs + 150L,
-                                nextStart.coerceAtLeast(cue.startMs + 150L),
-                            )
-                        cue.copy(endMs = clamped)
-                    }
+            if (updated != cue) {
+                pushUndoSnapshot()
                 cues[idx] = updated
                 isDirty = true
                 adapter.notifyItemChanged(idx, PAYLOAD_TIME)
                 binding.editorTimelineView.setCues(cues, selectedCueId)
-                binding.editorTimelineView.centerOnMs(updated.startMs)
+                binding.editorTimelineView.centerOnMs(if (isStart) updated.startMs else updated.endMs)
+                updateSubtitleHeader()
             }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            modal.dismiss()
+        }
+
+        modal.show()
     }
+
+    // --- MD3 28dp 居中模态卡：批量平移时间轴 ---
+
+    @android.annotation.SuppressLint("NotifyDataSetChanged")
+    private fun showBatchShiftDialog() {
+        if (cues.isEmpty()) return
+        val selIdx = cues.indexOfFirst { it.id == selectedCueId }
+        val b = DialogSubtitleBatchShiftBinding.inflate(layoutInflater)
+        val modal = createCenteredModalDialog(b.root)
+
+        if (selIdx < 0) {
+            b.chipShiftFromSelected.isEnabled = false
+        } else {
+            b.chipShiftFromSelected.text = "从第 ${selIdx + 1} 句起（含后续）"
+        }
+
+        fun currentDeltaMs(): Long =
+            b.shiftMsInput.text?.toString()?.trim()?.toLongOrNull() ?: 0L
+
+        fun updatePreview() {
+            val fromSelected = b.chipShiftFromSelected.isChecked && selIdx >= 0
+            val startIdx = if (fromSelected) selIdx else 0
+            val count = cues.size - startIdx
+            val delta = currentDeltaMs()
+            val firstCue = cues[startIdx]
+            val minBoundary = if (startIdx > 0) cues[startIdx - 1].endMs else 0L
+            val newStart = (firstCue.startMs + delta).coerceAtLeast(minBoundary)
+            val sign = if (delta >= 0) "+" else ""
+            b.shiftPreviewText.text =
+                "将影响 $count 条字幕（偏移 ${sign}${delta}ms）\n首条起点：${
+                    SubtitleCueCodec.formatEditorTime(firstCue.startMs)
+                } → ${SubtitleCueCodec.formatEditorTime(newStart)}"
+        }
+
+        fun setDelta(delta: Long) {
+            b.shiftMsInput.setText(delta.toString())
+            b.shiftMsInput.setSelection(b.shiftMsInput.text?.length ?: 0)
+        }
+
+        b.shiftScopeGroup.setOnCheckedStateChangeListener { _, _ -> updatePreview() }
+        b.shiftMsInput.addTextChangedListener(
+            object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: Editable?) = updatePreview()
+            }
+        )
+
+        b.btnShiftM2000.setOnClickListener { setDelta(currentDeltaMs() - 2_000L) }
+        b.btnShiftM500.setOnClickListener { setDelta(currentDeltaMs() - 500L) }
+        b.btnShiftM100.setOnClickListener { setDelta(currentDeltaMs() - 100L) }
+        b.btnShiftReset.setOnClickListener { setDelta(0L) }
+        b.btnShiftP100.setOnClickListener { setDelta(currentDeltaMs() + 100L) }
+        b.btnShiftP500.setOnClickListener { setDelta(currentDeltaMs() + 500L) }
+        b.btnShiftP2000.setOnClickListener { setDelta(currentDeltaMs() + 2_000L) }
+
+        b.btnShiftClose.setOnClickListener { modal.dismiss() }
+        b.btnShiftCancel.setOnClickListener { modal.dismiss() }
+        b.btnShiftApply.setOnClickListener {
+            val delta = currentDeltaMs()
+            if (delta == 0L) {
+                modal.dismiss()
+                return@setOnClickListener
+            }
+            val fromSelected = b.chipShiftFromSelected.isChecked && selIdx >= 0
+            val startIdx = if (fromSelected) selIdx else 0
+            pushUndoSnapshot()
+
+            var prevEnd = if (startIdx > 0) cues[startIdx - 1].endMs else 0L
+            for (i in startIdx until cues.size) {
+                val c = cues[i]
+                val dur = (c.endMs - c.startMs).coerceAtLeast(MIN_CUE_MS)
+                val newStart = (c.startMs + delta).coerceAtLeast(prevEnd)
+                val newEnd = (newStart + dur).coerceAtLeast(newStart + MIN_CUE_MS)
+                cues[i] = c.copy(startMs = newStart, endMs = newEnd)
+                prevEnd = newEnd
+            }
+
+            isDirty = true
+            adapter.notifyDataSetChanged()
+            binding.editorTimelineView.setCues(cues, selectedCueId)
+            binding.editorTimelineView.centerOnMs(cues[startIdx].startMs)
+            updateSubtitleHeader()
+            requireContext().showToast("已批量平移 ${cues.size - startIdx} 条字幕")
+            modal.dismiss()
+        }
+
+        updatePreview()
+        modal.show()
+    }
+
+    private fun createCenteredModalDialog(contentView: View): Dialog {
+        val ctx = requireContext()
+        val modal = Dialog(ctx)
+        modal.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        modal.setContentView(contentView)
+        modal.window?.let { win ->
+            win.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            val dm = resources.displayMetrics
+            val targetWidth = minOf((dm.widthPixels * 0.92f).toInt(), dp(420))
+            win.setLayout(targetWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
+            win.setGravity(Gravity.CENTER)
+        }
+        return modal
+    }
+
+    // --- 退出与保存 ---
 
     private fun confirmClose() {
         if (!isDirty) {
@@ -700,7 +1103,13 @@ class SubtitleEditorDialogFragment : DialogFragment() {
 
     private fun updateSubtitleHeader() {
         binding.editorEmptyView.isVisible = cues.isEmpty()
-        binding.editorSubtitle.text = "共 ${cues.size} 条 · 拖动下方色块边缘可精确调轴"
+        val selIdx = cues.indexOfFirst { it.id == selectedCueId }
+        binding.editorSubtitle.text =
+            if (selIdx >= 0) {
+                "第 ${selIdx + 1}/${cues.size} 条 · 双指可缩放时间轴"
+            } else {
+                "共 ${cues.size} 条 · 双指可缩放时间轴"
+            }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -709,6 +1118,7 @@ class SubtitleEditorDialogFragment : DialogFragment() {
 
     private inner class CueAdapter(
         private val onSelect: (cueId: Long, seekToCue: Boolean) -> Unit,
+        private val onTextFocusChanged: (cueId: Long, hasFocus: Boolean) -> Unit,
         private val onTextEdited: (cueId: Long, newText: String) -> Unit,
         private val onEditTime: (cueId: Long, isStart: Boolean) -> Unit,
         private val onSplitCue: (cueId: Long) -> Unit,
@@ -736,8 +1146,8 @@ class SubtitleEditorDialogFragment : DialogFragment() {
             init {
                 b.cueTextInput.addTextChangedListener(watcher)
                 b.cueTextInput.setOnFocusChangeListener { _, hasFocus ->
-                    if (hasFocus && boundCueId >= 0L) {
-                        onSelect(boundCueId, false)
+                    if (boundCueId >= 0L) {
+                        onTextFocusChanged(boundCueId, hasFocus)
                     }
                 }
                 b.cueTextInput.setOnClickListener {
@@ -818,6 +1228,8 @@ class SubtitleEditorDialogFragment : DialogFragment() {
         const val TAG = "SubtitleEditorDialogFragment"
         private const val PAYLOAD_TIME = "payload_time"
         private const val PAYLOAD_SELECTION = "payload_selection"
+        private const val MIN_CUE_MS = 150L
+        private const val MAX_UNDO_STEPS = 50
 
         fun newInstance() = SubtitleEditorDialogFragment()
     }

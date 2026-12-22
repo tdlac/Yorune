@@ -129,6 +129,7 @@ constructor(
         get() = playbackSettings.inParentPlaybackMode ?: PlaySong.FromAlbum
 
     private val _albumDownloadState = MutableStateFlow<AlbumDownloadState?>(null)
+    private var albumPrefetchJob: kotlinx.coroutines.Job? = null
 
     /**
      * The offline status of [currentAlbum], or null when the album is entirely local and has
@@ -513,36 +514,64 @@ constructor(
         if (loadedAlbum == null) {
             L.w("Given album UID was invalid")
         } else {
-            // 打开专辑详情页时顺手预热曲目与特典媒体（图片/文档/视频）直链，点开即直连 CDN
+            // 打开专辑详情页时分两级预热直链：优先确保本专辑音轨立即可直连 CDN 播放，再预热特典媒体
+            val songUrls =
+                loadedAlbum.songs.asSequence().map { it.uri.toString() }.distinct().toList()
             val extraUrls =
                 (loadedAlbum as? org.oxycblt.auxio.webdav.WebDavAlbum)
                     ?.extraMedia
                     ?.asSequence()
                     ?.map { it.uri.toString() }
+                    ?.distinct()
+                    ?.toList()
                     .orEmpty()
-            val allCandidateUrls =
-                (loadedAlbum.songs.asSequence().map { it.uri.toString() } + extraUrls)
-                    .distinct()
-                    .toList()
-            val cloudUrls =
-                allCandidateUrls
+            val cloudSongUrls =
+                songUrls
                     .filter { org.oxycblt.auxio.webdav.cloud139.Cloud139Url.isCloud139Url(it) }
-                    .take(60)
-            val quarkUrls =
-                allCandidateUrls
+                    .take(16)
+            val cloudExtraUrls =
+                extraUrls
+                    .filter { org.oxycblt.auxio.webdav.cloud139.Cloud139Url.isCloud139Url(it) }
+                    .take(16)
+            val quarkSongUrls =
+                songUrls
                     .filter { org.oxycblt.auxio.webdav.quark.QuarkUrl.isQuarkUrl(it) }
-                    .take(60)
-            if (cloudUrls.isNotEmpty() || quarkUrls.isNotEmpty()) {
-                viewModelScope.launch(Dispatchers.IO) {
-                    if (cloudUrls.isNotEmpty()) {
-                        org.oxycblt.auxio.webdav.cloud139.Cloud139Client.prefetchUrlsSuspend(
-                            cloudUrls
-                        )
+                    .take(16)
+            val quarkExtraUrls =
+                extraUrls
+                    .filter { org.oxycblt.auxio.webdav.quark.QuarkUrl.isQuarkUrl(it) }
+                    .take(16)
+            // 切换专辑时立即取消上一张专辑未完成的直链预取，防止快速连点多张专辑触发云盘 QPS 限流
+            albumPrefetchJob?.cancel()
+            if (
+                cloudSongUrls.isNotEmpty() ||
+                    cloudExtraUrls.isNotEmpty() ||
+                    quarkSongUrls.isNotEmpty() ||
+                    quarkExtraUrls.isNotEmpty()
+            ) {
+                albumPrefetchJob =
+                    viewModelScope.launch(Dispatchers.IO) {
+                        if (cloudSongUrls.isNotEmpty()) {
+                            org.oxycblt.auxio.webdav.cloud139.Cloud139Client.prefetchUrlsSuspend(
+                                cloudSongUrls
+                            )
+                        }
+                        if (quarkSongUrls.isNotEmpty()) {
+                            org.oxycblt.auxio.webdav.quark.QuarkClient.prefetchUrlsSuspend(
+                                quarkSongUrls
+                            )
+                        }
+                        if (cloudExtraUrls.isNotEmpty()) {
+                            org.oxycblt.auxio.webdav.cloud139.Cloud139Client.prefetchUrlsSuspend(
+                                cloudExtraUrls
+                            )
+                        }
+                        if (quarkExtraUrls.isNotEmpty()) {
+                            org.oxycblt.auxio.webdav.quark.QuarkClient.prefetchUrlsSuspend(
+                                quarkExtraUrls
+                            )
+                        }
                     }
-                    if (quarkUrls.isNotEmpty()) {
-                        org.oxycblt.auxio.webdav.quark.QuarkClient.prefetchUrlsSuspend(quarkUrls)
-                    }
-                }
             }
         }
     }

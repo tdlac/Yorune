@@ -22,6 +22,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.oxycblt.auxio.webdav.doujin.DoujinCharacter
 import org.oxycblt.auxio.webdav.doujin.DoujinMeta
 import org.oxycblt.auxio.webdav.doujin.DoujinSection
 import org.oxycblt.auxio.webdav.doujin.DoujinSectionKind
@@ -932,5 +933,183 @@ class AlbumWorkRelationsTest {
                 castNames = listOf("小宫 郁"),
             )
         assertTrue(albumWorkRelations(transA, listOf(transA, transB)).otherCharacterIds.isEmpty())
+    }
+
+    @Test
+    fun stageNameAndRealNameInDescriptionAreRecognizedAsSameCharacter() {
+        val kaito =
+            work("RJ01200190", "", profile = "")
+                .copy(
+                    origCircle = "pRessest Love",
+                    origCircleNormkey = "pressestlove",
+                    cv = listOf("八神仙"),
+                    characters =
+                        listOf(
+                            DoujinCharacter(
+                                name = "KAITO",
+                                description = "本名本郷快斗，是你（妹妹）的继兄。隶属于人气组合「LovePsychelicBoy」的主C。",
+                            )
+                        ),
+                    sections = emptyList(),
+                )
+        val sequelRealNameOnly =
+            work("RJ01658496", "", profile = "")
+                .copy(
+                    origCircle = "pRessest Love",
+                    origCircleNormkey = "pressestlove",
+                    cv = listOf("八神仙"),
+                    characters =
+                        listOf(
+                            DoujinCharacter(
+                                name = "本郷 快斗",
+                                description = "義理の兄。有名大の薬学部を停学中。",
+                            )
+                        ),
+                    sections = emptyList(),
+                )
+        val sequelSimplifiedRealName =
+            sequelRealNameOnly.copy(
+                productId = "RJ01658497",
+                characters = listOf(DoujinCharacter("本乡快斗", "你的继兄。")),
+            )
+
+        assertEquals(listOf("本郷快斗"), extractCharacterAliases(kaito.characters.single()))
+        assertEquals(listOf("KAITO（本郷快斗）"), kaito.albumCharacterDisplayNames)
+        assertEquals(listOf("KAITO", "本郷快斗"), kaito.albumCharacterAllNames)
+
+        // 即使不在同一官方系列，也应通过本名/艺名识别为同一人物
+        assertEquals(
+            setOf("RJ01658496"),
+            albumWorkRelations(kaito, listOf(kaito, sequelRealNameOnly)).otherCharacterIds,
+        )
+        assertEquals(
+            setOf("RJ01200190"),
+            albumWorkRelations(sequelRealNameOnly, listOf(kaito, sequelRealNameOnly))
+                .otherCharacterIds,
+        )
+        // 同 CV 下的简繁异体本名（本郷快斗 ↔ 本乡快斗）也能准确归并
+        assertEquals(
+            setOf("RJ01658497"),
+            albumWorkRelations(kaito, listOf(kaito, sequelSimplifiedRealName)).otherCharacterIds,
+        )
+        // 跨作品去重计数把艺名与本名合并为 1 个人
+        assertEquals(
+            1,
+            countDistinctCharacters(
+                kaito.albumCharacterProfiles +
+                    sequelRealNameOnly.albumCharacterProfiles +
+                    sequelSimplifiedRealName.albumCharacterProfiles
+            ),
+        )
+    }
+
+    @Test
+    fun aliasExtractionHandlesDiverseRealWorldPatternsAndSkipsFalsePositives() {
+        assertEquals(
+            listOf("KAITO"),
+            extractCharacterAliases(
+                DoujinCharacter(
+                    "本郷 快斗",
+                    "現役メンズ地下アイドル、人気グループ「LovePsychelicBoy」のセンター「KAITO」。",
+                )
+            ),
+        )
+        assertEquals(
+            listOf("ON"),
+            extractCharacterAliases(
+                DoujinCharacter("業平橋 恩", "人气グループ「LovePsychelicBoy」の「ON」。")
+            ),
+        )
+        assertEquals(
+            listOf("如月 悠里"),
+            extractCharacterAliases(DoujinCharacter("ユーリ(如月 悠里|きさらぎ ゆうり)", "成员。")),
+        )
+        assertEquals(
+            listOf("千隼"),
+            extractCharacterAliases(DoujinCharacter("chihaya", "本名千隼，26岁，身高175cm。")),
+        )
+        assertEquals(
+            listOf("月岡桐真"),
+            extractCharacterAliases(DoujinCharacter("霧夜", "27岁，职业是税理士。本名月岡桐真。独占欲强。")),
+        )
+        assertEquals(
+            listOf("英 夏树"),
+            extractCharacterAliases(DoujinCharacter("夏树", "本名是英 夏树。是嚣张又傲娇的本大爷系男子。")),
+        )
+        assertEquals(
+            listOf("斉木美鶴"),
+            extractCharacterAliases(DoujinCharacter("桜小路みつる", "29岁，新锐色情漫画家，本名斉木美鶴。")),
+        )
+        assertEquals(
+            listOf("らむだ"),
+            extractCharacterAliases(DoujinCharacter("ラムダ", "煽动堕落的恶魔实况主播。本名不明（配信名：らむだ），26岁。")),
+        )
+        // 全库扫描补充：爱称、昵称、用户名、带敬称爱称、结构化 aliases
+        assertEquals(
+            listOf("りゅりゅ"),
+            extractCharacterAliases(DoujinCharacter("水嶋琉斗", "身高179cm，爱称“りゅりゅ”。")),
+        )
+        assertEquals(
+            listOf("みーくん"),
+            extractCharacterAliases(DoujinCharacter("永和仁 巳晴", "爱称‘みーくん’。")),
+        )
+        assertEquals(
+            listOf("みょうぜん"),
+            extractCharacterAliases(DoujinCharacter("明善", "打工店的昵称是「みょうぜん」。")),
+        )
+        assertEquals(
+            listOf("お白湯"),
+            extractCharacterAliases(DoujinCharacter("小佐田 遊", "在线上游戏中相识，用户名为「お白湯」。")),
+        )
+        assertEquals(
+            listOf("ムネ様"),
+            extractCharacterAliases(DoujinCharacter("天童 政宗", "日本顶级的偶像，被称为“ムネ様”。")),
+        )
+        assertEquals(
+            listOf("凛酱"),
+            extractCharacterAliases(DoujinCharacter("濑户内 凛太郎", "被上司(课长)称作「凛酱」。")),
+        )
+        assertEquals(
+            listOf("本郷快斗"),
+            extractCharacterAliases(DoujinCharacter("KAITO", "", aliases = listOf("本郷快斗"))),
+        )
+        // 纯读音括号不误当别名，且主名被清理干净；同作品拆分别名条目自动合并；漏网听者过滤
+        val scrubbed =
+            work("RJ01132134", "", profile = "")
+                .copy(
+                    characters =
+                        listOf(
+                            DoujinCharacter("時透 縁", "主人格。"),
+                            DoujinCharacter("えにし", "时透縁的别名，你在剧情中称呼他为「縁」。"),
+                            DoujinCharacter("菅田 隼也人(すがた はやと)", "高大帅气。"),
+                            DoujinCharacter("陛(Kizahashi) 创玖(Kizuku)", "人气模特。"),
+                            DoujinCharacter("ベーベちゃん(リスナー)", "听者。"),
+                            DoujinCharacter("本故事的女主角", "听者。"),
+                        ),
+                    sections = emptyList(),
+                )
+        assertEquals(
+            listOf("時透 縁（えにし）", "菅田 隼也人", "陛 创玖"),
+            scrubbed.albumCharacterDisplayNames,
+        )
+        // 反面边界：本名不明 / 本名有 / 透露了本名 / 团体通称 / 剧情称号 均不得误提取
+        assertTrue(
+            extractCharacterAliases(DoujinCharacter("六", "本名有，但只有你知道。")).isEmpty()
+        )
+        assertTrue(
+            extractCharacterAliases(DoujinCharacter("センセイ", "本名不明，充满谜团的男子。")).isEmpty()
+        )
+        assertTrue(
+            extractCharacterAliases(DoujinCharacter("蒲田 丙午", "对‘你’产生好感后很快透露了本名。")).isEmpty()
+        )
+        assertTrue(
+            extractCharacterAliases(
+                    DoujinCharacter("胡桃りゅう", "偶像，隶属于偶像团体「XMANIACS」（通称：エクマニ），身高178cm。")
+                )
+                .isEmpty()
+        )
+        assertTrue(
+            extractCharacterAliases(DoujinCharacter("盐次理土", "独自解决棘手案件，被称为天才刑警。")).isEmpty()
+        )
     }
 }

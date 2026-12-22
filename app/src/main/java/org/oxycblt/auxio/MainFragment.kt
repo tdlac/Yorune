@@ -31,8 +31,11 @@ import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.findNavController
 import androidx.navigation.fragment.findNavController
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.google.android.material.R as MR
 import com.google.android.material.bottomsheet.BackportBottomSheetBehavior
 import com.google.android.material.floatingactionbutton.FloatingActionButton
@@ -57,8 +60,10 @@ import org.oxycblt.auxio.music.MusicType
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.playback.OpenPanel
 import org.oxycblt.auxio.playback.PlaybackBottomSheetBehavior
+import org.oxycblt.auxio.playback.PlaybackPanelFragment
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.playback.queue.QueueBottomSheetBehavior
+import org.oxycblt.auxio.playback.queue.QueueFragment
 import org.oxycblt.auxio.ui.DialogAwareNavigationListener
 import org.oxycblt.auxio.ui.UISettings
 import org.oxycblt.auxio.ui.ViewBindingFragment
@@ -104,6 +109,8 @@ class MainFragment :
     private var maxScaleXDistance = 0f
     private var sheetRising: Boolean? = null
     private var lastDualPaneStretchRatio = -1f
+    private var playbackPanelAttached = false
+    private var queueFragmentAttached = false
     @Inject lateinit var uiSettings: UISettings
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -168,7 +175,7 @@ class MainFragment :
             lastInsets = insets
             insets
         }
-        binding.mainContentContainer?.setOnApplyWindowInsetsListener { view, insets ->
+        binding.mainContentContainer.setOnApplyWindowInsetsListener { view, insets ->
             val bars = insets.systemBarInsetsCompat
             view.updatePadding(left = bars.left, right = bars.right)
             insets.replaceSystemBarInsetsCompat(0, bars.top, 0, bars.bottom)
@@ -248,6 +255,51 @@ class MainFragment :
         collectImmediately(listModel.selected, selectionBackCallback::invalidateEnabled)
         collectImmediately(playbackModel.song, ::updateSong)
         collectImmediately(playbackModel.openPanel.flow, ::handlePanel)
+
+        // 冷启动时播放面板与队列抽屉默认处于折叠隐藏态，延迟至首帧与曲库落屏后再静默挂载，
+        // 避免在 MainActivity.onStart 中同步 inflate 两套重量级 Fragment；若用户提前点开或配置变更恢复则立即挂载。
+        playbackPanelAttached =
+            childFragmentManager.findFragmentById(R.id.playback_panel_fragment) != null
+        queueFragmentAttached =
+            childFragmentManager.findFragmentById(R.id.queue_fragment) != null
+        if (savedInstanceState != null) {
+            ensurePlaybackPanelAttached()
+            ensureQueueAttached()
+        } else {
+            viewLifecycleOwner.lifecycleScope.launch {
+                delay(1800L)
+                ensurePlaybackPanelAttached()
+                delay(500L)
+                ensureQueueAttached()
+            }
+        }
+    }
+
+    private fun ensurePlaybackPanelAttached() {
+        if (playbackPanelAttached || !isAdded || childFragmentManager.isStateSaved) return
+        playbackPanelAttached = true
+        if (childFragmentManager.findFragmentById(R.id.playback_panel_fragment) == null) {
+            childFragmentManager
+                .beginTransaction()
+                .setReorderingAllowed(true)
+                .replace(R.id.playback_panel_fragment, PlaybackPanelFragment())
+                .commit()
+        }
+        if (binding?.queueSheet?.coordinatorLayoutBehavior == null) {
+            ensureQueueAttached()
+        }
+    }
+
+    private fun ensureQueueAttached() {
+        if (queueFragmentAttached || !isAdded || childFragmentManager.isStateSaved) return
+        queueFragmentAttached = true
+        if (childFragmentManager.findFragmentById(R.id.queue_fragment) == null) {
+            childFragmentManager
+                .beginTransaction()
+                .setReorderingAllowed(true)
+                .replace(R.id.queue_fragment, QueueFragment())
+                .commit()
+        }
     }
 
     override fun onStart() {
@@ -366,6 +418,12 @@ class MainFragment :
             binding.playbackBarFragment.alpha = max(playbackOutRatio, queueBarRatio)
             binding.playbackPanelFragment.alpha = min(playbackInRatio, queuePanelRatio)
             binding.queueFragment.alpha = queueInRatio
+            if (playbackInRatio > 0f && !playbackPanelAttached) {
+                ensurePlaybackPanelAttached()
+            }
+            if (queueInRatio > 0f && !queueFragmentAttached) {
+                ensureQueueAttached()
+            }
 
             if (playbackModel.song.value != null) {
                 // Playback sheet intercepts queue sheet touch events, prevent that from
@@ -377,6 +435,9 @@ class MainFragment :
             // No queue sheet, fade normally based on the playback sheet
             binding.playbackBarFragment.alpha = playbackOutRatio
             binding.playbackPanelFragment.alpha = playbackInRatio
+            if (playbackInRatio > 0f && !playbackPanelAttached) {
+                ensurePlaybackPanelAttached()
+            }
             if (lastDualPaneStretchRatio != playbackLastStretchRatio) {
                 lastDualPaneStretchRatio = playbackLastStretchRatio
                 (binding.queueSheet.background as MaterialShapeDrawable).shapeAppearanceModel =
@@ -634,6 +695,7 @@ class MainFragment :
     }
 
     private fun tryOpenPlaybackPanel() {
+        ensurePlaybackPanelAttached()
         val binding = requireBinding()
         val playbackSheetBehavior =
             binding.playbackSheet.coordinatorLayoutBehavior as PlaybackBottomSheetBehavior
@@ -673,6 +735,7 @@ class MainFragment :
     }
 
     private fun tryOpenQueuePanel() {
+        ensureQueueAttached()
         val binding = requireBinding()
         val playbackSheetBehavior =
             binding.playbackSheet.coordinatorLayoutBehavior as PlaybackBottomSheetBehavior

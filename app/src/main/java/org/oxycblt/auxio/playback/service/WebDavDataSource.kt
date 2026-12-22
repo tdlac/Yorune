@@ -76,6 +76,10 @@ class WebDavDataSource(
     private var smbCloseable: Closeable? = null
     private var opened = false
     private var bytesRemaining: Long = 0L
+    @Volatile private var cancelled = false
+    private var zipStoreArchiveUrl: String? = null
+    private var zipStoreCurrentOffset: Long = 0L
+    private var zipStoreReconnectAttempts: Int = 0
 
     private fun buildStreamRequest(
         targetUrl: String,
@@ -111,6 +115,10 @@ class WebDavDataSource(
 
     override fun open(dataSpec: DataSpec): Long {
         this.dataSpec = dataSpec
+        this.cancelled = false
+        this.zipStoreArchiveUrl = null
+        this.zipStoreCurrentOffset = 0L
+        this.zipStoreReconnectAttempts = 0
         transferInitializing(dataSpec)
 
         val uri = dataSpec.uri
@@ -154,9 +162,17 @@ class WebDavDataSource(
                     this.inputStream = openedStream.stream
                     this.smbCloseable = openedStream.closeable
                     this.bytesRemaining = reqLen
+                    this.zipStoreArchiveUrl = archiveUrl
+                    this.zipStoreCurrentOffset = dataOffset + seekPos
+                    this.zipStoreReconnectAttempts = 0
                 } else {
                     // Compressed (DEFLATE) or encrypted entry: extract only this single track on demand
-                    val cached = reader.getOrExtractCachedFile(archiveUrl, entry)
+                    val cached =
+                        reader.getOrExtractCachedFile(
+                            archiveUrl,
+                            entry,
+                            checkCancelled = { cancelled },
+                        )
                     val raf = java.io.RandomAccessFile(cached, "r")
                     val total = raf.length()
                     val clampedPos = seekPos.coerceAtMost(total)
@@ -257,15 +273,25 @@ class WebDavDataSource(
             extraHeaders = QuarkClient.currentDownloadHeaders()
         } else {
             targetUrl = originalUrl
-            // 1. Basic Auth 鉴权参数处理：优先使用构造凭据，其次使用 WebDavSettings，最后降级到 uri.userInfo
+            // 1. Basic Auth 鉴权参数处理：
+            // - 显式构造凭据直接生效；
+            // - 来自 WebDavSettings 的全局凭据仅在与已配置 WebDAV 服务严格同源（scheme+host+port）时附带，
+            //   避免向第三方直链/CDN 越界发送账号密码（CWE-522）；
+            // - 其余情况仅降级读取 URL 自带 userInfo。
+            val activeSettings = webDavSettings ?: globalSettings
+            val canUseSettingsAuth = isSameWebDavOrigin(targetUrl, activeSettings)
             val effUsername =
                 username?.takeIf { it.isNotEmpty() }
-                    ?: webDavSettings?.username?.takeIf { it.isNotEmpty() }
-                    ?: globalSettings?.username?.takeIf { it.isNotEmpty() }
+                    ?: if (canUseSettingsAuth) activeSettings?.username?.takeIf { it.isNotEmpty() }
+                    else null
             val effPassword =
-                password
-                    ?: webDavSettings?.password?.takeIf { it.isNotEmpty() }
-                    ?: globalSettings?.password?.takeIf { it.isNotEmpty() }
+                if (username != null) {
+                    password
+                } else if (canUseSettingsAuth) {
+                    activeSettings?.password
+                } else {
+                    null
+                }
 
             credentials =
                 if (!effUsername.isNullOrEmpty() && effPassword != null) {
@@ -457,31 +483,104 @@ class WebDavDataSource(
                 minOf(bytesRemaining, length.toLong()).toInt()
             }
 
-        val stream =
+        var stream =
             inputStream ?: throw DataSourceException(PlaybackException.ERROR_CODE_IO_UNSPECIFIED)
-        val bytesRead: Int
+        var bytesRead: Int
         try {
             bytesRead = stream.read(buffer, offset, bytesToRead)
         } catch (e: IOException) {
-            resetConnections()
-            throw DataSourceException(e, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
+            if (tryReconnectZipStore()) {
+                stream = inputStream
+                    ?: throw DataSourceException(e, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
+                try {
+                    bytesRead = stream.read(buffer, offset, bytesToRead)
+                } catch (retryErr: IOException) {
+                    resetConnections()
+                    throw DataSourceException(
+                        retryErr,
+                        PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                    )
+                }
+            } else {
+                resetConnections()
+                throw DataSourceException(e, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
+            }
         }
 
         if (bytesRead == -1) {
             if (bytesRemaining != C.LENGTH_UNSET.toLong()) {
-                throw DataSourceException(
-                    EOFException("Unexpected end of stream"),
-                    PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE,
-                )
+                if (tryReconnectZipStore()) {
+                    stream = inputStream
+                        ?: throw DataSourceException(
+                            EOFException("Unexpected end of stream"),
+                            PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE,
+                        )
+                    bytesRead =
+                        try {
+                            stream.read(buffer, offset, bytesToRead)
+                        } catch (retryErr: IOException) {
+                            resetConnections()
+                            throw DataSourceException(
+                                retryErr,
+                                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
+                            )
+                        }
+                    if (bytesRead == -1) {
+                        throw DataSourceException(
+                            EOFException("Unexpected end of stream"),
+                            PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE,
+                        )
+                    }
+                } else {
+                    throw DataSourceException(
+                        EOFException("Unexpected end of stream"),
+                        PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE,
+                    )
+                }
+            } else {
+                return C.RESULT_END_OF_INPUT
             }
-            return C.RESULT_END_OF_INPUT
         }
 
         if (bytesRemaining != C.LENGTH_UNSET.toLong()) {
             bytesRemaining -= bytesRead
         }
+        if (zipStoreArchiveUrl != null) {
+            zipStoreCurrentOffset += bytesRead
+            zipStoreReconnectAttempts = 0
+        }
         bytesTransferred(bytesRead)
         return bytesRead
+    }
+
+    private fun tryReconnectZipStore(): Boolean {
+        val archiveUrl = zipStoreArchiveUrl ?: return false
+        if (cancelled || bytesRemaining <= 0L || zipStoreReconnectAttempts >= 2) return false
+        val reader = org.oxycblt.auxio.webdav.zip.RemoteZipReader.instance ?: return false
+        zipStoreReconnectAttempts++
+        timber.log.Timber.i(
+            "WebDavDataSource: ZIP STORE stream interrupted at offset=%d (remaining=%d), reconnecting with refreshed URL (attempt %d)",
+            zipStoreCurrentOffset,
+            bytesRemaining,
+            zipStoreReconnectAttempts,
+        )
+        runCatching { inputStream?.close() }
+        runCatching { smbCloseable?.close() }
+        inputStream = null
+        smbCloseable = null
+        return runCatching {
+                val reopened =
+                    reader.openRangeStream(
+                        archiveUrl = archiveUrl,
+                        offset = zipStoreCurrentOffset,
+                        length = bytesRemaining,
+                        forceRefresh = true,
+                    )
+                inputStream = reopened.stream
+                smbCloseable = reopened.closeable
+                true
+            }
+            .getOrDefault(false)
     }
 
     override fun getUri(): Uri? = dataSpec?.uri
@@ -490,6 +589,8 @@ class WebDavDataSource(
         response?.headers?.toMultimap() ?: emptyMap()
 
     override fun close() {
+        cancelled = true
+        zipStoreArchiveUrl = null
         try {
             inputStream?.close()
         } catch (e: IOException) {
@@ -566,6 +667,7 @@ class WebDavDataSource(
                     val requestUrl = response.request.url
                     if (
                         configuredUrl == null ||
+                            !requestUrl.scheme.equals(configuredUrl.scheme, ignoreCase = true) ||
                             !requestUrl.host.equals(configuredUrl.host, ignoreCase = true) ||
                             requestUrl.port != configuredUrl.port
                     ) {
@@ -588,6 +690,14 @@ class WebDavDataSource(
                     }
                 }
                 .build()
+        }
+
+        fun isSameWebDavOrigin(targetUrl: String, settings: WebDavSettings?): Boolean {
+            val targetHttp = targetUrl.toHttpUrlOrNull() ?: return false
+            val serverHttp = settings?.serverUrl?.trim()?.toHttpUrlOrNull() ?: return false
+            return targetHttp.scheme.equals(serverHttp.scheme, ignoreCase = true) &&
+                targetHttp.host.equals(serverHttp.host, ignoreCase = true) &&
+                targetHttp.port == serverHttp.port
         }
 
         fun resetConnections() {

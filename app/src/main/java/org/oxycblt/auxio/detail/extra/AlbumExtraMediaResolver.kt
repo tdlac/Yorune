@@ -34,6 +34,7 @@ import org.oxycblt.auxio.webdav.quark.QuarkItem
 import org.oxycblt.auxio.webdav.quark.QuarkUrl
 import org.oxycblt.auxio.webdav.smb.SmbClient
 import org.oxycblt.auxio.webdav.smb.SmbUrl
+import org.oxycblt.auxio.webdav.zip.ZipUrl
 import org.oxycblt.musikr.Album
 import timber.log.Timber as L
 
@@ -45,6 +46,8 @@ object AlbumExtraMediaResolver {
     private val DOC_EXTS = setOf("pdf", "txt")
     private val VIDEO_EXTS = setOf("mp4", "mkv", "webm", "avi", "mov", "flv")
     private val DISC_DIR_REGEX = Regex("^(cd|disc|disk)\\s*\\d+$", RegexOption.IGNORE_CASE)
+    private const val PROBE_SESSION_TTL_MS = 5 * 60 * 1000L
+    private val recentProbedAtMs = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
     fun isDiscSubDir(name: String): Boolean {
         return name.trim().matches(DISC_DIR_REGEX)
@@ -80,6 +83,12 @@ object AlbumExtraMediaResolver {
             if (album == null) return@withContext emptyList()
 
             val cached = (album as? WebDavAlbum)?.extraMedia.orEmpty()
+            val probeKey = album.uid.toString()
+            val nowMs = System.currentTimeMillis()
+            val lastProbed = recentProbedAtMs[probeKey]
+            if (lastProbed != null && nowMs - lastProbed < PROBE_SESSION_TTL_MS) {
+                return@withContext cached.filter { it.hasSupportedExtension() }
+            }
             val sampleUri = album.songs.firstOrNull()?.uri
             val scheme = sampleUri?.scheme?.lowercase()
 
@@ -108,6 +117,7 @@ object AlbumExtraMediaResolver {
                         if (album is WebDavAlbum) {
                             album.extraMedia = merged
                         }
+                        if (probed != null) recentProbedAtMs[probeKey] = System.currentTimeMillis()
                         return@withContext merged
                     }
                     return@withContext cached.filter { it.hasSupportedExtension() }
@@ -136,6 +146,7 @@ object AlbumExtraMediaResolver {
                         if (album is WebDavAlbum) {
                             album.extraMedia = merged
                         }
+                        if (probed != null) recentProbedAtMs[probeKey] = System.currentTimeMillis()
                         return@withContext merged
                     }
                     return@withContext cached.filter { it.hasSupportedExtension() }
@@ -165,6 +176,7 @@ object AlbumExtraMediaResolver {
                         if (album is WebDavAlbum) {
                             album.extraMedia = merged
                         }
+                        if (probed != null) recentProbedAtMs[probeKey] = System.currentTimeMillis()
                         return@withContext merged
                     }
                     return@withContext cached.filter { it.hasSupportedExtension() }
@@ -262,6 +274,11 @@ object AlbumExtraMediaResolver {
         val schemeEnd = base.indexOf("://")
         val hostSlash = if (schemeEnd >= 0) base.indexOf('/', schemeEnd + 3) else -1
 
+        // 绝不在只剩 host/根目录时穿透探测，那等于把整个 WebDAV 根当专辑
+        if (base.isEmpty()) return null
+        if (minDepthUrl != null && base.length <= minDepthUrl.length) return null
+        if (hostSlash >= 0 && base.length <= hostSlash) return null
+
         var dir = base
         var hop = 0
         while (hop <= WebDavScanner.MAX_EXTRA_DIR_DEPTH && dir.isNotEmpty()) {
@@ -280,6 +297,7 @@ object AlbumExtraMediaResolver {
     }
 
     internal fun resolveCloud139ProbeRelDir(album: Album): String? {
+        if (isPureZipAlbum(album)) return null
         val relDirs =
             album.songs
                 .mapNotNull { song ->
@@ -299,6 +317,7 @@ object AlbumExtraMediaResolver {
             } else {
                 common
             }
+        if (base.isEmpty()) return null
 
         var dir = base
         var hop = 0
@@ -315,6 +334,7 @@ object AlbumExtraMediaResolver {
     }
 
     internal fun resolveSmbProbeTarget(album: Album): Pair<String, String>? {
+        if (isPureZipAlbum(album)) return null
         val shareAndDirs =
             album.songs.mapNotNull { song ->
                 val url = song.uri.toString()
@@ -335,6 +355,7 @@ object AlbumExtraMediaResolver {
             } else {
                 common
             }
+        if (base.isEmpty()) return null
 
         var dir = base
         var hop = 0
@@ -450,9 +471,14 @@ object AlbumExtraMediaResolver {
             RjCodeExtractor.extractFromText(path.trimEnd('/').substringAfterLast('/')) != null
 
     private fun isUnderRelativeDir(fileRelPath: String, probeRelDir: String): Boolean {
-        if (probeRelDir.isEmpty()) return true
+        // 空相对路径代表整个云盘根目录，绝不能算作单张专辑子树
+        if (probeRelDir.isEmpty()) return false
         return fileRelPath.startsWith("$probeRelDir/")
     }
+
+    /** 纯压缩包专辑不做云端目录穿透：否则会把 /同步盘 根目录里的兄弟专辑文件全扫进来。 */
+    private fun isPureZipAlbum(album: Album): Boolean =
+        album.songs.isNotEmpty() && album.songs.all { ZipUrl.isZipUrl(it.uri.toString()) }
 
     private suspend fun probeCloud139ExtraMedia(
         client: Cloud139Client,
@@ -466,12 +492,21 @@ object AlbumExtraMediaResolver {
                 .joinToString("/")
                 .let { if (it.isEmpty()) "/" else "/$it" }
 
-        val rootFolderId =
-            runCatching { client.resolvePathToFolderId(fullCloudDir, forceRefresh = true) }
+        // 优先复用目录路径缓存与 10 分钟子项缓存，避免每次打开专辑从 "/" 强制全量重列 /同步盘 阻塞网络与曲目直链拉取；
+        // 仅在缓存 folderId 失效导致列目录失败时才清缓存强制重解析一次。
+        var rootFolderId =
+            runCatching { client.resolvePathToFolderId(fullCloudDir, forceRefresh = false) }
                 .getOrNull() ?: return null
 
         val rootEntries =
-            runCatching { client.listAllEntries(rootFolderId, forceRefresh = true) }.getOrNull()
+            runCatching { client.listAllEntries(rootFolderId, forceRefresh = false) }.getOrNull()
+                ?: run {
+                    client.invalidateFolderPath(fullCloudDir)
+                    rootFolderId =
+                        runCatching { client.resolvePathToFolderId(fullCloudDir, forceRefresh = true) }
+                            .getOrNull() ?: return null
+                    runCatching { client.listAllEntries(rootFolderId, forceRefresh = true) }.getOrNull()
+                }
                 ?: return null
 
         val collected = mutableListOf<ExtraMediaItem>()
@@ -520,7 +555,7 @@ object AlbumExtraMediaResolver {
         while (queue.isNotEmpty()) {
             val (folderId, label, depth) = queue.removeFirst()
             val entries =
-                runCatching { client.listAllEntries(folderId, forceRefresh = true) }.getOrNull()
+                runCatching { client.listAllEntries(folderId, forceRefresh = false) }.getOrNull()
                     ?: continue
             collectEntries(entries, label, depth)
         }
@@ -531,6 +566,7 @@ object AlbumExtraMediaResolver {
     }
 
     internal fun resolveQuarkProbeRelDir(album: Album): String? {
+        if (isPureZipAlbum(album)) return null
         val relDirs =
             album.songs
                 .mapNotNull { song ->
@@ -550,6 +586,7 @@ object AlbumExtraMediaResolver {
             } else {
                 common
             }
+        if (base.isEmpty()) return null
 
         var dir = base
         var hop = 0
@@ -577,12 +614,18 @@ object AlbumExtraMediaResolver {
                 .joinToString("/")
                 .let { if (it.isEmpty()) "/" else "/$it" }
 
-        val rootFolderId =
-            runCatching { client.resolvePathToFolderId(fullCloudDir, forceRefresh = true) }
+        var rootFolderId =
+            runCatching { client.resolvePathToFolderId(fullCloudDir, forceRefresh = false) }
                 .getOrNull() ?: return null
 
         val rootEntries =
-            runCatching { client.listAllEntries(rootFolderId, forceRefresh = true) }.getOrNull()
+            runCatching { client.listAllEntries(rootFolderId, forceRefresh = false) }.getOrNull()
+                ?: run {
+                    rootFolderId =
+                        runCatching { client.resolvePathToFolderId(fullCloudDir, forceRefresh = true) }
+                            .getOrNull() ?: return null
+                    runCatching { client.listAllEntries(rootFolderId, forceRefresh = true) }.getOrNull()
+                }
                 ?: return null
 
         val collected = mutableListOf<ExtraMediaItem>()
@@ -631,7 +674,7 @@ object AlbumExtraMediaResolver {
         while (queue.isNotEmpty()) {
             val (folderId, label, depth) = queue.removeFirst()
             val entries =
-                runCatching { client.listAllEntries(folderId, forceRefresh = true) }.getOrNull()
+                runCatching { client.listAllEntries(folderId, forceRefresh = false) }.getOrNull()
                     ?: continue
             collectEntries(entries, label, depth)
         }

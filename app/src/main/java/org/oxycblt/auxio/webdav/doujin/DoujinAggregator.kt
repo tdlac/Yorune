@@ -19,8 +19,10 @@
 package org.oxycblt.auxio.webdav.doujin
 
 import android.content.Context
+import java.util.concurrent.ConcurrentHashMap
 import org.oxycblt.auxio.detail.albumCharacterNames
 import org.oxycblt.auxio.music.resolve
+import org.oxycblt.auxio.webdav.RjCodeExtractor
 import org.oxycblt.auxio.webdav.WebDavAlbum
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Song
@@ -42,26 +44,105 @@ object DoujinAggregator {
     /** 还没写回云盘的实付金额。云盘没起来时记在这里，读的时候叠加上去——不然用户刚记下的钱 在自己机器上反而看不见，要等云盘恢复才「出现」。 */
     @Volatile internal var pendingPaid: PendingPaidStore? = null
 
+    /**
+     * 手机手改的三个字段（实付/购入日/系列归属）的独立叠加层。读取时盖在云盘最新底稿上，
+     * 替代旧方案「整条快照写进 LocalDoujinStore 遮蔽云盘」。由仓库启动时挂上。
+     */
+    @Volatile internal var manualOverrides: ManualOverrideStore? = null
+
+    /** 无底稿专辑按 productId 缓存最小 DoujinMeta 种子，避免热路径反复 JSON 编解码。 */
+    private val minimalMetaCache = ConcurrentHashMap<String, DoujinMeta>()
+
     fun metaOf(album: Album?): DoujinMeta? {
         if (album == null) {
             return null
         }
-        val meta =
+        val base =
             (album as? WebDavAlbum)?.doujinMeta
                 ?: localStore?.lookup(album)
                 ?: (album as? AlbumImpl)?.sidecarMetadata as? DoujinMeta
-                ?: return null
-        return withPendingPaid(album, meta)
+        if (base == null) {
+            return synthesizeFromManualOverride(album)
+        }
+        // 若该专辑已存在新版 ManualOverride，由 Overlay 权威接管，不再叠旧版 PendingPaid，
+        // 避免离线仅改系列归属时，待补写队列里的占位 amount=0 把底稿原有实付金额抹成 null。
+        val override = findManualOverride(album, base.productId)
+        return if (override != null) {
+            applyManualOverride(base, override)
+        } else {
+            withPendingPaid(album, base)
+        }
     }
 
-    /** 这张专辑的金额是不是还躺在待补写队列里（界面据此标「待同步」）。 */
+    private fun findManualOverride(album: Album, productId: String?): ManualOverride? {
+        val store = manualOverrides ?: return null
+        if (store.isEmpty) {
+            return null
+        }
+        val folder = localStore?.folderKey(album) ?: PendingPaidStore.folderOf(album)
+        return store.find(folder, productId)
+    }
+
+    /**
+     * 把用户手改字段盖到底稿上。只有 [ManualOverride.fields] 里列出的字段才覆盖，
+     * 空值表示用户主动清空（盖掉底稿旧值），未列出的字段完全沿用底稿。
+     */
+    private fun applyManualOverride(meta: DoujinMeta, override: ManualOverride): DoujinMeta {
+        var result = meta
+        if (ManualOverrideStore.FIELD_PAID in override.fields) {
+            result = result.copy(paidJpy = override.paidJpy)
+        }
+        if (ManualOverrideStore.FIELD_DATE in override.fields) {
+            result = result.copy(purchaseDate = override.purchaseDate)
+        }
+        if (ManualOverrideStore.FIELD_SERIES in override.fields) {
+            result = result.copy(seriesOverride = override.seriesOverride)
+        }
+        return result
+    }
+
+    /**
+     * 尚未抓取过任何 `dlsite.json` 底稿的专辑，直接从 Overlay 内存合成最小展示记录，
+     * 不再往 `LocalDoujinStore` 写空壳，避免日后 PC 补齐云盘底稿时被空壳遮蔽。
+     */
+    private fun synthesizeFromManualOverride(album: Album): DoujinMeta? {
+        val store = manualOverrides ?: return null
+        if (store.isEmpty) {
+            return null
+        }
+        val folder = localStore?.folderKey(album) ?: PendingPaidStore.folderOf(album)
+        val override = store.find(folder, null) ?: return null
+        val productId =
+            override.productId.ifBlank {
+                (PendingPaidStore.folderOf(album) ?: folder.orEmpty())
+                    .let { RjCodeExtractor.extractFromText(it) }
+                    .orEmpty()
+            }
+        if (productId.isBlank()) {
+            return null
+        }
+        val normalizedId = productId.uppercase()
+        val seed =
+            minimalMetaCache[normalizedId]
+                ?: parseDoujinJson(DlsiteRecord.encode(mapOf("product_id" to productId)))
+                    ?.also { minimalMetaCache[normalizedId] = it }
+                ?: return null
+        return applyManualOverride(seed, override)
+    }
+
+    /** 这张专辑的手改是不是还躺在待补写队列里（界面据此标「待同步」）。 */
     fun isPaidPending(album: Album?): Boolean {
         if (album == null) {
             return false
         }
         val store = pendingPaid ?: return false
-        val meta = (album as? WebDavAlbum)?.doujinMeta ?: return false
-        return store.find(PendingPaidStore.folderOf(album), meta.productId) != null
+        val productId =
+            (album as? WebDavAlbum)?.doujinMeta?.productId
+                ?: findManualOverride(album, null)?.productId
+        val localKey = localStore?.folderKey(album)
+        val legacyFolder = PendingPaidStore.folderOf(album)
+        return (localKey != null && store.find(localKey, null) != null) ||
+            store.find(legacyFolder, productId) != null
     }
 
     private fun withPendingPaid(album: Album, meta: DoujinMeta): DoujinMeta {

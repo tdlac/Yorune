@@ -45,11 +45,20 @@ class DiscoverAlbumCardAdapter(
      */
     private val secondaryLine: SecondaryLine = SecondaryLine.CIRCLE,
     /** Optional rating snapshot. When present it wins over the bind-time store peek. */
-    private val ratings: Map<String, Float> = emptyMap(),
+    private var ratings: Map<String, Float> = emptyMap(),
     /** Preview and other read-only surfaces pass false. */
     private val interactive: Boolean = true,
     private val onClick: (Album) -> Unit,
 ) : ListAdapter<Album, DiscoverAlbumCardAdapter.ViewHolder>(DIFF_CALLBACK) {
+
+    fun updateRatings(newRatings: Map<String, Float>) {
+        if (ratings != newRatings) {
+            ratings = newRatings
+            if (itemCount > 0) {
+                notifyItemRangeChanged(0, itemCount)
+            }
+        }
+    }
 
     enum class SecondaryLine {
         CIRCLE,
@@ -59,23 +68,22 @@ class DiscoverAlbumCardAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
         val binding = ItemDiscoverAlbumCardBinding.inflate(inflater, parent, false)
-        return ViewHolder(binding, reviewStore, secondaryLine, ratings, interactive, onClick)
+        return ViewHolder(binding, reviewStore, secondaryLine, interactive, onClick)
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        holder.bind(getItem(position))
+        holder.bind(getItem(position), ratings)
     }
 
     class ViewHolder(
         private val binding: ItemDiscoverAlbumCardBinding,
         private val reviewStore: ReviewStore,
         private val secondaryLine: SecondaryLine,
-        private val ratings: Map<String, Float>,
         private val interactive: Boolean,
         private val onClick: (Album) -> Unit,
     ) : RecyclerView.ViewHolder(binding.root) {
 
-        fun bind(album: Album) {
+        fun bind(album: Album, ratings: Map<String, Float>) {
             val context = binding.root.context
             binding.cardCover.bind(album)
             binding.cardTitle.text = DoujinAggregator.displayName(album, context)

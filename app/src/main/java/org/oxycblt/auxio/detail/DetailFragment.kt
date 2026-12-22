@@ -23,7 +23,10 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.MenuItem
 import android.view.View
+import android.widget.LinearLayout
+import androidx.constraintlayout.widget.ConstraintSet
 import androidx.core.view.ViewCompat
+import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.findNavController
@@ -59,6 +62,20 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
     private var spacingSmall = 0
     private var lastHadDualPane = false
     private var lastWasScrolled = false
+
+    /**
+     * 平板（sw600dp）是否沿用「左资料 + 右内容」双栏。
+     * 艺术家保持 true；流派与播放列表覆写为 false，改用顶部宽屏横幅 + 全宽内容区。
+     */
+    protected open val useDualPaneOnTablet: Boolean = true
+
+    /** 只在平板双栏布局且子类未关闭该模式时为 true。 */
+    protected val isTabletDualPane: Boolean
+        get() = binding?.detailPane != null && useDualPaneOnTablet
+
+    /** 横幅排版里把 dp 数值换算成像素，避免硬编码尺寸。 */
+    private val Int.dp: Int
+        get() = (this * resources.displayMetrics.density).toInt()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -102,20 +119,25 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
 
         val pane = binding.detailPane
         if (pane != null) {
-            // 2-pane layout, re-adjust toolbar and pane to insets but not recycler,
-            // it applies its own insets
-            // prevents duplicate titles
-            // not needed for buttons since they are not in the dual-pane layout
+            // 平板布局里页头始终固定在顶部，工具栏标题保持隐藏，避免标题重复。
             binding.detailNormalToolbar.titleContainer.alpha = 0f
-            pane.setOnScrollChangeListener { _, _, scrollY, _, _ ->
-                val trigger = (binding.detailName.bottom * 0.72f).coerceAtLeast(1f)
-                val inRatio = ((scrollY - trigger) / (trigger * 0.35f).coerceAtLeast(1f)).coerceIn(0f, 1f)
-                animateToolbarView(binding.detailNormalToolbar.titleContainer, inRatio)
-            }
-            pane.setOnApplyWindowInsetsListener { view, insets ->
-                // todo: rtl awareness
-                view.updatePadding(bottom = insets.systemBarInsetsCompat.bottom)
-                insets
+            if (useDualPaneOnTablet) {
+                // 双栏：re-adjust pane to insets but not recycler, it applies its own insets.
+                // not needed for buttons since they are not in the dual-pane layout
+                pane.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+                    val trigger = (binding.detailName.bottom * 0.72f).coerceAtLeast(1f)
+                    val inRatio =
+                        ((scrollY - trigger) / (trigger * 0.35f).coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    animateToolbarView(binding.detailNormalToolbar.titleContainer, inRatio)
+                }
+                pane.setOnApplyWindowInsetsListener { view, insets ->
+                    // todo: rtl awareness
+                    view.updatePadding(bottom = insets.systemBarInsetsCompat.bottom)
+                    insets
+                }
+            } else {
+                // 方案 A：顶部宽屏横幅 + 全宽内容区，页头不再留 88dp 播放条占位。
+                applyTabletBannerLayout(binding, pane)
             }
         }
         val appbar = binding.detailAppbar
@@ -139,20 +161,166 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
         spacingSmall = requireContext().getDimenPixels(R.dimen.spacing_small)
     }
 
+    /**
+     * 流派 / 播放列表在平板上的排版：把左侧资料栏提升为全宽横幅，右栏从横幅下方铺满剩余空间。
+     * 所有改动都基于现有 ConstraintSet，逐条补齐 anchor，避免出现 0 宽或成环。
+     */
+    private fun applyTabletBannerLayout(binding: FragmentDetailBinding, pane: View) {
+        binding.detailPaneDivider?.isVisible = false
+        binding.detailBannerDivider?.isVisible = true
+        // 横幅常驻可见，不需要为底部播放条留 88dp，也不挂底部系统栏 inset。
+        pane.updatePadding(bottom = 0)
+
+        val constraints = ConstraintSet().apply { clone(binding.detailConstraint) }
+        constraints.apply {
+            // 左栏 → 全宽、高度自适应的顶部横幅
+            connect(
+                R.id.detail_pane,
+                ConstraintSet.START,
+                ConstraintSet.PARENT_ID,
+                ConstraintSet.START,
+                0,
+            )
+            connect(
+                R.id.detail_pane,
+                ConstraintSet.END,
+                ConstraintSet.PARENT_ID,
+                ConstraintSet.END,
+                0,
+            )
+            connect(
+                R.id.detail_pane,
+                ConstraintSet.TOP,
+                R.id.detail_toolbar_divider,
+                ConstraintSet.BOTTOM,
+                0,
+            )
+            clear(R.id.detail_pane, ConstraintSet.BOTTOM)
+            constrainWidth(R.id.detail_pane, ConstraintSet.MATCH_CONSTRAINT)
+            constrainHeight(R.id.detail_pane, ConstraintSet.WRAP_CONTENT)
+
+            // 右栏 → 从横幅分隔线下方一路铺满到父容器底部
+            connect(
+                R.id.detail_right_pane,
+                ConstraintSet.START,
+                ConstraintSet.PARENT_ID,
+                ConstraintSet.START,
+                0,
+            )
+            connect(
+                R.id.detail_right_pane,
+                ConstraintSet.END,
+                ConstraintSet.PARENT_ID,
+                ConstraintSet.END,
+                0,
+            )
+            connect(
+                R.id.detail_right_pane,
+                ConstraintSet.TOP,
+                R.id.detail_banner_divider,
+                ConstraintSet.BOTTOM,
+                0,
+            )
+            connect(
+                R.id.detail_right_pane,
+                ConstraintSet.BOTTOM,
+                ConstraintSet.PARENT_ID,
+                ConstraintSet.BOTTOM,
+                0,
+            )
+            constrainWidth(R.id.detail_right_pane, ConstraintSet.MATCH_CONSTRAINT)
+            constrainHeight(R.id.detail_right_pane, ConstraintSet.MATCH_CONSTRAINT)
+        }
+        constraints.applyTo(binding.detailConstraint)
+
+        val header = ConstraintSet().apply { clone(binding.detailHeader) }
+        header.apply {
+            // 身份区与三键同处一行：左文字弹性占位，右三键紧凑靠边
+            connect(
+                R.id.detail_header_row,
+                ConstraintSet.START,
+                ConstraintSet.PARENT_ID,
+                ConstraintSet.START,
+                0,
+            )
+            connect(
+                R.id.detail_header_row,
+                ConstraintSet.END,
+                R.id.detail_actions,
+                ConstraintSet.START,
+                16.dp,
+            )
+            connect(
+                R.id.detail_header_row,
+                ConstraintSet.TOP,
+                ConstraintSet.PARENT_ID,
+                ConstraintSet.TOP,
+                0,
+            )
+            connect(
+                R.id.detail_header_row,
+                ConstraintSet.BOTTOM,
+                ConstraintSet.PARENT_ID,
+                ConstraintSet.BOTTOM,
+                0,
+            )
+            constrainWidth(R.id.detail_header_row, ConstraintSet.MATCH_CONSTRAINT)
+            constrainHeight(R.id.detail_header_row, ConstraintSet.WRAP_CONTENT)
+
+            connect(
+                R.id.detail_actions,
+                ConstraintSet.END,
+                ConstraintSet.PARENT_ID,
+                ConstraintSet.END,
+                0,
+            )
+            connect(
+                R.id.detail_actions,
+                ConstraintSet.TOP,
+                ConstraintSet.PARENT_ID,
+                ConstraintSet.TOP,
+                0,
+            )
+            connect(
+                R.id.detail_actions,
+                ConstraintSet.BOTTOM,
+                ConstraintSet.PARENT_ID,
+                ConstraintSet.BOTTOM,
+                0,
+            )
+            clear(R.id.detail_actions, ConstraintSet.START)
+            constrainWidth(R.id.detail_actions, ConstraintSet.WRAP_CONTENT)
+            constrainHeight(R.id.detail_actions, ConstraintSet.WRAP_CONTENT)
+        }
+        header.applyTo(binding.detailHeader)
+
+        binding.detailPlayButton.apply {
+            (layoutParams as? LinearLayout.LayoutParams)?.let { params ->
+                params.width = LinearLayout.LayoutParams.WRAP_CONTENT
+                params.weight = 0f
+                layoutParams = params
+            }
+            minWidth = 104.dp
+            updatePadding(left = 18.dp, right = 18.dp)
+        }
+        binding.detailHeader.updatePadding(top = 12.dp, bottom = 12.dp)
+    }
+
     /** 标签页把专辑与艺术家卡片按列铺开，标题、分隔和整行的曲目仍然各占一行。 只有网格布局的详情页需要它：专辑页与分栏的曲目栏是线性布局，直接跳过。 */
     protected fun setupDetailGrid() {
         val recycler = requireBinding().detailRecycler
         val layoutManager = recycler.layoutManager as? GridLayoutManager ?: return
         val adapter = recycler.adapter as? DetailListAdapter ?: return
         val effectiveWidthDp =
-            if (requireBinding().detailPane != null) {
-                (resources.configuration.screenWidthDp * 0.62f).toInt()
+            if (isTabletDualPane) {
+                (resources.configuration.screenWidthDp * 0.68f).toInt()
             } else {
                 resources.configuration.screenWidthDp
             }
         val span =
             when {
-                effectiveWidthDp >= 840 -> 5
+                effectiveWidthDp >= 1040 -> 6
+                effectiveWidthDp >= 820 -> 5
                 effectiveWidthDp >= 560 -> 4
                 else -> 3
             }

@@ -42,7 +42,6 @@ import androidx.viewbinding.ViewBinding
 import androidx.viewpager2.widget.ViewPager2
 import java.lang.IllegalArgumentException
 import java.lang.reflect.Field
-import kotlin.math.roundToInt
 import org.oxycblt.auxio.R
 import org.oxycblt.musikr.MusicParent
 import org.oxycblt.musikr.Song
@@ -257,13 +256,41 @@ val WindowInsets.imeBottomInsetCompat: Int
             0
         }
 
-/** Compute an adaptive grid span count scaled by screenWidthDp on wide/landscape screens. */
-fun Context.responsiveGridSpan(userBaseSpan: Int): Int {
-    if (userBaseSpan <= 1) return 1
-    val widthDp = resources.configuration.screenWidthDp
-    if (widthDp < 600) return userBaseSpan
-    return maxOf(userBaseSpan, (userBaseSpan * (widthDp / 380f)).roundToInt().coerceIn(userBaseSpan, 7))
+/**
+ * Compute the *default* grid span when the user has not set one yet. Phone defaults are escalated
+ * on wider screens so tablets do not open with cramped 2-column grids, but the result is always
+ * capped at 6 columns.
+ */
+fun computeDefaultGridSpan(phoneDefault: Int, screenWidthDp: Int): Int {
+    if (phoneDefault <= 1) return 1
+    return when {
+        screenWidthDp >= 840 -> maxOf(phoneDefault, 5).coerceIn(1, 6)
+        screenWidthDp >= 600 -> maxOf(phoneDefault, 4).coerceIn(1, 6)
+        else -> phoneDefault.coerceIn(1, 6)
+    }
 }
+
+/** Resolve [computeDefaultGridSpan] using this [Context]'s current screen width. */
+fun Context.defaultGridSpan(phoneDefault: Int): Int =
+    computeDefaultGridSpan(phoneDefault, resources.configuration.screenWidthDp)
+
+/**
+ * Compute an auto-escalated grid span for callers that have no user setting of their own (e.g. the
+ * lyric frame picker). Unlike the old multiplicative formula this never exceeds 6 columns.
+ */
+fun computeAutoGridSpan(baseSpan: Int, screenWidthDp: Int): Int {
+    if (baseSpan <= 1) return 1
+    val clamped = baseSpan.coerceIn(1, 6)
+    return when {
+        screenWidthDp >= 840 -> (clamped + 2).coerceIn(clamped, 6)
+        screenWidthDp >= 600 -> (clamped + 1).coerceIn(clamped, 6)
+        else -> clamped
+    }
+}
+
+/** Compute an adaptive grid span scaled by screenWidthDp on wide/landscape screens. */
+fun Context.responsiveGridSpan(userBaseSpan: Int): Int =
+    computeAutoGridSpan(userBaseSpan, resources.configuration.screenWidthDp)
 
 /** Map actual card width in dp to a 2..5 density tier so tablets don't crush badges/text. */
 fun Context.effectiveCardDensitySpan(spanCount: Int): Int {

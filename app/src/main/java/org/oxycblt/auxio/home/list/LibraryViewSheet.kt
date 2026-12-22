@@ -18,6 +18,7 @@
 
 package org.oxycblt.auxio.home.list
 
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -36,7 +37,6 @@ import org.oxycblt.auxio.list.AlbumGroupBy
 import org.oxycblt.auxio.list.AlbumListenFilter
 import org.oxycblt.auxio.list.AlbumViewConfig
 import org.oxycblt.auxio.list.AlbumViewDensity
-import org.oxycblt.auxio.list.ListSettings
 import org.oxycblt.auxio.list.ParentViewConfig
 import org.oxycblt.auxio.list.SongFilter
 import org.oxycblt.auxio.list.SongViewConfig
@@ -62,6 +62,9 @@ class LibraryViewSheet : ViewBindingBottomSheetDialogFragment<SheetLibraryViewBi
         get() =
             MusicType.fromIntCode(requireArguments().getInt(ARG_TAB_TYPE))
                 ?: error("Invalid library tab")
+
+    private val isLandscape: Boolean
+        get() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     override fun onCreateBinding(inflater: LayoutInflater) = SheetLibraryViewBinding.inflate(inflater)
 
@@ -275,10 +278,10 @@ class LibraryViewSheet : ViewBindingBottomSheetDialogFragment<SheetLibraryViewBi
 
     private fun setGridSpan(span: Int) {
         when (tabType) {
-            MusicType.ALBUMS -> homeModel.setAlbumGridSpan(span)
-            MusicType.ALBUM_ARTISTS -> homeModel.setAlbumArtistGridSpan(span)
-            MusicType.ARTISTS -> homeModel.setArtistGridSpan(span)
-            MusicType.GENRES -> homeModel.setGenreGridSpan(span)
+            MusicType.ALBUMS -> homeModel.setAlbumGridSpan(span, isLandscape)
+            MusicType.ALBUM_ARTISTS -> homeModel.setAlbumArtistGridSpan(span, isLandscape)
+            MusicType.ARTISTS -> homeModel.setArtistGridSpan(span, isLandscape)
+            MusicType.GENRES -> homeModel.setGenreGridSpan(span, isLandscape)
             else -> Unit
         }
     }
@@ -378,21 +381,31 @@ class LibraryViewSheet : ViewBindingBottomSheetDialogFragment<SheetLibraryViewBi
                 when (tabType) {
                     MusicType.SONGS -> homeModel.setSongViewConfig(SongViewConfig.DEFAULT)
                     MusicType.ALBUMS -> {
-                        homeModel.setAlbumGridSpan(ListSettings.DEFAULT_ALBUM_GRID_SPAN)
+                        homeModel.resetAlbumGridSpan(
+                            isLandscape,
+                            resources.configuration.screenWidthDp,
+                        )
                         homeModel.setAlbumViewConfig(AlbumViewConfig.DEFAULT)
                     }
                     MusicType.ALBUM_ARTISTS -> {
-                        homeModel.setAlbumArtistGridSpan(
-                            ListSettings.DEFAULT_ALBUM_ARTIST_GRID_SPAN
+                        homeModel.resetAlbumArtistGridSpan(
+                            isLandscape,
+                            resources.configuration.screenWidthDp,
                         )
                         homeModel.setAlbumArtistViewConfig(ParentViewConfig.DEFAULT)
                     }
                     MusicType.ARTISTS -> {
-                        homeModel.setArtistGridSpan(ListSettings.DEFAULT_ARTIST_GRID_SPAN)
+                        homeModel.resetArtistGridSpan(
+                            isLandscape,
+                            resources.configuration.screenWidthDp,
+                        )
                         homeModel.setArtistViewConfig(ParentViewConfig.DEFAULT)
                     }
                     MusicType.GENRES -> {
-                        homeModel.setGenreGridSpan(ListSettings.DEFAULT_GENRE_GRID_SPAN)
+                        homeModel.resetGenreGridSpan(
+                            isLandscape,
+                            resources.configuration.screenWidthDp,
+                        )
                         homeModel.setGenreViewConfig(ParentViewConfig.DEFAULT)
                     }
                     MusicType.DISCOVER, MusicType.PLAYLISTS -> Unit

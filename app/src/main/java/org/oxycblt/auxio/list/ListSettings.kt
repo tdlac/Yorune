@@ -20,12 +20,23 @@
 package org.oxycblt.auxio.list
 
 import android.content.Context
+import android.content.res.Configuration
 import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.list.sort.Sort
 import org.oxycblt.auxio.settings.Settings
+import org.oxycblt.auxio.util.computeDefaultGridSpan
+
+/**
+ * Resolve the SharedPreferences key that stores a grid span for a given orientation.
+ *
+ * Portrait deliberately keeps the historical, unsuffixed key so existing installs keep their
+ * saved spans; landscape uses a separate key so rotating the device does not overwrite them.
+ */
+fun gridSpanStorageKey(baseKey: String, isLandscape: Boolean): String =
+    if (isLandscape) "${baseKey}_land" else baseKey
 
 interface ListSettings : Settings<ListSettings.Listener> {
     companion object {
@@ -53,6 +64,46 @@ interface ListSettings : Settings<ListSettings.Listener> {
     var albumArtistGridSpan: Int
     /** The number of columns in the Genre list (1 for list, 2..6 for grid). */
     var genreGridSpan: Int
+
+    // Orientation-aware accessors. The legacy properties above remain for callers that do not
+    // care about the current configuration (and for existing tests); default implementations
+    // keep mock/fake implementations source-compatible.
+    fun getAlbumGridSpan(isLandscape: Boolean, screenWidthDp: Int): Int = albumGridSpan
+
+    fun setAlbumGridSpan(span: Int, isLandscape: Boolean) {
+        albumGridSpan = span
+    }
+
+    fun resetAlbumGridSpan(isLandscape: Boolean, screenWidthDp: Int): Int =
+        computeDefaultGridSpan(DEFAULT_ALBUM_GRID_SPAN, screenWidthDp)
+
+    fun getArtistGridSpan(isLandscape: Boolean, screenWidthDp: Int): Int = artistGridSpan
+
+    fun setArtistGridSpan(span: Int, isLandscape: Boolean) {
+        artistGridSpan = span
+    }
+
+    fun resetArtistGridSpan(isLandscape: Boolean, screenWidthDp: Int): Int =
+        computeDefaultGridSpan(DEFAULT_ARTIST_GRID_SPAN, screenWidthDp)
+
+    fun getAlbumArtistGridSpan(isLandscape: Boolean, screenWidthDp: Int): Int = albumArtistGridSpan
+
+    fun setAlbumArtistGridSpan(span: Int, isLandscape: Boolean) {
+        albumArtistGridSpan = span
+    }
+
+    fun resetAlbumArtistGridSpan(isLandscape: Boolean, screenWidthDp: Int): Int =
+        computeDefaultGridSpan(DEFAULT_ALBUM_ARTIST_GRID_SPAN, screenWidthDp)
+
+    fun getGenreGridSpan(isLandscape: Boolean, screenWidthDp: Int): Int = genreGridSpan
+
+    fun setGenreGridSpan(span: Int, isLandscape: Boolean) {
+        genreGridSpan = span
+    }
+
+    fun resetGenreGridSpan(isLandscape: Boolean, screenWidthDp: Int): Int =
+        computeDefaultGridSpan(DEFAULT_GENRE_GRID_SPAN, screenWidthDp)
+
     /** The [Sort] mode used in Artist lists. */
     var artistSort: Sort
     /** The [Sort] mode used in Album Artist (circle) lists. */
@@ -113,6 +164,9 @@ interface ListSettings : Settings<ListSettings.Listener> {
 
 class ListSettingsImpl @Inject constructor(@ApplicationContext val context: Context) :
     Settings.Impl<ListSettings.Listener>(context), ListSettings {
+    private fun isContextLandscape(): Boolean =
+        context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
     override var songSort: Sort
         get() =
             Sort.fromIntCode(
@@ -138,19 +192,34 @@ class ListSettingsImpl @Inject constructor(@ApplicationContext val context: Cont
         }
 
     override var albumGridSpan: Int
-        get() =
-            sharedPreferences
-                .getInt(
-                    getString(R.string.set_key_albums_grid_span),
-                    ListSettings.DEFAULT_ALBUM_GRID_SPAN,
-                )
-                .coerceIn(1, 6)
-        set(value) {
-            sharedPreferences.edit {
-                putInt(getString(R.string.set_key_albums_grid_span), value.coerceIn(1, 6))
-                apply()
-            }
+        get() = getAlbumGridSpan(isContextLandscape(), context.resources.configuration.screenWidthDp)
+        set(value) = setAlbumGridSpan(value, isContextLandscape())
+
+    override fun getAlbumGridSpan(isLandscape: Boolean, screenWidthDp: Int): Int =
+        sharedPreferences
+            .getInt(
+                gridSpanStorageKey(getString(R.string.set_key_albums_grid_span), isLandscape),
+                computeDefaultGridSpan(ListSettings.DEFAULT_ALBUM_GRID_SPAN, screenWidthDp),
+            )
+            .coerceIn(1, 6)
+
+    override fun setAlbumGridSpan(span: Int, isLandscape: Boolean) {
+        sharedPreferences.edit {
+            putInt(
+                gridSpanStorageKey(getString(R.string.set_key_albums_grid_span), isLandscape),
+                span.coerceIn(1, 6),
+            )
+            apply()
         }
+    }
+
+    override fun resetAlbumGridSpan(isLandscape: Boolean, screenWidthDp: Int): Int {
+        sharedPreferences.edit {
+            remove(gridSpanStorageKey(getString(R.string.set_key_albums_grid_span), isLandscape))
+            apply()
+        }
+        return computeDefaultGridSpan(ListSettings.DEFAULT_ALBUM_GRID_SPAN, screenWidthDp)
+    }
 
     override var albumViewConfig: AlbumViewConfig
         get() =
@@ -231,49 +300,109 @@ class ListSettingsImpl @Inject constructor(@ApplicationContext val context: Cont
         }
 
     override var artistGridSpan: Int
-        get() =
-            sharedPreferences
-                .getInt(
-                    getString(R.string.set_key_artists_grid_span),
-                    ListSettings.DEFAULT_ARTIST_GRID_SPAN,
-                )
-                .coerceIn(1, 6)
-        set(value) {
-            sharedPreferences.edit {
-                putInt(getString(R.string.set_key_artists_grid_span), value.coerceIn(1, 6))
-                apply()
-            }
+        get() = getArtistGridSpan(isContextLandscape(), context.resources.configuration.screenWidthDp)
+        set(value) = setArtistGridSpan(value, isContextLandscape())
+
+    override fun getArtistGridSpan(isLandscape: Boolean, screenWidthDp: Int): Int =
+        sharedPreferences
+            .getInt(
+                gridSpanStorageKey(getString(R.string.set_key_artists_grid_span), isLandscape),
+                computeDefaultGridSpan(ListSettings.DEFAULT_ARTIST_GRID_SPAN, screenWidthDp),
+            )
+            .coerceIn(1, 6)
+
+    override fun setArtistGridSpan(span: Int, isLandscape: Boolean) {
+        sharedPreferences.edit {
+            putInt(
+                gridSpanStorageKey(getString(R.string.set_key_artists_grid_span), isLandscape),
+                span.coerceIn(1, 6),
+            )
+            apply()
         }
+    }
+
+    override fun resetArtistGridSpan(isLandscape: Boolean, screenWidthDp: Int): Int {
+        sharedPreferences.edit {
+            remove(gridSpanStorageKey(getString(R.string.set_key_artists_grid_span), isLandscape))
+            apply()
+        }
+        return computeDefaultGridSpan(ListSettings.DEFAULT_ARTIST_GRID_SPAN, screenWidthDp)
+    }
 
     override var albumArtistGridSpan: Int
         get() =
-            sharedPreferences
-                .getInt(
+            getAlbumArtistGridSpan(
+                isContextLandscape(),
+                context.resources.configuration.screenWidthDp,
+            )
+        set(value) = setAlbumArtistGridSpan(value, isContextLandscape())
+
+    override fun getAlbumArtistGridSpan(isLandscape: Boolean, screenWidthDp: Int): Int =
+        sharedPreferences
+            .getInt(
+                gridSpanStorageKey(
                     getString(R.string.set_key_album_artists_grid_span),
-                    ListSettings.DEFAULT_ALBUM_ARTIST_GRID_SPAN,
-                )
-                .coerceIn(1, 6)
-        set(value) {
-            sharedPreferences.edit {
-                putInt(getString(R.string.set_key_album_artists_grid_span), value.coerceIn(1, 6))
-                apply()
-            }
+                    isLandscape,
+                ),
+                computeDefaultGridSpan(ListSettings.DEFAULT_ALBUM_ARTIST_GRID_SPAN, screenWidthDp),
+            )
+            .coerceIn(1, 6)
+
+    override fun setAlbumArtistGridSpan(span: Int, isLandscape: Boolean) {
+        sharedPreferences.edit {
+            putInt(
+                gridSpanStorageKey(
+                    getString(R.string.set_key_album_artists_grid_span),
+                    isLandscape,
+                ),
+                span.coerceIn(1, 6),
+            )
+            apply()
         }
+    }
+
+    override fun resetAlbumArtistGridSpan(isLandscape: Boolean, screenWidthDp: Int): Int {
+        sharedPreferences.edit {
+            remove(
+                gridSpanStorageKey(
+                    getString(R.string.set_key_album_artists_grid_span),
+                    isLandscape,
+                )
+            )
+            apply()
+        }
+        return computeDefaultGridSpan(ListSettings.DEFAULT_ALBUM_ARTIST_GRID_SPAN, screenWidthDp)
+    }
 
     override var genreGridSpan: Int
-        get() =
-            sharedPreferences
-                .getInt(
-                    getString(R.string.set_key_genres_grid_span),
-                    ListSettings.DEFAULT_GENRE_GRID_SPAN,
-                )
-                .coerceIn(1, 6)
-        set(value) {
-            sharedPreferences.edit {
-                putInt(getString(R.string.set_key_genres_grid_span), value.coerceIn(1, 6))
-                apply()
-            }
+        get() = getGenreGridSpan(isContextLandscape(), context.resources.configuration.screenWidthDp)
+        set(value) = setGenreGridSpan(value, isContextLandscape())
+
+    override fun getGenreGridSpan(isLandscape: Boolean, screenWidthDp: Int): Int =
+        sharedPreferences
+            .getInt(
+                gridSpanStorageKey(getString(R.string.set_key_genres_grid_span), isLandscape),
+                computeDefaultGridSpan(ListSettings.DEFAULT_GENRE_GRID_SPAN, screenWidthDp),
+            )
+            .coerceIn(1, 6)
+
+    override fun setGenreGridSpan(span: Int, isLandscape: Boolean) {
+        sharedPreferences.edit {
+            putInt(
+                gridSpanStorageKey(getString(R.string.set_key_genres_grid_span), isLandscape),
+                span.coerceIn(1, 6),
+            )
+            apply()
         }
+    }
+
+    override fun resetGenreGridSpan(isLandscape: Boolean, screenWidthDp: Int): Int {
+        sharedPreferences.edit {
+            remove(gridSpanStorageKey(getString(R.string.set_key_genres_grid_span), isLandscape))
+            apply()
+        }
+        return computeDefaultGridSpan(ListSettings.DEFAULT_GENRE_GRID_SPAN, screenWidthDp)
+    }
 
     override var artistSort: Sort
         get() =
@@ -402,7 +531,16 @@ class ListSettingsImpl @Inject constructor(@ApplicationContext val context: Cont
         }
 
     override fun onSettingChanged(key: String, listener: ListSettings.Listener) {
-        when (key) {
+        // A landscape-specific key must notify the same listener as its portrait base key.
+        val normalizedKey =
+            listOf(
+                R.string.set_key_albums_grid_span,
+                R.string.set_key_artists_grid_span,
+                R.string.set_key_album_artists_grid_span,
+                R.string.set_key_genres_grid_span,
+            ).map(::getString)
+                .firstOrNull { key == it || key == gridSpanStorageKey(it, true) } ?: key
+        when (normalizedKey) {
             getString(R.string.set_key_songs_sort) -> listener.onSongSortChanged()
             getString(R.string.set_key_albums_sort) -> listener.onAlbumSortChanged()
             getString(R.string.set_key_albums_grid_span) -> listener.onAlbumGridSpanChanged()

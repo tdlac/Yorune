@@ -8,7 +8,7 @@
     android:background="?attr/colorSurface"
     android:orientation="vertical">
 
-    <!-- 顶栏：关闭 + 标题/轨道切换 + 添加 + 保存 -->
+    <!-- 顶栏：关闭 + 标题/状态 + 撤销/重做/轨道/保存 -->
     <LinearLayout
         android:id="@+id/subtitle_editor_header"
         android:layout_width="match_parent"
@@ -31,7 +31,8 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="@dimen/token_space_sm"
+            android:layout_marginStart="@dimen/token_space_xs"
+            android:layout_marginEnd="@dimen/token_space_xs"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -54,14 +55,35 @@
                 android:singleLine="true"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="@dimen/token_text_overline"
-                tools:text="共 48 条 · 拖动下方色块边缘可精确调轴" />
+                tools:text="共 48 条 · 双指缩放时间轴" />
         </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/btn_editor_undo"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/lbl_editor_undo"
+            android:enabled="false"
+            android:src="@drawable/ic_undo_24"
+            app:tint="?attr/colorOnSurface" />
+
+        <ImageButton
+            android:id="@+id/btn_editor_redo"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/lbl_editor_redo"
+            android:enabled="false"
+            android:src="@drawable/ic_redo_24"
+            app:tint="?attr/colorOnSurface" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_editor_track_switch"
             style="@style/Widget.Material3.Button.OutlinedButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginStart="2dp"
             android:layout_marginEnd="@dimen/token_space_xs"
             android:insetTop="0dp"
             android:insetBottom="0dp"
@@ -72,30 +94,15 @@
             android:textSize="@dimen/token_text_caption"
             android:visibility="gone"
             app:cornerRadius="@dimen/token_radius_pill"
-            tools:text="AI 译文"
+            tools:text="译文"
             tools:visibility="visible" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_editor_add_cue"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="@dimen/token_space_xs"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:minWidth="0dp"
-            android:minHeight="34dp"
-            android:paddingHorizontal="10dp"
-            android:singleLine="true"
-            android:text="@string/lbl_editor_add_cue"
-            android:textSize="@dimen/token_text_caption"
-            app:cornerRadius="@dimen/token_radius_pill" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_editor_save"
             style="@style/Widget.Material3.Button"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginStart="2dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:minWidth="0dp"
@@ -144,7 +151,7 @@
         android:layout_height="wrap_content"
         app:dividerColor="?attr/colorOutlineVariant" />
 
-    <!-- 底部控制台：播放控制 + 可视化交互时间轴 -->
+    <!-- 底部控制台容器（软键盘弹起时仅展示精简输入工具条，避免挤占列表） -->
     <LinearLayout
         android:id="@+id/subtitle_editor_bottom_panel"
         android:layout_width="match_parent"
@@ -152,44 +159,23 @@
         android:background="?attr/colorSurfaceContainerLow"
         android:orientation="vertical">
 
-        <!-- 播放控制与缩放栏 -->
+        <!-- 软键盘激活时的精简播控 + 完成输入栏 -->
         <LinearLayout
+            android:id="@+id/editor_ime_bar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingHorizontal="@dimen/token_space_md"
-            android:paddingVertical="6dp">
-
-            <TextView
-                android:id="@+id/editor_playhead_time"
-                android:layout_width="76dp"
-                android:layout_height="wrap_content"
-                android:fontFamily="monospace"
-                android:singleLine="true"
-                android:textColor="?attr/colorOnSurface"
-                android:textSize="@dimen/token_text_caption"
-                android:textStyle="bold"
-                tools:text="00:14.718" />
+            android:paddingVertical="6dp"
+            android:visibility="gone"
+            tools:visibility="gone">
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_editor_rewind"
-                style="@style/Widget.Material3.Button.TextButton"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minWidth="0dp"
-                android:minHeight="36dp"
-                android:paddingHorizontal="8dp"
-                android:text="-2s"
-                android:textSize="@dimen/token_text_caption" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_editor_play_pause"
+                android:id="@+id/btn_ime_play_pause"
                 style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="42dp"
-                android:layout_height="36dp"
+                android:layout_width="40dp"
+                android:layout_height="34dp"
                 android:contentDescription="@string/desc_play_pause"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
@@ -200,38 +186,325 @@
                 app:iconPadding="0dp" />
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btn_editor_forward"
+                android:id="@+id/btn_ime_rewind"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:minWidth="0dp"
-                android:minHeight="36dp"
+                android:minHeight="34dp"
                 android:paddingHorizontal="8dp"
-                android:text="+2s"
+                android:text="-2s"
                 android:textSize="@dimen/token_text_caption" />
 
-            <com.google.android.material.slider.Slider
-                android:id="@+id/editor_zoom_slider"
+            <TextView
+                android:id="@+id/editor_ime_time"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="@dimen/token_space_sm"
+                android:layout_marginHorizontal="@dimen/token_space_sm"
                 android:layout_weight="1"
-                android:contentDescription="@string/desc_timeline_zoom"
-                android:value="0.35"
-                android:valueFrom="0.0"
-                android:valueTo="1.0"
-                app:labelBehavior="gone"
-                app:thumbRadius="7dp"
-                app:trackHeight="3dp" />
+                android:fontFamily="@font/maple_mono_semibold"
+                android:fontFeatureSettings="tnum"
+                android:singleLine="true"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="@dimen/token_text_caption"
+                tools:text="00:14.718" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_ime_done"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="34dp"
+                android:paddingHorizontal="14dp"
+                android:singleLine="true"
+                android:text="@string/lbl_editor_done_typing"
+                android:textSize="@dimen/token_text_caption"
+                app:cornerRadius="@dimen/token_radius_pill" />
         </LinearLayout>
 
-        <!-- 可拖拽/缩放可视化时间轴与波形 -->
-        <org.oxycblt.auxio.playback.lyrics.ui.SubtitleTimelineView
-            android:id="@+id/editor_timeline_view"
+        <!-- 常规模式下的完整调轴工作台（软键盘弹起时自动收起） -->
+        <LinearLayout
+            android:id="@+id/editor_timeline_section"
             android:layout_width="match_parent"
-            android:layout_height="132dp" />
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- 选中句一键打轴与精准微调快捷条 -->
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipToPadding="false"
+                android:overScrollMode="never"
+                android:paddingHorizontal="@dimen/token_space_md"
+                android:paddingTop="@dimen/token_space_sm"
+                android:paddingBottom="4dp"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_editor_set_start_here"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:minHeight="34dp"
+                        android:paddingHorizontal="10dp"
+                        android:singleLine="true"
+                        android:text="@string/lbl_editor_set_start_here"
+                        android:textSize="@dimen/token_text_caption"
+                        app:cornerRadius="@dimen/token_radius_pill" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_editor_set_end_here"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:minHeight="34dp"
+                        android:paddingHorizontal="10dp"
+                        android:singleLine="true"
+                        android:text="@string/lbl_editor_set_end_here"
+                        android:textSize="@dimen/token_text_caption"
+                        app:cornerRadius="@dimen/token_radius_pill" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_editor_nudge_target"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:minHeight="34dp"
+                        android:paddingHorizontal="10dp"
+                        android:singleLine="true"
+                        android:text="@string/lbl_editor_nudge_both"
+                        android:textSize="@dimen/token_text_caption"
+                        app:cornerRadius="@dimen/token_radius_pill" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_editor_nudge_m500"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="4dp"
+                        android:fontFamily="@font/maple_mono_semibold"
+                        android:fontFeatureSettings="tnum"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:minHeight="34dp"
+                        android:paddingHorizontal="8dp"
+                        android:singleLine="true"
+                        android:text="-0.5s"
+                        android:textSize="@dimen/token_text_overline"
+                        app:cornerRadius="@dimen/token_radius_pill" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_editor_nudge_m100"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="4dp"
+                        android:fontFamily="@font/maple_mono_semibold"
+                        android:fontFeatureSettings="tnum"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:minHeight="34dp"
+                        android:paddingHorizontal="8dp"
+                        android:singleLine="true"
+                        android:text="-0.1s"
+                        android:textSize="@dimen/token_text_overline"
+                        app:cornerRadius="@dimen/token_radius_pill" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_editor_nudge_p100"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="4dp"
+                        android:fontFamily="@font/maple_mono_semibold"
+                        android:fontFeatureSettings="tnum"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:minHeight="34dp"
+                        android:paddingHorizontal="8dp"
+                        android:singleLine="true"
+                        android:text="+0.1s"
+                        android:textSize="@dimen/token_text_overline"
+                        app:cornerRadius="@dimen/token_radius_pill" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_editor_nudge_p500"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:fontFamily="@font/maple_mono_semibold"
+                        android:fontFeatureSettings="tnum"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:minHeight="34dp"
+                        android:paddingHorizontal="8dp"
+                        android:singleLine="true"
+                        android:text="+0.5s"
+                        android:textSize="@dimen/token_text_overline"
+                        app:cornerRadius="@dimen/token_radius_pill" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_editor_merge_next"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:minHeight="34dp"
+                        android:paddingHorizontal="10dp"
+                        android:singleLine="true"
+                        android:text="@string/lbl_editor_merge_next"
+                        android:textSize="@dimen/token_text_caption"
+                        app:cornerRadius="@dimen/token_radius_pill" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_editor_add_cue"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:minHeight="34dp"
+                        android:paddingHorizontal="10dp"
+                        android:singleLine="true"
+                        android:text="@string/lbl_editor_add_cue"
+                        android:textSize="@dimen/token_text_caption"
+                        app:cornerRadius="@dimen/token_radius_pill" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_editor_batch_shift"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:minHeight="34dp"
+                        android:paddingHorizontal="10dp"
+                        android:singleLine="true"
+                        android:text="@string/lbl_editor_batch_shift"
+                        android:textSize="@dimen/token_text_caption"
+                        app:cornerRadius="@dimen/token_radius_pill" />
+                </LinearLayout>
+            </HorizontalScrollView>
+
+            <!-- 播放控制与缩放栏 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="@dimen/token_space_md"
+                android:paddingVertical="4dp">
+
+                <TextView
+                    android:id="@+id/editor_playhead_time"
+                    android:layout_width="80dp"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/maple_mono_semibold"
+                    android:fontFeatureSettings="tnum"
+                    android:singleLine="true"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="@dimen/token_text_caption"
+                    tools:text="00:14.718" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_editor_rewind"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/maple_mono_semibold"
+                    android:fontFeatureSettings="tnum"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:minHeight="36dp"
+                    android:paddingHorizontal="8dp"
+                    android:text="-2s"
+                    android:textSize="@dimen/token_text_caption" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_editor_play_pause"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="42dp"
+                    android:layout_height="36dp"
+                    android:contentDescription="@string/desc_play_pause"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:padding="0dp"
+                    app:cornerRadius="@dimen/token_radius_pill"
+                    app:icon="@drawable/ic_play_arrow_rounded_24"
+                    app:iconGravity="textStart"
+                    app:iconPadding="0dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_editor_forward"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/maple_mono_semibold"
+                    android:fontFeatureSettings="tnum"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:minHeight="36dp"
+                    android:paddingHorizontal="8dp"
+                    android:text="+2s"
+                    android:textSize="@dimen/token_text_caption" />
+
+                <com.google.android.material.slider.Slider
+                    android:id="@+id/editor_zoom_slider"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/token_space_sm"
+                    android:layout_weight="1"
+                    android:contentDescription="@string/desc_timeline_zoom"
+                    android:value="0.25"
+                    android:valueFrom="0.0"
+                    android:valueTo="1.0"
+                    app:labelBehavior="gone"
+                    app:thumbRadius="7dp"
+                    app:trackHeight="3dp" />
+            </LinearLayout>
+
+            <!-- 可拖拽/双指缩放可视化时间轴与加高波形 -->
+            <org.oxycblt.auxio.playback.lyrics.ui.SubtitleTimelineView
+                android:id="@+id/editor_timeline_view"
+                android:layout_width="match_parent"
+                android:layout_height="156dp" />
+        </LinearLayout>
     </LinearLayout>
 
 </LinearLayout>

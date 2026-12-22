@@ -226,6 +226,9 @@ class WebDavScanner(
         val audiosByDir = results.groupBy { it.url.substringBeforeLast('/').trimEnd('/') }
         val audioDirs = audiosByDir.keys.toSet()
         val pending = LinkedHashMap<WebDavFileInfo, MutableList<ExtraMediaItem>>()
+        val decodeSegment = { seg: String ->
+            runCatching { URLDecoder.decode(seg, "UTF-8") }.getOrDefault(seg)
+        }
 
         for ((dirUrl, items) in orphanDirExtras) {
             // 到扫描根或合集目录就收手，否则一批图会挂到整个分类下的每张专辑
@@ -243,9 +246,29 @@ class WebDavScanner(
             val label = relativeDirLabel(target, dirUrl)
             val labelled =
                 items.map { if (it.parentDirName == label) it else it.copy(parentDirName = label) }
+            val targetRj =
+                RjCodeExtractor.extractFromText(decodeSegment(target.substringAfterLast('/')))
             for (audioDir in audioDirs) {
                 if (audioDir != target && !audioDir.startsWith("$target/")) continue
+                // 嵌套子作品（子目录带自己的 RJ 号）不继承父目录的孤儿特典
+                if (audioDir != target) {
+                    val hasOtherRj =
+                        audioDir
+                            .removePrefix("$target/")
+                            .split('/')
+                            .mapNotNull { RjCodeExtractor.extractFromText(decodeSegment(it)) }
+                            .any { it != targetRj }
+                    if (hasOtherRj) continue
+                }
                 for (audio in audiosByDir[audioDir].orEmpty()) {
+                    // 散装压缩包自带包内特典，不继承同目录的兄弟文件
+                    if (
+                        audio.name.endsWith(".zip", ignoreCase = true) &&
+                            audioDir == target &&
+                            targetRj == null
+                    ) {
+                        continue
+                    }
                     pending.getOrPut(audio) { mutableListOf() }.addAll(labelled)
                 }
             }
@@ -703,11 +726,27 @@ class WebDavScanner(
                                     }
                                 val totalExtras = dirExtras + extraImages
                                 if (hasAudios) {
+                                    // 散装在无 RJ 号目录（如 /同步盘）下的压缩包自带包内特典，不继承目录级特典
+                                    val dirName = cleanDir.substringAfterLast('/')
+                                    val decDirName =
+                                        runCatching { URLDecoder.decode(dirName, "UTF-8") }
+                                            .getOrDefault(dirName)
+                                    val dirHasRj =
+                                        RjCodeExtractor.extractFromText(decDirName) != null
                                     for (audio in dirAudios) {
+                                        val extras =
+                                            if (
+                                                audio.name.endsWith(".zip", ignoreCase = true) &&
+                                                    !dirHasRj
+                                            ) {
+                                                emptyList<ExtraMediaItem>()
+                                            } else {
+                                                totalExtras
+                                            }
                                         results.add(
                                             audio.copy(
                                                 coverUrl = bestCoverUrl,
-                                                extraMedia = totalExtras,
+                                                extraMedia = extras,
                                             )
                                         )
                                     }
@@ -749,6 +788,7 @@ class WebDavScanner(
             }
 
             if (results.isNotEmpty()) {
+                val cleanRootUrl = normalized.trimEnd('/')
                 val audioByRoot =
                     results.groupBy { audio ->
                         val audioDir = audio.url.substringBeforeLast('/').trimEnd('/')
@@ -760,10 +800,29 @@ class WebDavScanner(
                         else audioDir
                     }
                 for ((rootDir, audios) in audioByRoot) {
+                    // 扫描根或装着多张专辑的合集目录：跨专辑并集只会互相灌特典
+                    if (rootDir == cleanRootUrl) continue
+                    // 压缩包特典由包内提取，既不贡献也不接收跨文件并集
+                    val regularAudios =
+                        audios.filterNot { it.name.endsWith(".zip", ignoreCase = true) }
+                    if (regularAudios.isEmpty()) continue
+                    val rjCodes =
+                        regularAudios
+                            .mapNotNull { audio ->
+                                val audioDir = audio.url.substringBeforeLast('/').trimEnd('/')
+                                val dirName = audioDir.substringAfterLast('/')
+                                val decDirName =
+                                    runCatching { URLDecoder.decode(dirName, "UTF-8") }
+                                        .getOrDefault(dirName)
+                                RjCodeExtractor.extractFromText(decDirName)
+                            }
+                            .toSet()
+                    if (rjCodes.size > 1) continue
+
                     val matchingExtras =
-                        audios.flatMap { it.extraMedia }.distinctBy { it.uri.toString() }
+                        regularAudios.flatMap { it.extraMedia }.distinctBy { it.uri.toString() }
                     if (matchingExtras.isNotEmpty()) {
-                        for (audio in audios) {
+                        for (audio in regularAudios) {
                             if (audio.extraMedia.size != matchingExtras.size) {
                                 val idx = results.indexOf(audio)
                                 if (idx != -1) {

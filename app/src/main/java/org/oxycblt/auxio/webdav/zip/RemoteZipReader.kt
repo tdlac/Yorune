@@ -177,6 +177,9 @@ constructor(
 
         val eocdPos = findEocd(tail)
         if (eocdPos < 0) {
+            val headBytes =
+                runCatching { readRangeExact(archiveUrl, 0L, minOf(8L, totalSize)) }.getOrNull()
+            headBytes?.let { detectUnsupportedArchiveMagic(it) }?.let { throw it }
             throw IOException("未找到 ZIP 中央目录（可能不是标准 ZIP 文件）")
         }
 
@@ -263,7 +266,35 @@ constructor(
                             if ((entry.generalFlags and 0x08) != 0) timeCheckByte else crcCheckByte
                         val alt =
                             if ((entry.generalFlags and 0x08) != 0) crcCheckByte else timeCheckByte
-                        ZipCryptoInputStream(stream, pwd, primary, alt)
+                        val candidates = zipCryptoPasswordCandidates(pwd)
+                        if (candidates.size == 1) {
+                            ZipCryptoInputStream(stream, candidates[0], primary, alt)
+                        } else {
+                            // 仅读取一次 12 字节加密头，按 UTF-8 -> GBK -> MS932 依次校验，零额外网络请求
+                            val encHeader = ByteArray(12)
+                            var hPos = 0
+                            while (hPos < 12) {
+                                val n = stream.read(encHeader, hPos, 12 - hPos)
+                                if (n < 0) throw IOException("ZIP 加密头不完整")
+                                hPos += n
+                            }
+                            var matched: ZipCryptoInputStream? = null
+                            var lastErr: ZipPasswordException? = null
+                            for (cand in candidates) {
+                                val combined =
+                                    java.io.SequenceInputStream(
+                                        java.io.ByteArrayInputStream(encHeader),
+                                        stream,
+                                    )
+                                try {
+                                    matched = ZipCryptoInputStream(combined, cand, primary, alt)
+                                    break
+                                } catch (e: ZipPasswordException) {
+                                    lastErr = e
+                                }
+                            }
+                            matched ?: throw (lastErr ?: ZipPasswordException("ZIP 密码错误"))
+                        }
                     }
             }
             if (entry.actualCompressionMethod == ZipEntryMeta.METHOD_DEFLATE) {
@@ -359,8 +390,29 @@ constructor(
             .getOrDefault(false)
     }
 
+    fun streamCacheDir(): File = File(context.cacheDir, "zip_stream_cache")
+
+    fun streamCacheSizeBytes(): Long {
+        val dir = streamCacheDir()
+        if (!dir.isDirectory) return 0L
+        return dir.listFiles()?.filter { it.isFile }?.sumOf { it.length() } ?: 0L
+    }
+
+    fun clearStreamCache(): Long {
+        val dir = streamCacheDir()
+        if (!dir.isDirectory) return 0L
+        var freed = 0L
+        dir.listFiles()?.forEach { f ->
+            if (f.isFile) {
+                val len = f.length()
+                if (f.delete()) freed += len
+            }
+        }
+        return freed
+    }
+
     private fun cacheFileFor(archiveUrl: String, entry: ZipEntryMeta): File {
-        val cacheDir = File(context.cacheDir, "zip_stream_cache").apply { mkdirs() }
+        val cacheDir = streamCacheDir().apply { mkdirs() }
         val ext = entry.fileName.substringAfterLast('.', "").lowercase().take(8)
         val keyHash =
             java.security.MessageDigest.getInstance("SHA-256")
@@ -630,17 +682,23 @@ constructor(
     ): File {
         dest.parentFile?.mkdirs()
         val tmp = File(dest.parentFile, "${dest.name}.part")
+        val maxAllowed = maxAllowedExtractedBytes(entry.uncompressedSize)
         val opened = openEntryStream(archiveUrl, entry, password)
         try {
             opened.closeable.use {
                 FileOutputStream(tmp).use { out ->
                     val buf = ByteArray(64 * 1024)
+                    var written = 0L
                     while (true) {
                         if (checkCancelled()) {
                             throw IOException("已取消提取")
                         }
                         val n = opened.stream.read(buf)
                         if (n <= 0) break
+                        written += n
+                        if (written > maxAllowed) {
+                            throw IOException("ZIP 解压大小超出安全上限")
+                        }
                         out.write(buf, 0, n)
                     }
                 }
@@ -658,7 +716,12 @@ constructor(
     }
 
     /** Opens a raw byte-range stream on the underlying archive across WebDAV / Cloud139 / Quark / SMB / file. */
-    fun openRangeStream(archiveUrl: String, offset: Long, length: Long): OpenedRangeStream {
+    fun openRangeStream(
+        archiveUrl: String,
+        offset: Long,
+        length: Long,
+        forceRefresh: Boolean = false,
+    ): OpenedRangeStream {
         // 0) Nested ZIP (yorune-zip://entry?archive=...&path=...)
         if (ZipUrl.isZipUrl(archiveUrl)) {
             val outerArchive =
@@ -672,7 +735,12 @@ constructor(
                 val outerDataOffset = resolveDataOffset(outerArchive, innerEntry)
                 val remaining = (innerEntry.uncompressedSize - offset).coerceAtLeast(0L)
                 val effectiveLen = if (length >= 0L) minOf(length, remaining) else remaining
-                return openRangeStream(outerArchive, outerDataOffset + offset, effectiveLen)
+                return openRangeStream(
+                    outerArchive,
+                    outerDataOffset + offset,
+                    effectiveLen,
+                    forceRefresh = forceRefresh,
+                )
             }
             val cachedFile = getOrExtractCachedFile(outerArchive, innerEntry)
             val raf = RandomAccessFile(cachedFile, "r")
@@ -706,7 +774,7 @@ constructor(
         }
 
         // 3) HTTP / WebDAV / Cloud139 / Quark
-        val (targetUrl, headers) = resolveHttpTarget(archiveUrl, forceRefresh = false)
+        val (targetUrl, headers) = resolveHttpTarget(archiveUrl, forceRefresh = forceRefresh)
         val reqBuilder =
             Request.Builder()
                 .url(targetUrl)
@@ -834,12 +902,18 @@ constructor(
         forceRefresh: Boolean,
     ): Pair<String, Map<String, String>> {
         if (Cloud139Url.isCloud139Url(archiveUrl)) {
+            if (forceRefresh) {
+                Cloud139Client.invalidateVirtualUrl(archiveUrl)
+            }
             val direct =
                 Cloud139Client.resolveUrlBlocking(archiveUrl, forceRefresh = forceRefresh)
                     ?: throw IOException("移动云盘直链解析失败")
             return direct to emptyMap()
         }
         if (QuarkUrl.isQuarkUrl(archiveUrl)) {
+            if (forceRefresh) {
+                QuarkClient.invalidateVirtualUrl(archiveUrl)
+            }
             val resolved =
                 QuarkClient.resolveUrlBlocking(archiveUrl, forceRefresh = forceRefresh)
                     ?: throw IOException("夸克网盘直链解析失败")

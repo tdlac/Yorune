@@ -111,19 +111,32 @@ constructor(
         musicRepository.removeIndexingListener(this)
     }
 
+    private var statsJob: kotlinx.coroutines.Job? = null
+
     override fun onMusicChanges(changes: MusicRepository.Changes) {
         if (!changes.deviceLibrary) return
         val library = musicRepository.library ?: return
-        _statistics.value =
-            Statistics(
-                library.songs.size,
-                library.albums.size,
-                library.artists.size,
-                library.genres.size,
-                library.songs.sumOf { it.durationMs },
-                library.songs.sumOf { it.size },
-            )
-        L.d("Updated statistics: ${_statistics.value}")
+        statsJob?.cancel()
+        statsJob =
+            viewModelScope.launch(Dispatchers.Default) {
+                var totalDuration = 0L
+                var totalSize = 0L
+                for (song in library.songs) {
+                    totalDuration += song.durationMs
+                    totalSize += song.size
+                }
+                val computed =
+                    Statistics(
+                        library.songs.size,
+                        library.albums.size,
+                        library.artists.size,
+                        library.genres.size,
+                        totalDuration,
+                        totalSize,
+                    )
+                _statistics.value = computed
+                L.d("Updated statistics: $computed")
+            }
     }
 
     override fun onIndexingStateChanged() {

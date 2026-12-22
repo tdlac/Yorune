@@ -88,6 +88,8 @@ data class AlbumGroupExtractors(
 object AlbumGrouping {
     const val KEY_UNCATEGORIZED = "__uncategorized__"
 
+    private val DEFAULT_EXTRACTORS = AlbumGroupExtractors()
+
     private data class Bucket(
         val key: String,
         val title: String,
@@ -97,11 +99,37 @@ object AlbumGrouping {
         val albums: MutableList<Album> = mutableListOf(),
     )
 
+    private data class PreparedBucket(
+        val key: String,
+        val title: String,
+        val isUncategorized: Boolean,
+        val fastScrollLabel: String,
+        val orderedAlbums: List<Album>,
+    )
+
+    private data class BucketPlan(
+        val groupBy: AlbumGroupBy,
+        val totalAlbums: Int,
+        val buckets: List<PreparedBucket>,
+        val allGroupKeys: Set<String>,
+    )
+
+    private class PlanCacheEntry(
+        val groupBy: AlbumGroupBy,
+        val seriesGen: Long,
+        val albumsRef: List<Album>,
+        val albumUids: List<Any>,
+        val plan: BucketPlan,
+    )
+
+    private val planCacheLock = Any()
+    private var cachedPlan: PlanCacheEntry? = null
+
     fun build(
         albums: List<Album>,
         groupBy: AlbumGroupBy,
         collapsedKeys: Set<String> = emptySet(),
-        extractors: AlbumGroupExtractors = AlbumGroupExtractors(),
+        extractors: AlbumGroupExtractors = DEFAULT_EXTRACTORS,
     ): AlbumGroupedResult {
         if (albums.isEmpty()) {
             return AlbumGroupedResult(groupBy = groupBy)
@@ -112,6 +140,47 @@ object AlbumGrouping {
                 entries = albums.map { AlbumListEntry.AlbumItem("", "", it) },
             )
         }
+
+        val plan =
+            if (extractors === DEFAULT_EXTRACTORS) {
+                resolveCachedPlan(albums, groupBy)
+            } else {
+                buildBucketPlan(albums, groupBy, extractors)
+            }
+        return flattenPlan(plan, collapsedKeys)
+    }
+
+    private fun resolveCachedPlan(albums: List<Album>, groupBy: AlbumGroupBy): BucketPlan {
+        val seriesGen = SeriesResolver.currentCacheGeneration()
+        synchronized(planCacheLock) {
+            val hit = cachedPlan
+            if (hit != null && hit.groupBy == groupBy && hit.seriesGen == seriesGen) {
+                if (hit.albumsRef === albums && hit.albumUids.size == albums.size) {
+                    return hit.plan
+                }
+                if (
+                    hit.albumUids.size == albums.size &&
+                        hit.albumUids.indices.all { i -> hit.albumUids[i] == albums[i].uid }
+                ) {
+                    return hit.plan
+                }
+            }
+        }
+        val computed = buildBucketPlan(albums, groupBy, DEFAULT_EXTRACTORS)
+        val uids = albums.map { it.uid }
+        synchronized(planCacheLock) {
+            if (SeriesResolver.currentCacheGeneration() == seriesGen) {
+                cachedPlan = PlanCacheEntry(groupBy, seriesGen, albums, uids, computed)
+            }
+        }
+        return computed
+    }
+
+    private fun buildBucketPlan(
+        albums: List<Album>,
+        groupBy: AlbumGroupBy,
+        extractors: AlbumGroupExtractors,
+    ): BucketPlan {
 
         val buckets = linkedMapOf<String, Bucket>()
         fun addToBucket(
@@ -255,39 +324,61 @@ object AlbumGrouping {
                     )
             }
 
-        val entries = ArrayList<AlbumListEntry>(albums.size + ordered.size)
+        val prepared = ArrayList<PreparedBucket>(ordered.size)
         val groupKeys = LinkedHashSet<String>(ordered.size)
         for (bucket in ordered) {
             groupKeys.add(bucket.key)
-            val collapsed = bucket.key in collapsedKeys
             val fastScrollLabel = fastScrollLabelFor(groupBy, bucket.title, bucket.isUncategorized)
+            val orderedAlbums =
+                if (
+                    groupBy == AlbumGroupBy.SERIES &&
+                        seriesIndex != null &&
+                        !bucket.isUncategorized
+                ) {
+                    seriesIndex.groupOf(bucket.key)?.albums ?: bucket.albums
+                } else {
+                    bucket.albums
+                }
+            prepared.add(
+                PreparedBucket(
+                    key = bucket.key,
+                    title = bucket.title,
+                    isUncategorized = bucket.isUncategorized,
+                    fastScrollLabel = fastScrollLabel,
+                    orderedAlbums = orderedAlbums,
+                )
+            )
+        }
+
+        return BucketPlan(
+            groupBy = groupBy,
+            totalAlbums = albums.size,
+            buckets = prepared,
+            allGroupKeys = groupKeys,
+        )
+    }
+
+    private fun flattenPlan(plan: BucketPlan, collapsedKeys: Set<String>): AlbumGroupedResult {
+        val entries = ArrayList<AlbumListEntry>(plan.totalAlbums + plan.buckets.size)
+        for (bucket in plan.buckets) {
+            val collapsed = bucket.key in collapsedKeys
             entries.add(
                 AlbumListEntry.GroupHeader(
-                    groupBy = groupBy,
+                    groupBy = plan.groupBy,
                     groupKey = bucket.key,
                     title = bucket.title,
                     isUncategorized = bucket.isUncategorized,
-                    count = bucket.albums.size,
+                    count = bucket.orderedAlbums.size,
                     collapsed = collapsed,
-                    fastScrollLabel = fastScrollLabel,
+                    fastScrollLabel = bucket.fastScrollLabel,
                 )
             )
             if (!collapsed) {
-                val orderedAlbums =
-                    if (
-                        groupBy == AlbumGroupBy.SERIES &&
-                            seriesIndex != null &&
-                            !bucket.isUncategorized
-                    ) {
-                        seriesIndex.groupOf(bucket.key)?.albums ?: bucket.albums
-                    } else {
-                        bucket.albums
-                    }
-                for (album in orderedAlbums) {
+                for (album in bucket.orderedAlbums) {
                     entries.add(
                         AlbumListEntry.AlbumItem(
                             groupKey = bucket.key,
-                            groupLabel = fastScrollLabel,
+                            groupLabel = bucket.fastScrollLabel,
                             album = album,
                         )
                     )
@@ -296,11 +387,12 @@ object AlbumGrouping {
         }
 
         return AlbumGroupedResult(
-            groupBy = groupBy,
+            groupBy = plan.groupBy,
             entries = entries,
-            groupCount = ordered.size,
-            allGroupKeys = groupKeys,
-            allCollapsed = groupKeys.isNotEmpty() && groupKeys.all { it in collapsedKeys },
+            groupCount = plan.buckets.size,
+            allGroupKeys = plan.allGroupKeys,
+            allCollapsed =
+                plan.allGroupKeys.isNotEmpty() && plan.allGroupKeys.all { it in collapsedKeys },
         )
     }
 

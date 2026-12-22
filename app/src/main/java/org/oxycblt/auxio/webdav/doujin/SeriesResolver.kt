@@ -164,8 +164,19 @@ internal object SeriesResolver {
     @Volatile private var cacheGeneration = 0L
     private var cachedFullKey: CacheKey? = null
     private var cachedFullIndex: SeriesIndex? = null
+    private var cachedFullAlbumsRef: Collection<Album>? = null
+    private var cachedFullRefAlbumsRef: Collection<Album>? = null
+    private var cachedFullSize: Int = -1
+    private var cachedFullGen: Long = -1L
     private var cachedSubsetKey: CacheKey? = null
     private var cachedSubsetIndex: SeriesIndex? = null
+    private val evidenceCache =
+        java.util.Collections.synchronizedMap(java.util.WeakHashMap<DoujinMeta, SeriesEvidence>())
+    private val canonicalTitleCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private const val TITLE_CACHE_LIMIT = 30000
+    private const val REF_FAST_PATH_MIN_SIZE = 32
+
+    fun currentCacheGeneration(): Long = cacheGeneration
 
     /** 当本地元数据或曲库发生变化时清空内存缓存。 */
     fun invalidateCache() {
@@ -173,26 +184,37 @@ internal object SeriesResolver {
             cacheGeneration++
             cachedFullKey = null
             cachedFullIndex = null
+            cachedFullAlbumsRef = null
+            cachedFullRefAlbumsRef = null
+            cachedFullSize = -1
+            cachedFullGen = -1L
             cachedSubsetKey = null
             cachedSubsetIndex = null
         }
+        evidenceCache.clear()
     }
 
+    /** 顺序无关的集合指纹：避免调用方拼装不同顺序的同一专辑集合导致缓存 0% 命中。 */
     private fun collectionSignature(albums: Collection<Album>): Int {
-        var h = 1
+        var sum = 0
+        var xor = 0
         var count = 0
         for (album in albums) {
-            h = 31 * h + album.uid.hashCode()
+            var itemHash = album.uid.hashCode()
             val meta = DoujinAggregator.metaOf(album)
             if (meta != null) {
-                h = 31 * h + meta.productId.hashCode()
-                h = 31 * h + meta.seriesId.hashCode()
-                h = 31 * h + meta.seriesName.hashCode()
-                h = 31 * h + meta.seriesOverride.hashCode()
+                itemHash = 31 * itemHash + meta.productId.hashCode()
+                itemHash = 31 * itemHash + meta.seriesId.hashCode()
+                itemHash = 31 * itemHash + meta.seriesName.hashCode()
+                itemHash = 31 * itemHash + meta.seriesOverride.hashCode()
             }
+            // 混合高地位减少碰撞，使用加法与异或保证顺序无关
+            val mixed = itemHash xor (itemHash ushr 16)
+            sum += mixed
+            xor = xor xor (mixed * 0x45d9f3b)
             count++
         }
-        return 31 * h + count
+        return (sum * 31 + xor) * 31 + count
     }
 
     fun seriesKey(value: String): String =
@@ -202,8 +224,14 @@ internal object SeriesResolver {
 
     /** 去掉语言/版本前缀后的归一化标题键，用于识别同一部作品的不同语言版本。 */
     fun canonicalTitleKey(title: String): String {
+        if (title.isEmpty()) return ""
+        canonicalTitleCache[title]?.let { return it }
         val cleaned = cleanFirstWorkSeriesTitle(title)
-        return seriesKey(CENSOR_MARKS.replace(cleaned, ""))
+        val computed = seriesKey(CENSOR_MARKS.replace(cleaned, ""))
+        if (canonicalTitleCache.size < TITLE_CACHE_LIMIT) {
+            canonicalTitleCache[title] = computed
+        }
+        return computed
     }
 
     /** 判断标题是否显式带有外语/中文译制版标记，或为纯英文/韩文译制版标题。 */
@@ -228,6 +256,10 @@ internal object SeriesResolver {
     fun titlesRepresentSameWork(titleA: String, titleB: String): Boolean {
         val ka = canonicalTitleKey(titleA)
         val kb = canonicalTitleKey(titleB)
+        return canonicalKeysRepresentSameWork(ka, kb)
+    }
+
+    internal fun canonicalKeysRepresentSameWork(ka: String, kb: String): Boolean {
         if (ka.length < 4 || kb.length < 4) return false
         if (ka == kb) return true
         val maxLen = maxOf(ka.length, kb.length)
@@ -236,18 +268,48 @@ internal object SeriesResolver {
         return bigramJaccard(ka, kb) >= 0.78
     }
 
+    private fun sortedUniqueBigrams(s: String): IntArray {
+        val n = s.length - 1
+        if (n <= 0) return IntArray(0)
+        val arr = IntArray(n)
+        for (i in 0 until n) {
+            arr[i] = (s[i].code shl 16) or s[i + 1].code
+        }
+        arr.sort()
+        var unique = 1
+        for (i in 1 until n) {
+            if (arr[i] != arr[unique - 1]) {
+                arr[unique++] = arr[i]
+            }
+        }
+        return if (unique == n) arr else arr.copyOf(unique)
+    }
+
+    private fun bigramJaccardFromSorted(a: IntArray, b: IntArray): Double {
+        if (a.isEmpty() || b.isEmpty()) return 0.0
+        var i = 0
+        var j = 0
+        var inter = 0
+        while (i < a.size && j < b.size) {
+            val va = a[i]
+            val vb = b[j]
+            when {
+                va == vb -> {
+                    inter++
+                    i++
+                    j++
+                }
+                va < vb -> i++
+                else -> j++
+            }
+        }
+        val union = a.size + b.size - inter
+        return if (union <= 0) 0.0 else inter.toDouble() / union.toDouble()
+    }
+
     private fun bigramJaccard(a: String, b: String): Double {
         if (a.length < 2 || b.length < 2) return 0.0
-        val setA = HashSet<String>(a.length)
-        for (i in 0 until a.length - 1) setA.add(a.substring(i, i + 2))
-        val setB = HashSet<String>(b.length)
-        for (i in 0 until b.length - 1) setB.add(b.substring(i, i + 2))
-        var inter = 0
-        for (bg in setA) {
-            if (bg in setB) inter++
-        }
-        val union = setA.size + setB.size - inter
-        return if (union <= 0) 0.0 else inter.toDouble() / union.toDouble()
+        return bigramJaccardFromSorted(sortedUniqueBigrams(a), sortedUniqueBigrams(b))
     }
 
     fun seriesOrdinal(title: String): Int {
@@ -323,6 +385,13 @@ internal object SeriesResolver {
         SeriesOrder(seriesPart(title), seriesOrdinal(title), releaseDate.ifBlank { "9999" })
 
     fun extractSeriesEvidence(meta: DoujinMeta): SeriesEvidence {
+        evidenceCache[meta]?.let { return it }
+        val computed = extractSeriesEvidenceUncached(meta)
+        evidenceCache[meta] = computed
+        return computed
+    }
+
+    private fun extractSeriesEvidenceUncached(meta: DoujinMeta): SeriesEvidence {
         val identities = linkedSetOf<String>()
         if (meta.productId.isNotBlank()) identities.add(meta.productId.uppercase())
         for (alias in meta.rjAliases) {
@@ -461,10 +530,26 @@ internal object SeriesResolver {
     ): SeriesIndex {
         if (albums.isEmpty()) return SeriesIndex.EMPTY
 
+        val gen = cacheGeneration
+        if (albums.size >= REF_FAST_PATH_MIN_SIZE) {
+            synchronized(cacheLock) {
+                val hit = cachedFullIndex
+                if (
+                    hit != null &&
+                        cachedFullGen == gen &&
+                        albums === cachedFullAlbumsRef &&
+                        referenceAlbums === cachedFullRefAlbumsRef &&
+                        albums.size == cachedFullSize
+                ) {
+                    return hit
+                }
+            }
+        }
+
         val isFull = albums === referenceAlbums || albums.size == referenceAlbums.size
         val key =
             CacheKey(
-                generation = cacheGeneration,
+                generation = gen,
                 albumsSize = albums.size,
                 albumsHash = collectionSignature(albums),
                 refSize = referenceAlbums.size,
@@ -473,7 +558,15 @@ internal object SeriesResolver {
             )
         synchronized(cacheLock) {
             if (isFull && cachedFullKey == key) {
-                cachedFullIndex?.let { return it }
+                cachedFullIndex?.let { hit ->
+                    if (albums.size >= REF_FAST_PATH_MIN_SIZE) {
+                        cachedFullAlbumsRef = albums
+                        cachedFullRefAlbumsRef = referenceAlbums
+                        cachedFullSize = albums.size
+                        cachedFullGen = gen
+                    }
+                    return hit
+                }
             } else if (!isFull && cachedSubsetKey == key) {
                 cachedSubsetIndex?.let { return it }
             }
@@ -545,6 +638,12 @@ internal object SeriesResolver {
                 if (isFull) {
                     cachedFullKey = key
                     cachedFullIndex = index
+                    if (albums.size >= REF_FAST_PATH_MIN_SIZE) {
+                        cachedFullAlbumsRef = albums
+                        cachedFullRefAlbumsRef = referenceAlbums
+                        cachedFullSize = albums.size
+                        cachedFullGen = key.generation
+                    }
                 } else {
                     cachedSubsetKey = key
                     cachedSubsetIndex = index
@@ -782,6 +881,21 @@ internal object SeriesResolver {
                         autoEntries[idx].meta.seriesWorks.isNotEmpty()
                     }
                 if (rosterHolders.isNotEmpty()) {
+                    val exactTitleHolder = HashMap<String, Int>()
+                    val fuzzyRosterCandidates = ArrayList<Triple<String, IntArray, Int>>()
+                    for (h in rosterHolders) {
+                        for (w in autoEntries[h].meta.seriesWorks) {
+                            if (w.title.isBlank()) continue
+                            val wk = canonicalTitleKey(w.title)
+                            if (wk.length < 4) continue
+                            if (!exactTitleHolder.containsKey(wk)) {
+                                exactTitleHolder[wk] = h
+                                if (wk.length >= 9) {
+                                    fuzzyRosterCandidates.add(Triple(wk, sortedUniqueBigrams(wk), h))
+                                }
+                            }
+                        }
+                    }
                     for (i in groupIndices) {
                         val ev = autoEntries[i].evidence
                         if (ev.officialSeriesId.isNotEmpty() || ev.officialSeriesName.isNotEmpty()) {
@@ -789,12 +903,22 @@ internal object SeriesResolver {
                         }
                         val titleI = autoEntries[i].displayTitle
                         if (titleI.isBlank()) continue
-                        val holder =
-                            rosterHolders.firstOrNull { h ->
-                                autoEntries[h].meta.seriesWorks.any { w ->
-                                    w.title.isNotBlank() && titlesRepresentSameWork(titleI, w.title)
+                        val ki = canonicalTitleKey(titleI)
+                        if (ki.length < 4) continue
+                        var holder = exactTitleHolder[ki]
+                        if (holder == null && ki.length >= 9 && fuzzyRosterCandidates.isNotEmpty()) {
+                            var bigramsI: IntArray? = null
+                            for ((wk, wkBigrams, h) in fuzzyRosterCandidates) {
+                                val maxLen = maxOf(ki.length, wk.length)
+                                val minLen = minOf(ki.length, wk.length)
+                                if (maxLen < 12 || minLen * 100 / maxLen < 75) continue
+                                val bI = bigramsI ?: sortedUniqueBigrams(ki).also { bigramsI = it }
+                                if (bigramJaccardFromSorted(bI, wkBigrams) >= 0.78) {
+                                    holder = h
+                                    break
                                 }
                             }
+                        }
                         if (holder != null) {
                             connect(i, holder, EdgeKind.SERIES_OR_SEQUEL)
                         }

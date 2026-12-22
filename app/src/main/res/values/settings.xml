@@ -34,6 +34,7 @@
     <string name="set_key_clear_covers" translatable="false">auxio_clear_covers</string>
     <string name="set_key_manage_downloads" translatable="false">auxio_manage_downloads</string>
     <string name="set_key_clear_residue" translatable="false">auxio_clear_residue</string>
+    <string name="set_key_clear_zip_cache" translatable="false">auxio_clear_zip_cache</string>
     <string name="set_key_low_space" translatable="false">auxio_low_space</string>
     <string name="set_key_rebuild_cache" translatable="false">auxio_rebuild_cache</string>
     <string name="set_key_backup" translatable="false">auxio_backup</string>

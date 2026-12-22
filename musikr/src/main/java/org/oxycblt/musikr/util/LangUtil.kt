@@ -20,6 +20,7 @@
 package org.oxycblt.musikr.util
 
 import java.security.MessageDigest
+import java.text.Normalizer
 import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 import kotlin.reflect.KClass
@@ -157,6 +158,21 @@ internal fun String.toUuidOrNull(): UUID? =
     } catch (e: IllegalArgumentException) {
         null
     }
+
+/**
+ * Identity key used to decide whether two artist tag values name the same person.
+ *
+ * The same actor/character is frequently tagged with whitespace variants across works — e.g.
+ * 「高畠 雷斗」 on one album and 「高畠雷斗」 on another, a full-width space in one and none in the
+ * next. Clustering on the raw lowercase name would leave the library with several near-identical
+ * artists. NFKC folds full-width spaces and letters, whitespace is dropped, and the result is
+ * lowercased so the cluster key treats all of those spellings as one person. The display name is
+ * never changed: only grouping/identity uses this key.
+ */
+internal fun artistIdentityKey(name: String): String =
+    Normalizer.normalize(name, Normalizer.Form.NFKC)
+        .filterNot { it.isWhitespace() }
+        .lowercase()
 
 /**
  * Update a [MessageDigest] with a lowercase [String].

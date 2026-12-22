@@ -59,6 +59,7 @@ import org.oxycblt.auxio.webdav.NdJson
 import org.oxycblt.auxio.webdav.RjCodeExtractor
 import org.oxycblt.auxio.webdav.WebDavAlbum
 import org.oxycblt.auxio.webdav.WebDavLibrary
+import org.oxycblt.auxio.webdav.zip.ZipUrl
 import org.oxycblt.musikr.Album
 import timber.log.Timber as L
 
@@ -96,6 +97,7 @@ constructor(
     private val webDavSettings: WebDavSettings,
     private val localDoujinStore: LocalDoujinStore,
     private val pendingPaid: PendingPaidStore,
+    private val manualOverrides: ManualOverrideStore,
     private val cloud139Client: Cloud139Client,
     private val cloud139PersonalNewWriter: Cloud139PersonalNewWriter,
     private val smbClient: SmbClient,
@@ -105,12 +107,14 @@ constructor(
         webDavSettings: WebDavSettings,
         localDoujinStore: LocalDoujinStore,
         pendingPaid: PendingPaidStore,
+        manualOverrides: ManualOverrideStore,
         cloud139Client: Cloud139Client,
         cloud139PersonalNewWriter: Cloud139PersonalNewWriter,
     ) : this(
         webDavSettings = webDavSettings,
         localDoujinStore = localDoujinStore,
         pendingPaid = pendingPaid,
+        manualOverrides = manualOverrides,
         cloud139Client = cloud139Client,
         cloud139PersonalNewWriter = cloud139PersonalNewWriter,
         smbClient = SmbClient(webDavSettings, registerAsGlobal = false),
@@ -309,7 +313,11 @@ constructor(
         }
         remoteMap.remove("raw_api")
         remoteMap.remove("circle_works")
-        return localDoujinStore.put(album, DlsiteRecord.encode(remoteMap))
+        val merged = localDoujinStore.put(album, DlsiteRecord.encode(remoteMap))
+        // 云盘底稿带新字段（editionIds/seriesWorks 等）合并进本地索引后，系列签名可能没变，
+        // 必须显式让 SeriesIndex 重算，否则要重启 App 才看得到新的系列关联。
+        SeriesResolver.invalidateCache()
+        return merged
     }
 
     private suspend fun fetchAtResult(root: String): RemoteFetchResult {
@@ -441,6 +449,7 @@ constructor(
         val meta = parseDoujinJson(text)
         album.doujinMeta = meta
         album.doujinStamp = null
+        SeriesResolver.invalidateCache()
         log("已写回 $dirName/$FILE_NAME")
         writeCover(dir, merged, log)?.let { onCoverReady(it) }
         return meta
@@ -491,6 +500,7 @@ constructor(
             return null
         }
         log("已保存到本地资料库")
+        SeriesResolver.invalidateCache()
         return meta
     }
 
@@ -520,115 +530,195 @@ constructor(
     }
 
     /**
-     * 手动录入实付金额与购入日期。`paid_jpy`、`purchase_date` 与 `manual_fields` 都在 [DlsiteRecord] 的受保护键里，之后无论手机还是
-     * PC 重抓，合并时都会原样留下， 所以补一次资料不会把手填的钱冲掉。
+     * 手动录入实付金额与购入日期。手改只落 [ManualOverrideStore]（本地立即生效），
+     * 云盘母本由后台尽力回写，失败入队、绝不阻断本次保存。
      *
      * @param paidJpy 实付金额；null 或非正数表示清除这条记录（回到按原价估算）。
      * @param purchaseDate 购入日期（`yyyy-MM-dd`）；null 或空白表示清除（含清除实付时一并清掉）。
      */
     suspend fun updatePaid(album: Album, paidJpy: Int?, purchaseDate: String? = null): PaidUpdate =
-        writePaid(album, paidJpy, purchaseDate, queue = true)
+        writeManualOverride(
+            album,
+            paidJpy = paidJpy?.takeIf { it > 0 },
+            purchaseDate = purchaseDate?.trim().orEmpty(),
+            // 金额与日期成对提交，两者都要标记覆盖——日期传空代表用户主动清空，不能漏标，
+            // 否则 Overlay 不会盖掉底稿里的旧日期，云盘同步后旧值复活。
+            fields = setOf(ManualOverrideStore.FIELD_PAID, ManualOverrideStore.FIELD_DATE),
+        )
 
     /**
-     * 更新或清除人工指定的所属系列（`series_override`）。直写本地轻量化索引并刷新内存缓存。
+     * 更新或清除人工指定的所属系列（`series_override`）。与金额一样落 Overlay 后后台回写。
      *
      * @param seriesOverride 非空字符串表示手动指定系列名；null 或空白表示清除手动覆盖。
      */
-    suspend fun updateSeriesOverride(album: Album, seriesOverride: String?): PaidUpdate {
-        val record =
-            when (val read = readRecord(album)) {
-                RecordRead.Missing -> LinkedHashMap()
-                is RecordRead.Found -> read.record.toMutableMap()
-                RecordRead.Unavailable -> return PaidUpdate.Unreachable
+    suspend fun updateSeriesOverride(album: Album, seriesOverride: String?): PaidUpdate =
+        writeManualOverride(
+            album,
+            seriesOverride = seriesOverride?.trim().orEmpty(),
+            fields = setOf(ManualOverrideStore.FIELD_SERIES),
+        )
+
+    /**
+     * 写手改 Overlay 的唯一入口。三个参数都是"本次要设的值"（可为空表示清空），[fields] 指明
+     * 本次改了哪几个字段——未改的字段沿用既有 Overlay，不被清掉。
+     *
+     * 本地 Overlay 一定先落盘并刷新内存，UI 立刻看到结果；云盘回写是后台尽力而为：
+     * - 本地专辑 / 只读源（139 无写凭据、夸克）：只留本地 Overlay + 备份，不尝试回写。
+     * - 可写 WebDAV：后台读云盘最新底稿 → 合并三字段 → 原地 PUT；失败入 [PendingPaidStore] 待补写。
+     */
+    private fun writeManualOverride(
+        album: Album,
+        paidJpy: Int? = null,
+        purchaseDate: String = "",
+        seriesOverride: String = "",
+        fields: Set<String>,
+    ): PaidUpdate {
+        val folder = localDoujinStore.folderKey(album) ?: PendingPaidStore.folderOf(album)
+        if (folder.isNullOrBlank()) {
+            return PaidUpdate.Rejected
+        }
+        val productId =
+            (album as? WebDavAlbum)?.doujinMeta?.productId.orEmpty().ifBlank {
+                (PendingPaidStore.folderOf(album) ?: folder)
+                    .let { RjCodeExtractor.extractFromText(it) }
+                    .orEmpty()
             }
-        val manual =
-            (record["manual_fields"] as? List<*>).orEmpty().map { it.toString() }.toMutableSet()
-        val clean = seriesOverride?.trim().orEmpty()
-        if (clean.isEmpty()) {
-            record.remove("series_override")
-            manual.remove("series_override")
-        } else {
-            record["series_override"] = clean
-            manual.add("series_override")
+        val prev = manualOverrides.find(folder, productId)
+        val mergedPaid = if (ManualOverrideStore.FIELD_PAID in fields) paidJpy else prev?.paidJpy
+        val mergedDate =
+            if (ManualOverrideStore.FIELD_DATE in fields) purchaseDate else prev?.purchaseDate.orEmpty()
+        val mergedSeries =
+            if (ManualOverrideStore.FIELD_SERIES in fields) seriesOverride else prev?.seriesOverride.orEmpty()
+        val mergedFields = prev?.fields.orEmpty() + fields
+        manualOverrides.put(album, folder, mergedPaid, mergedDate, mergedSeries, mergedFields)
+
+        // 内存立即刷新：已有云盘底稿时同步更新 doujinMeta，无底稿时不写假空壳（由 DoujinAggregator.metaOf 动态合成）。
+        // 三字段已原子落盘到 manual_overrides.ndjson 并由 metaOf 动态叠加，无需触发全库 webdav_library.json 重写。
+        if (album is WebDavAlbum && album.doujinMeta != null) {
+            DoujinAggregator.metaOf(album)?.let { album.doujinMeta = it }
         }
-        if (manual.isEmpty()) {
-            record.remove("manual_fields")
-        } else {
-            record["manual_fields"] = manual.toList()
+        SeriesResolver.invalidateCache()
+
+        // 回写云盘：仅可写源后台异步尝试，失败入待补写队列；本地专辑/只读源/压缩包只留 Overlay + 备份，不挂待同步。
+        if (album is WebDavAlbum && folderWritable(album)) {
+            scheduleOverrideWriteBack(album)
         }
-        return writeRecord(album, DlsiteRecord.encode(record))
+        val shown = DoujinAggregator.metaOf(album)
+            ?: return PaidUpdate.Rejected // 连最小底稿都造不出来（定位不到作品号），无法展示
+        return PaidUpdate.Saved(shown)
+    }
+
+    /** 可写源：标准 WebDAV / SMB / 有写凭据的 139；夸克、无凭据 139 与压缩包只读，不尝试回写。 */
+    private fun folderWritable(album: WebDavAlbum): Boolean {
+        val rawUri = album.songs.firstOrNull()?.uri?.toString() ?: return false
+        if (ZipUrl.isZipUrl(rawUri)) {
+            // 压缩包专辑无对应独立可写 dlsite.json 路径，手改留本地 Overlay + 备份即可
+            return false
+        }
+        return when {
+            QuarkUrl.isQuarkUrl(rawUri) -> false
+            Cloud139Url.isCloud139Url(rawUri) -> webDavSettings.hasCloud139WriteCredential
+            SmbUrl.isSmbUrl(rawUri) -> true
+            else ->
+                rawUri.startsWith("http://", ignoreCase = true) ||
+                    rawUri.startsWith("https://", ignoreCase = true)
+        }
+    }
+
+    /** 可写源回写失败时入待补写队列，等云盘恢复后由 [flushPendingPaid] 重试；Overlay 本身已是本地权威。 */
+    private fun queueOverrideFallback(album: WebDavAlbum, folder: String, productId: String) {
+        if (folder.isBlank()) {
+            return
+        }
+        val overlay = manualOverrides.find(folder, productId) ?: return
+        val amount = if (ManualOverrideStore.FIELD_PAID in overlay.fields) overlay.paidJpy ?: 0 else 0
+        pendingPaid.note(folder, productId, amount, overlay.purchaseDate.ifBlank { null })
+        scheduleFlush()
+    }
+
+    /** 后台把三字段覆盖回写云盘母本；成功即清掉待补写队列对应条目。 */
+    private fun scheduleOverrideWriteBack(album: WebDavAlbum) {
+        scope.launch {
+            val folder = localDoujinStore.folderKey(album) ?: PendingPaidStore.folderOf(album)
+            when (writeOverrideBack(album)) {
+                WriteOutcome.OK -> {
+                    folder?.let { pendingPaid.remove(it) }
+                    PendingPaidStore.folderOf(album)?.let { pendingPaid.remove(it) }
+                }
+                WriteOutcome.UNREACHABLE,
+                WriteOutcome.AUTH_EXPIRED,
+                WriteOutcome.REJECTED,
+                ->
+                    if (!folder.isNullOrBlank()) {
+                        queueOverrideFallback(
+                            album,
+                            folder,
+                            album.doujinMeta?.productId.orEmpty().ifBlank {
+                                manualOverrides.find(folder, null)?.productId.orEmpty()
+                            },
+                        )
+                    }
+            }
+        }
     }
 
     /**
-     * [queue] 为真时，云盘连不上就把金额先存在手机上（见 [PendingPaidStore]），
-     * 补写时（[flushPendingPaid]）必须为假，否则一次失败又入队、循环不出去。
+     * 读云盘最新 `dlsite.json` → 按 Overlay 覆盖三字段 → 原地 PUT 回同一路径。
+     * 与 [writeBack] 一样绝不新建文件：移动云盘里同名新建会落成带时间戳的副本，端上永远读旧的。
+     * 严禁删除 `raw_api` / `circle_works` 等 PC 母本独有大块。
      */
-    private suspend fun writePaid(
-        album: Album,
-        paidJpy: Int?,
-        purchaseDate: String?,
-        queue: Boolean,
-    ): PaidUpdate {
-        val record =
-            when (val read = readRecord(album)) {
-                RecordRead.Missing -> LinkedHashMap()
-                is RecordRead.Found -> read.record.toMutableMap()
-                // 读不到旧记录就别写：dlsite.json 里还有 PC 端抓来的几十个字段，
-                // 拿空记录去覆盖等于把它们全删了，只能留下一个金额。
-                RecordRead.Unavailable ->
-                    return queueUnreachable(album, paidJpy, purchaseDate, queue)
+    private suspend fun writeOverrideBack(album: WebDavAlbum): WriteOutcome {
+        val dir = metadataRootUrl(album) ?: return WriteOutcome.REJECTED
+        val url = "$dir/$FILE_NAME"
+        val (status, body) = readText(url) ?: return WriteOutcome.UNREACHABLE
+        val remoteMap =
+            when {
+                status in 200..299 -> {
+                    val parsed =
+                        (runCatching { NdJson.parseTyped(body.orEmpty()) }.getOrNull() as? Map<*, *>)
+                            ?: return WriteOutcome.REJECTED
+                    parsed.entries.associate { it.key.toString() to it.value }.toMutableMap()
+                }
+                // 云盘原本无 dlsite.json 时绝不新建残缺空壳，手改字段留在本机 Overlay 与备份中即可
+                status == 404 -> return WriteOutcome.OK
+                else -> return WriteOutcome.UNREACHABLE
             }
+        val folder = localDoujinStore.folderKey(album) ?: PendingPaidStore.folderOf(album) ?: return WriteOutcome.REJECTED
+        val overlay = manualOverrides.find(folder, remoteMap["product_id"]?.toString()) ?: return WriteOutcome.OK
         val manual =
-            (record["manual_fields"] as? List<*>).orEmpty().map { it.toString() }.toMutableSet()
-        if (paidJpy == null || paidJpy <= 0) {
-            record.remove("paid_jpy")
-            manual.remove("paid_jpy")
-        } else {
-            record["paid_jpy"] = paidJpy
-            manual.add("paid_jpy")
+            (remoteMap["manual_fields"] as? List<*>).orEmpty().map { it.toString() }.toMutableSet()
+
+        if (ManualOverrideStore.FIELD_PAID in overlay.fields) {
+            val paid = overlay.paidJpy
+            if (paid == null || paid <= 0) {
+                remoteMap.remove("paid_jpy")
+                manual.remove("paid_jpy")
+            } else {
+                // 保持与 PC 母本一致的整型字段，绝不序列化成字符串
+                remoteMap["paid_jpy"] = paid
+                manual.add("paid_jpy")
+            }
         }
-        val date = purchaseDate?.trim().orEmpty()
-        if (date.isEmpty()) {
-            record.remove("purchase_date")
-            manual.remove("purchase_date")
-        } else {
-            record["purchase_date"] = date
-            manual.add("purchase_date")
+        fun applyString(field: String, key: String, value: String) {
+            if (field !in overlay.fields) return
+            if (value.isBlank()) {
+                remoteMap.remove(key)
+                manual.remove(key)
+            } else {
+                remoteMap[key] = value
+                manual.add(key)
+            }
         }
-        // 空数组和「没有这个键」对 PC 的合并是同一个意思，不留下无用的空壳
-        if (manual.isEmpty()) {
-            record.remove("manual_fields")
-        } else {
-            record["manual_fields"] = manual.toList()
-        }
-        return when (val written = writeRecord(album, DlsiteRecord.encode(record))) {
-            PaidUpdate.Unreachable -> queueUnreachable(album, paidJpy, purchaseDate, queue)
-            else -> written
-        }
+        applyString(ManualOverrideStore.FIELD_DATE, "purchase_date", overlay.purchaseDate)
+        applyString(ManualOverrideStore.FIELD_SERIES, "series_override", overlay.seriesOverride)
+        if (manual.isEmpty()) remoteMap.remove("manual_fields") else remoteMap["manual_fields"] = manual.toList()
+        return putText(url, DlsiteRecord.encode(remoteMap))
     }
 
-    private fun queueUnreachable(
-        album: Album,
-        paidJpy: Int?,
-        purchaseDate: String?,
-        queue: Boolean,
-    ): PaidUpdate {
-        // 本地专辑本来就走 App 私有索引，入队没有意义
-        val folder = PendingPaidStore.folderOf(album)
-        if (!queue || album !is WebDavAlbum || folder == null) {
-            return PaidUpdate.Unreachable
-        }
-        val productId = (album.doujinMeta ?: readCachedMeta(album))?.productId.orEmpty()
-        pendingPaid.note(folder, productId, paidJpy?.coerceAtLeast(0) ?: 0, purchaseDate)
-        L.d("Cloud storage unreachable, queued paid amount for %s", folder)
-        scheduleFlush()
-        return PaidUpdate.Queued
-    }
-
-    /** 缓存里的元数据（本轮还没从云盘读过文件时用它取作品号）。 */
-    private fun readCachedMeta(album: Album): DoujinMeta? = (album as? WebDavAlbum)?.doujinMeta
-
-    /** 把待补写的金额按顺序补写回云盘：读到的旧记录仍然是「读 → 合并 → 原地 PUT 同一路径」， 不会新建文件。遇到连不上立刻停（后面的也一样写不进），剩下的留给下一轮。 */
+    /**
+     * 云盘恢复后把待补写队列里的手改 Overlay 回写母本：读云盘最新底稿 → 合并三字段 → 原地 PUT。
+     * 不新建文件，遇到连不上立刻停，剩下的留给下一轮。返回本轮成功清掉的条数供 UI 刷新。
+     */
     suspend fun flushPendingPaid(albums: Collection<Album>): Int {
         if (pendingPaid.isEmpty) {
             return 0
@@ -638,34 +728,71 @@ constructor(
             val album =
                 albums.firstOrNull { candidate ->
                     candidate is WebDavAlbum &&
-                        PendingPaidStore.folderOf(candidate).let { folder ->
-                            folder != null &&
-                                (folder == pending.folder ||
-                                    (pending.productId.isNotBlank() &&
-                                        candidate.doujinMeta
-                                            ?.productId
-                                            .equals(pending.productId, ignoreCase = true)))
-                        }
+                        (localDoujinStore.folderKey(candidate) == pending.folder ||
+                            PendingPaidStore.folderOf(candidate) == pending.folder ||
+                            (pending.productId.isNotBlank() &&
+                                candidate.doujinMeta
+                                    ?.productId
+                                    .equals(pending.productId, ignoreCase = true)))
                 } as? WebDavAlbum
             if (album == null) {
                 // 专辑不在当前曲库里（被删了/还没同步到缓存），留着等下次
                 continue
             }
-            when (val result = writePaid(album, pending.paidJpy, pending.date, queue = false)) {
-                is PaidUpdate.Saved -> {
+            // 升级兼容：旧版把待补写金额存在 pending_paid.ndjson，新版改用 manual_overrides.ndjson。
+            // 若条目还没对应的 Overlay，先用 pending 的金额/日期补建一份，再走正常回写。
+            // 否则 writeOverrideBack 找不到 Overlay 会返回假的 OK，pending 被当成补写成功清掉，
+            // 钱既没写进云盘、也不在本地显示——这是真正的数据丢失。
+            // folder 用与 writeOverrideBack 完全相同的算法，保证补建后 find 能命中。
+            val overrideFolder =
+                localDoujinStore.folderKey(album) ?: PendingPaidStore.folderOf(album)
+            if (overrideFolder != null &&
+                manualOverrides.find(overrideFolder, pending.productId) == null
+            ) {
+                val fields =
+                    buildSet {
+                        // pending 存在本身就代表用户改过金额，必须标记；
+                        // amount=0 → paidJpy=null + 标记，正好表示「主动清空、盖掉底稿」。
+                        add(ManualOverrideStore.FIELD_PAID)
+                        if (pending.date.isNotBlank()) {
+                            add(ManualOverrideStore.FIELD_DATE)
+                        }
+                    }
+                manualOverrides.put(
+                    album = album,
+                    folder = overrideFolder,
+                    paidJpy = pending.paidJpy,
+                    purchaseDate = pending.date,
+                    seriesOverride = "",
+                    fields = fields,
+                )
+                if (album.doujinMeta != null) {
+                    DoujinAggregator.metaOf(album)?.let { album.doujinMeta = it }
+                }
+                L.d("Migrated legacy pending paid for %s into manual override", overrideFolder)
+            }
+            if (!folderWritable(album)) {
+                // 只读源已在 Overlay 落盘，清理历史残留队列避免界面永久显示「待同步」
+                pendingPaid.remove(pending.folder)
+                continue
+            }
+            when (writeOverrideBack(album)) {
+                WriteOutcome.OK -> {
                     pendingPaid.remove(pending.folder)
-                    album.doujinMeta = result.meta
+                    if (album.doujinMeta != null) {
+                        DoujinAggregator.metaOf(album)?.let { album.doujinMeta = it }
+                    }
                     saved++
                 }
-                PaidUpdate.Unreachable -> return saved
+                WriteOutcome.UNREACHABLE -> return saved
                 else -> {
-                    // 鉴权失败之类，重试也没用，留着等用户处理或下次启动
-                    L.w("Pending paid amount for %s rejected", pending.folder)
+                    // 鉴权失败/只读之类，重试也没用，留着等用户处理或下次启动
+                    L.w("Pending manual override for %s rejected", pending.folder)
                 }
             }
         }
         if (saved > 0) {
-            L.d("Flushed %d pending paid amounts", saved)
+            L.d("Flushed %d pending manual overrides", saved)
         }
         return saved
     }
@@ -752,6 +879,7 @@ constructor(
         }
         val meta = fetch(album) ?: return false
         target.doujinMeta = meta
+        SeriesResolver.invalidateCache()
         return true
     }
 
@@ -842,6 +970,9 @@ constructor(
                 }
                 L.d("Doujin metadata filled for ${filled.get()}/${pending.size} albums")
                 if (filled.get() > 0) {
+                    // syncAlbum 的多条分支直接替换 album.doujinMeta 而不经过 loadInto，
+                    // 批量回填结束时统一失效一次，覆盖这些分支。
+                    SeriesResolver.invalidateCache()
                     onSaved(filled.get())
                 }
             }

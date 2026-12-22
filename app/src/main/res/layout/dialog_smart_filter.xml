@@ -13,7 +13,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingHorizontal="22dp"
+        android:paddingHorizontal="@dimen/token_space_xl"
         android:paddingTop="20dp"
         android:paddingBottom="18dp">
 
@@ -428,7 +428,7 @@
                 android:layout_height="40dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                android:paddingHorizontal="22dp"
+                android:paddingHorizontal="@dimen/token_space_xl"
                 android:text="@string/lbl_apply"
                 android:textSize="13sp"
                 app:cornerRadius="999dp" />

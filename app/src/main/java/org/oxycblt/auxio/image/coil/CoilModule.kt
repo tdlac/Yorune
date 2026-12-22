@@ -21,6 +21,7 @@ package org.oxycblt.auxio.image.coil
 
 import android.content.Context
 import coil3.ImageLoader
+import coil3.memory.MemoryCache
 import coil3.request.CachePolicy
 import coil3.request.transitionFactory
 import dagger.Module
@@ -61,9 +62,19 @@ class CoilModule {
                 add(stackKeyer)
                 add(stackFetcherFactory)
             }
+            // 固定 64 MB 内存缓存上限，避免开启 android:largeHeap 后 Coil 默认按 25% 堆膨胀
+            .memoryCache {
+                MemoryCache.Builder()
+                    .maxSizeBytes(COIL_MEMORY_CACHE_MAX_BYTES)
+                    .build()
+            }
             // Use our own crossfade with error drawable support
             .transitionFactory(ErrorCrossfadeTransitionFactory())
             // Not downloading anything, so no disk-caching
             .diskCachePolicy(CachePolicy.DISABLED)
             .build()
+
+    private companion object {
+        const val COIL_MEMORY_CACHE_MAX_BYTES = 64L * 1024 * 1024
+    }
 }

@@ -24,15 +24,18 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="#80000000"
+            android:fadingEdgeLength="16dp"
+            android:fillViewport="true"
+            android:requiresFadingEdge="horizontal"
             android:scrollbars="none">
 
             <LinearLayout
                 android:id="@+id/image_viewer_bottom_bar"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_gravity="center_horizontal"
                 android:gravity="center"
                 android:orientation="horizontal"
+                android:paddingHorizontal="8dp"
                 android:paddingTop="4dp"
                 android:paddingBottom="4dp">
 
@@ -41,9 +44,13 @@
                     style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="10dp"
+                    android:singleLine="true"
                     android:text="@string/lbl_save_image"
                     android:textColor="@android:color/white"
                     app:icon="@drawable/ic_save_24"
+                    app:iconPadding="4dp"
                     app:iconTint="@android:color/white" />
 
                 <com.google.android.material.button.MaterialButton
@@ -51,9 +58,13 @@
                     style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="10dp"
+                    android:singleLine="true"
                     android:text="@string/lbl_share_image"
                     android:textColor="@android:color/white"
                     app:icon="@drawable/ic_share_24"
+                    app:iconPadding="4dp"
                     app:iconTint="@android:color/white" />
 
                 <com.google.android.material.button.MaterialButton
@@ -61,10 +72,14 @@
                     style="@style/Widget.Material3.Button.TextButton"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="10dp"
+                    android:singleLine="true"
                     android:text="@string/lbl_set_as_cover"
                     android:textColor="@android:color/white"
                     android:visibility="gone"
                     app:icon="@drawable/ic_image_24"
+                    app:iconPadding="4dp"
                     app:iconTint="@android:color/white" />
 
             </LinearLayout>

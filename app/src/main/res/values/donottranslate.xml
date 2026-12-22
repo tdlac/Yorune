@@ -24,7 +24,9 @@
     <string name="sup_bkkellyh">bkkellyh - $500!</string>
     <string name="sup_gruntstumper">gruntstumper - $100</string>
 
-    <!-- Open-source Play/Pause morph paths from alexjlockwood/adp-delightful-details (18x18 viewport) -->
-    <string name="path_morph_play" translatable="false">M9,5 L9,5 L9,13 L4,13 L9,5 M9,5 L9,5 L14,13 L9,13 L9,5</string>
-    <string name="path_morph_pause" translatable="false">M6,5 L8,5 L8,13 L6,13 L6,5 M10,5 L12,5 L12,13 L10,13 L10,5</string>
+    <!-- Rounded Play/Pause morph paths, topology-aligned with ShapeShifter (Apache 2.0, alexjlockwood)
+         from this app's own Material rounded icons (ic_play_arrow_rounded_24 / ic_pause_rounded_24).
+         24x24 viewport, rounded C curves, 18 matching commands each. Endpoints match the static icons. -->
+    <string name="path_morph_play" translatable="false">M 8 17.18 C 8 17.97 8.87 18.45 9.54 18.02 L 17.68 12.84 C 18.3 12.45 18.3 11.55 17.68 11.15 L 9.54 5.98 C 8.87 5.55 8 6.03 8 6.82 C 8 6.82 8 6.82 8 6.82 L 8 10.273 C 8 11.424 8 12.576 8 13.727 L 8 17.18 M 16 12 L 16 12 C 16 12 16 12 16 12 C 16 12 16 12 16 12 L 16 12 C 16 12 16 12 16 12 C 16 12 16 12 16 12 L 16 12</string>
+    <string name="path_morph_pause" translatable="false">M 8 19 C 9.1 19 10 18.1 10 17 L 10 12.84 C 10 12.277 10 11.713 10 11.15 L 10 7 C 10 5.9 9.1 5 8 5 C 6.9 5 6 5.9 6 7 L 6 17 C 6 18.1 6.9 19 8 19 L 8 19 M 14 7 L 14 17 C 14 18.1 14.9 19 16 19 C 17.1 19 18 18.1 18 17 L 18 7 C 18 5.9 17.1 5 16 5 C 14.9 5 14 5.9 14 7 L 14 7</string>
 </resources>

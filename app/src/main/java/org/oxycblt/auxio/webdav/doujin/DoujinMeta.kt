@@ -37,7 +37,11 @@ data class DoujinSection(val kind: DoujinSectionKind, val heading: String, val t
  * @param name The name as the model read it; 简繁/异体 spellings of one person are already merged.
  * @param description Simplified-Chinese introduction, empty when the material had nothing to say.
  */
-data class DoujinCharacter(val name: String, val description: String)
+data class DoujinCharacter(
+    val name: String,
+    val description: String,
+    val aliases: List<String> = emptyList(),
+)
 
 /**
  * One work DLsite lists under the same series as [DoujinMeta]. It may or may not be in the library;
@@ -374,7 +378,7 @@ fun splitCvNames(entries: List<String>): List<String> =
         .flatMap { CV_NAME_SPLIT.split(it) }
         .map { it.trim() }
         .filter { it.isNotEmpty() }
-        .distinct()
+        .distinctBy { personIdentityKey(it).ifEmpty { it } }
 
 private val TRANSLATION_CIRCLE_MARKERS = listOf("大家一起来翻译", "みんなで翻訳")
 
@@ -407,6 +411,28 @@ internal fun foldCjkVariants(value: String): String =
         }
     }
 
+/**
+ * 人名的唯一身份键：全角标点折叠、去除所有空白（含全角空格）、繁体/异体字折叠、小写。
+ *
+ * 一个人物在不同作品里常被写成不同形态——「高畠 雷斗」与「高畠雷斗」、「小宫 郁」与
+ * 「小宮 郁」——它们是同一个人。所有把人名当身份使用的地方（展示去重、搜索、CV 匹配、
+ * 跨作品关联）都必须走这同一个键，否则同一个人物会在曲库里裂成多份。展示时仍保留原始写法，
+ * 只有比较/分组才用这个键。
+ */
+private val PERSON_ID_CACHE = java.util.concurrent.ConcurrentHashMap<String, String>()
+private val CIRCLE_KEY_CACHE = java.util.concurrent.ConcurrentHashMap<String, String>()
+private const val NORM_CACHE_LIMIT = 30000
+
+internal fun personIdentityKey(value: String): String {
+    if (value.isEmpty()) return ""
+    PERSON_ID_CACHE[value]?.let { return it }
+    val computed = foldCjkVariants(normalizeCircleKey(value))
+    if (PERSON_ID_CACHE.size < NORM_CACHE_LIMIT) {
+        PERSON_ID_CACHE[value] = computed
+    }
+    return computed
+}
+
 private const val CJK_VARIANT_PAIRS =
     "宮宫瀬濑瀨濑戸户戶户觀观観观陽阳葉叶籠笼蒼苍櫻樱桜樱澤泽沢泽黒黑橋桥蓮莲邊边辺边島岛嶋岛濱浜浜浜廣广広广龍龙竜龙" +
         "齊齐斉齐齋斋斎斋亞亚亜亚優优眞真國国學学淺浅瀧滝滝滝涼凉陸陆誠诚樹树輝辉聖圣藍蓝響响颯飒駿骏凜凛遙遥暁晓曉晓" +
@@ -438,17 +464,36 @@ private val CJK_VARIANT_MAP: Map<Char, Char> by lazy {
  * library -- a rule that also folded full width latin would split 4 of them into their own group.
  */
 fun normalizeCircleKey(name: String): String {
-    var text = name
-    for ((from, to) in PUNCT_FOLD) {
-        text = text.replace(from, to)
-    }
-    return buildString(text.length) {
-        for (c in text) {
-            if (!c.isWhitespace()) {
-                append(c.lowercaseChar())
+    if (name.isEmpty()) return ""
+    CIRCLE_KEY_CACHE[name]?.let { return it }
+    val computed =
+        buildString(name.length) {
+            for (i in name.indices) {
+                val raw = name[i]
+                if (raw.isWhitespace()) continue
+                val folded =
+                    when (raw) {
+                        '：' -> ':'
+                        '，' -> ','
+                        '！' -> '!'
+                        '？' -> '?'
+                        '’',
+                        '‘' -> '\''
+                        '“',
+                        '”' -> '"'
+                        '（' -> '('
+                        '）' -> ')'
+                        '【' -> '['
+                        '】' -> ']'
+                        else -> raw.lowercaseChar()
+                    }
+                append(folded)
             }
         }
+    if (CIRCLE_KEY_CACHE.size < NORM_CACHE_LIMIT) {
+        CIRCLE_KEY_CACHE[name] = computed
     }
+    return computed
 }
 
 private val PUNCT_FOLD =
@@ -634,27 +679,19 @@ private fun editionIdsFrom(json: Map<String, Any?>): List<String> {
     val ids = LinkedHashSet<String>()
     for (entry in json.list("language_editions")) {
         when (entry) {
-            is String -> entry.trim().uppercase().takeIf { it.isNotEmpty() }?.let { ids.add(it) }
+            is String -> SeriesRosterCache.normalizeWorkId(entry)?.let { ids.add(it) }
             is Map<*, *> -> {
-                val id =
-                    ((entry["workno"] as? String) ?: (entry["product_id"] as? String))
-                        .orEmpty()
-                        .trim()
-                        .uppercase()
-                if (id.isNotEmpty()) ids.add(id)
+                val raw = (entry["workno"] as? String) ?: (entry["product_id"] as? String)
+                SeriesRosterCache.normalizeWorkId(raw)?.let { ids.add(it) }
             }
         }
     }
     val trans = json["translation_info"] as? Map<*, *>
     if (trans != null) {
-        (trans["original_workno"] as? String)?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }?.let {
-            ids.add(it)
-        }
-        (trans["parent_workno"] as? String)?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }?.let {
-            ids.add(it)
-        }
+        SeriesRosterCache.normalizeWorkId(trans["original_workno"] as? String)?.let { ids.add(it) }
+        SeriesRosterCache.normalizeWorkId(trans["parent_workno"] as? String)?.let { ids.add(it) }
         (trans["child_worknos"] as? List<*>)?.forEach { child ->
-            (child as? String)?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }?.let { ids.add(it) }
+            SeriesRosterCache.normalizeWorkId(child as? String)?.let { ids.add(it) }
         }
     }
     return ids.toList()
@@ -673,9 +710,17 @@ private fun charactersFrom(json: Map<String, Any?>): List<DoujinCharacter> =
             if (name.isEmpty()) {
                 return@mapNotNull null
             }
+            val aliases =
+                (character["aliases"] as? List<*>)
+                    ?.filterIsInstance<String>()
+                    ?.map { it.trim() }
+                    ?.filter { it.isNotEmpty() }
+                    ?.distinctBy { personIdentityKey(it).ifEmpty { it } }
+                    .orEmpty()
             DoujinCharacter(
                 name = name,
                 description = (character["description"] as? String).orEmpty().trim(),
+                aliases = aliases,
             )
         }
         .distinctBy { normalizeCircleKey(it.name) }
@@ -721,8 +766,7 @@ private fun seriesWorksFrom(json: Map<String, Any?>): List<DoujinSeriesWork> =
                 editionIds =
                     (work["edition_ids"] as? List<*>)
                         ?.filterIsInstance<String>()
-                        ?.map { it.trim().uppercase() }
-                        ?.filter { it.isNotBlank() }
+                        ?.mapNotNull { SeriesRosterCache.normalizeWorkId(it) }
                         ?.distinct()
                         .orEmpty(),
             )
@@ -905,7 +949,15 @@ internal fun encodeDoujinMeta(meta: DoujinMeta): String {
             djField(
                 "ch",
                 meta.characters.joinToString(prefix = "[", postfix = "]") { character ->
-                    "[${NdJson.quote(character.name)},${NdJson.quote(character.description)}]"
+                    if (character.aliases.isEmpty()) {
+                        "[${NdJson.quote(character.name)},${NdJson.quote(character.description)}]"
+                    } else {
+                        val aliasesJson =
+                            character.aliases.joinToString(prefix = "[", postfix = "]") {
+                                NdJson.quote(it)
+                            }
+                        "[${NdJson.quote(character.name)},${NdJson.quote(character.description)},$aliasesJson]"
+                    }
                 },
             )
         )
@@ -1001,9 +1053,17 @@ private fun decodeCharacters(value: Any?): List<DoujinCharacter> {
             if (name.isEmpty()) {
                 return@mapNotNull null
             }
+            val aliases =
+                (row.getOrNull(2) as? List<*>)
+                    ?.filterIsInstance<String>()
+                    ?.map { it.trim() }
+                    ?.filter { it.isNotEmpty() }
+                    ?.distinctBy { personIdentityKey(it).ifEmpty { it } }
+                    .orEmpty()
             DoujinCharacter(
                 name = name,
                 description = (row.getOrNull(1) as? String).orEmpty().trim(),
+                aliases = aliases,
             )
         }
         .distinctBy { normalizeCircleKey(it.name) }

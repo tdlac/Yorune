@@ -40,6 +40,11 @@
             app:title="@string/set_clear_residue" />
 
         <Preference
+            app:key="@string/set_key_clear_zip_cache"
+            app:summary="@string/set_clear_zip_cache_desc_empty"
+            app:title="@string/set_clear_zip_cache" />
+
+        <Preference
             app:key="@string/set_key_low_space"
             app:isPreferenceVisible="false"
             app:selectable="false"

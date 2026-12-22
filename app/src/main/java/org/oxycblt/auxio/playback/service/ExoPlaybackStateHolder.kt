@@ -29,16 +29,20 @@ import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSourceException
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer
+import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.BaseRenderer
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
+import androidx.media3.exoplayer.mediacodec.MediaCodecAdapter
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.MediaSource
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -91,7 +95,7 @@ class ExoPlaybackStateHolder(
     private val persistenceRepository: PersistenceRepository,
     private val playbackSettings: PlaybackSettings,
     private val commandFactory: PlaybackCommand.Factory,
-    private val replayGainProcessor: ReplayGainAudioProcessor,
+    private val replayGainProcessors: List<ReplayGainAudioProcessor>,
     private val musicRepository: MusicRepository,
     private val imageSettings: ImageSettings,
     private val lyricRepository: LyricRepository,
@@ -163,7 +167,7 @@ class ExoPlaybackStateHolder(
         playbackManager.registerStateHolder(this)
         musicRepository.addUpdateListener(this)
         player.addListener(this)
-        replayGainProcessor.attach()
+        replayGainProcessors.forEach { it.attach() }
         equalizerController.attach(player.audioSessionId)
         player.setPlaybackSpeed(playbackSettings.playbackSpeed)
         playbackSettings.registerListener(this)
@@ -242,7 +246,7 @@ class ExoPlaybackStateHolder(
         playbackManager.unregisterStateHolder(this)
         musicRepository.removeUpdateListener(this)
         player.removeListener(this)
-        replayGainProcessor.release()
+        replayGainProcessors.forEach { it.release() }
         equalizerController.release()
         imageSettings.unregisterListener(this)
         playbackSettings.unregisterListener(this)
@@ -1265,12 +1269,63 @@ class ExoPlaybackStateHolder(
         private val audioClipStore: org.oxycblt.auxio.playback.clip.AudioClipStore,
     ) {
         fun create(): ExoPlaybackStateHolder {
-            // Only specify Android standard MediaCodec audio renderer
+            // Probe bundled FFmpeg native decoder safely. On future 16 KB page-size devices
+            // that reject 4 KB-aligned .so libs, FfmpegLibrary.isAvailable() returns false instead
+            // of crashing, so we gracefully fall back to the system MediaCodecAudioRenderer.
+            val ffmpegAvailable =
+                runCatching { FfmpegLibrary.isAvailable() }
+                    .onFailure { L.w(it, "Bundled FFmpeg audio decoder unavailable; falling back to system MediaCodec") }
+                    .getOrDefault(false)
+
+            val flacAwareCodecSelector =
+                MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+                    val decoders =
+                        MediaCodecSelector.DEFAULT.getDecoderInfos(
+                            mimeType,
+                            requiresSecureDecoder,
+                            requiresTunnelingDecoder,
+                        )
+                    if (mimeType.equals(MimeTypes.AUDIO_FLAC, ignoreCase = true)) {
+                        val filtered =
+                            if (ffmpegAvailable) {
+                                decoders.filterNot { info ->
+                                    info.name.equals("OMX.qti.audio.decoder.flac", ignoreCase = true)
+                                }
+                            } else {
+                                decoders
+                            }
+                        filtered.sortedBy { info ->
+                            when {
+                                info.name.equals("OMX.qti.audio.decoder.flac", ignoreCase = true) ->
+                                    2
+                                info.name.startsWith("OMX.google.", ignoreCase = true) ||
+                                    info.name.startsWith("c2.android.", ignoreCase = true) -> 0
+                                else -> 1
+                            }
+                        }
+                    } else {
+                        decoders
+                    }
+                }
+
+            // Give each audio renderer its own ReplayGainAudioProcessor instance because
+            // BaseAudioProcessor holds mutable format/buffer state that must not be shared
+            // across concurrent AudioSinks during cross-renderer transitions (e.g. MP3 -> FLAC).
+            val ffmpegReplayGain =
+                if (ffmpegAvailable) {
+                    ReplayGainAudioProcessor(playbackManager, playbackSettings)
+                } else {
+                    null
+                }
+
             val audioRenderer = RenderersFactory { handler, _, audioListener, _, _ ->
-                arrayOf<BaseRenderer>(
+                val renderers = ArrayList<BaseRenderer>(2)
+                renderers.add(
                     MediaCodecAudioRenderer(
                         context,
-                        MediaCodecSelector.DEFAULT,
+                        MediaCodecAdapter.Factory.DEFAULT,
+                        flacAwareCodecSelector,
+                        /* enableDecoderFallback= */ true,
                         handler,
                         audioListener,
                         DefaultAudioSink.Builder(context)
@@ -1278,6 +1333,18 @@ class ExoPlaybackStateHolder(
                             .build(),
                     )
                 )
+                if (ffmpegReplayGain != null) {
+                    renderers.add(
+                        FfmpegAudioRenderer(
+                            handler,
+                            audioListener,
+                            DefaultAudioSink.Builder(context)
+                                .setAudioProcessors(arrayOf(ffmpegReplayGain))
+                                .build(),
+                        )
+                    )
+                }
+                renderers.toTypedArray()
             }
 
             // A session id is assigned up front so the equalizer can bind before the first track
@@ -1288,8 +1355,21 @@ class ExoPlaybackStateHolder(
                     }
                     .getOrDefault(0)
 
+            // 缩短音频流起播/Seek 缓冲门槛（Media3 默认 2500ms/5000ms），加速云盘高码率 FLAC/WAV 起播，
+            // 同时保持 15s~60s 的长时播放缓冲窗口确保弱网不断流。
+            val loadControl =
+                androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(
+                        /* minBufferMs= */ 15_000,
+                        /* maxBufferMs= */ 60_000,
+                        /* bufferForPlaybackMs= */ 750,
+                        /* bufferForPlaybackAfterRebufferMs= */ 1_500,
+                    )
+                    .build()
+
             val exoPlayer =
                 ExoPlayer.Builder(context, audioRenderer)
+                    .setLoadControl(loadControl)
                     .setMediaSourceFactory(mediaSourceFactory)
                     // Enable automatic WakeLock support
                     .setWakeMode(C.WAKE_MODE_LOCAL)
@@ -1315,7 +1395,7 @@ class ExoPlaybackStateHolder(
                 persistenceRepository,
                 playbackSettings,
                 commandFactory,
-                replayGainProcessor,
+                listOfNotNull(replayGainProcessor, ffmpegReplayGain),
                 musicRepository,
                 imageSettings,
                 lyricRepository,

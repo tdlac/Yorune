@@ -25,6 +25,11 @@ android {
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
+        // 仅保留主流手机/平板 ARM ABI，剔除 FFmpeg 扩展带入的 x86/x86_64 模拟器库（约省 3 MB）
+        ndk {
+            abiFilters "arm64-v8a", "armeabi-v7a"
+        }
+
         // 仅保留英文及本项目实际已翻译的 59 种语言，剔除第三方库注入的未翻译冷门语言
         resourceConfigurations += [
             "en",
@@ -180,12 +185,16 @@ dependencies {
     // --- THIRD PARTY ---
 
     // 官方发布的 Media3 播放与 Session 核心库
-    implementation "androidx.media3:media3-exoplayer:1.3.1"
-    implementation "androidx.media3:media3-ui:1.3.1"
-    implementation "androidx.media3:media3-common:1.3.1"
+    // 1.5.0 起与 Jellyfin FFmpeg 软解版本对齐，且其 libffmpegJNI.so 按 16KB ELF 对齐：
+    // 1.3.1+2 的 so 是 4KB 对齐，在 Android 15+ 16KB 页面设备上会触发系统兼容性警告并使软解失效。
+    implementation "androidx.media3:media3-exoplayer:1.5.0"
+    implementation "androidx.media3:media3-ui:1.5.0"
+    implementation "androidx.media3:media3-common:1.5.0"
+    // 预编译 Media3 FFmpeg 音频软解（修复老机高通 OMX.qti.audio.decoder.flac 缓冲不足跳曲，并增强 FLAC/ALAC/WMA 兼容）
+    implementation "org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1"
 
     // 网络与缓存支持（WebDAV 流播放与 LRU 缓存）
-    implementation "androidx.media3:media3-datasource-okhttp:1.3.1"
+    implementation "androidx.media3:media3-datasource-okhttp:1.5.0"
     implementation "com.squareup.okhttp3:okhttp:4.12.0"
 
     // 局域网 SMB / NAS 直连（SMB 2.0.2 - 3.1.1），排除庞大的 BouncyCastle（由 AndroidSmbSecurityProvider 接管）

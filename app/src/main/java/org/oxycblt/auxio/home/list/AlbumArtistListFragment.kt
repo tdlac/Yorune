@@ -36,7 +36,6 @@ import org.oxycblt.auxio.music.MusicRepository
 import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.navigateSafe
-import org.oxycblt.auxio.util.responsiveGridSpan
 import org.oxycblt.musikr.Artist
 
 @AndroidEntryPoint
@@ -53,7 +52,7 @@ class AlbumArtistListFragment : ViewBindingFragment<FragmentHomeListBinding>() {
     override fun onBindingCreated(binding: FragmentHomeListBinding, savedInstanceState: Bundle?) {
         super.onBindingCreated(binding, savedInstanceState)
 
-        val initialSpan = requireContext().responsiveGridSpan(homeModel.albumArtistGridSpan.value)
+        val initialSpan = homeModel.albumArtistGridSpan.value.coerceIn(1, 6)
         albumArtistAdapter =
             AlbumArtistAdapter(
                 initialSpan,
@@ -88,13 +87,17 @@ class AlbumArtistListFragment : ViewBindingFragment<FragmentHomeListBinding>() {
     }
 
     private fun updateGridSpan(baseSpan: Int) {
-        val span = requireContext().responsiveGridSpan(baseSpan)
+        val span = baseSpan.coerceIn(1, 6)
         val recyclerView = requireBinding().homeRecycler
         val currentLayoutManager = recyclerView.layoutManager as? GridLayoutManager
-        if (currentLayoutManager == null || currentLayoutManager.spanCount != span) {
+        // Keep the same layout manager so the scroll position survives a column-count change.
+        if (currentLayoutManager == null) {
             recyclerView.layoutManager = GridLayoutManager(requireContext(), span)
+        } else if (currentLayoutManager.spanCount != span) {
+            currentLayoutManager.spanCount = span
         }
         albumArtistAdapter.setSpanCount(span)
+        recyclerView.requestLayout()
     }
 
     private fun updateAlbumArtists(artists: List<Artist>) {

@@ -30,7 +30,9 @@ import androidx.recyclerview.widget.RecyclerView
 import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.ItemHomeModuleBinding
 import org.oxycblt.auxio.home.discover.DiscoverAlbumCardAdapter
+import org.oxycblt.auxio.list.ListSettings
 import org.oxycblt.auxio.review.ReviewStore
+import org.oxycblt.auxio.util.defaultGridSpan
 import org.oxycblt.musikr.Album
 
 /**
@@ -46,13 +48,19 @@ class HomeModuleAdapter(
     private val interactive: Boolean = true,
 ) : ListAdapter<HomeModuleUiModel, HomeModuleAdapter.ViewHolder>(DIFF) {
     private val innerScrollStates = HashMap<String, Parcelable>()
-    // Grid modules remain card grids even when the album library itself uses list mode.
-    private var gridSpan = gridSpan.coerceIn(MIN_GRID_SPAN, MAX_GRID_SPAN)
+    // 跨模块共享 ViewHolder 回收池，避免发现页首屏多行横向模块重复 inflate 卡片导致掉帧
+    private val carouselPool =
+        RecyclerView.RecycledViewPool().apply { setMaxRecycledViews(0, 24) }
+    private val gridPool =
+        RecyclerView.RecycledViewPool().apply { setMaxRecycledViews(0, 24) }
+    // Keep the raw request: 1 means "list" in the album library, but Discover grid modules should
+    // fall back to the screen-size default rather than degrade to a hard-coded 2 columns.
+    private var requestedGridSpan = gridSpan.coerceIn(1, MAX_GRID_SPAN)
 
     fun setGridSpan(span: Int) {
-        val coerced = span.coerceIn(MIN_GRID_SPAN, MAX_GRID_SPAN)
-        if (gridSpan != coerced) {
-            gridSpan = coerced
+        val coerced = span.coerceIn(1, MAX_GRID_SPAN)
+        if (requestedGridSpan != coerced) {
+            requestedGridSpan = coerced
             notifyItemRangeChanged(0, itemCount)
         }
     }
@@ -66,20 +74,19 @@ class HomeModuleAdapter(
             onRetry,
             interactive,
             innerScrollStates,
+            carouselPool,
+            gridPool,
         )
 
-    override fun onBindViewHolder(holder: ViewHolder, position: Int) =
-        holder.bind(
-            getItem(position),
-            holder.itemView.context.let { ctx ->
-                val widthDp = ctx.resources.configuration.screenWidthDp
-                if (widthDp >= 600) {
-                    maxOf(gridSpan, ((gridSpan * (widthDp / 380f)).toInt()).coerceIn(gridSpan, 7))
-                } else {
-                    gridSpan
-                }
-            },
-        )
+    override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+        val effectiveSpan =
+            if (requestedGridSpan <= 1) {
+                holder.itemView.context.defaultGridSpan(ListSettings.DEFAULT_ALBUM_GRID_SPAN)
+            } else {
+                requestedGridSpan
+            }.coerceIn(MIN_GRID_SPAN, MAX_GRID_SPAN)
+        holder.bind(getItem(position), effectiveSpan)
+    }
 
     class ViewHolder(
         private val binding: ItemHomeModuleBinding,
@@ -89,6 +96,8 @@ class HomeModuleAdapter(
         private val onRetry: () -> Unit,
         private val interactive: Boolean,
         private val innerScrollStates: MutableMap<String, Parcelable>,
+        private val carouselPool: RecyclerView.RecycledViewPool,
+        private val gridPool: RecyclerView.RecycledViewPool,
     ) : RecyclerView.ViewHolder(binding.root) {
         private var currentId: String? = null
         private var currentPresentation: ModulePresentation? = null
@@ -135,42 +144,54 @@ class HomeModuleAdapter(
                         binding.moduleRecycler.paddingBottom,
                     )
                     // Recreate only when presentation or span changes, preserving rating-only
-                    // state.
+                    // state and reusing ViewHolders from the shared pool.
                     if (layoutChanged) {
+                        binding.moduleRecycler.setRecycledViewPool(if (grid) gridPool else carouselPool)
                         binding.moduleRecycler.layoutManager =
                             if (grid) {
-                                GridLayoutManager(binding.moduleRecycler.context, gridSpan)
+                                GridLayoutManager(binding.moduleRecycler.context, gridSpan).apply {
+                                    initialPrefetchItemCount = gridSpan * 2
+                                }
                             } else {
                                 LinearLayoutManager(
                                     binding.moduleRecycler.context,
                                     RecyclerView.HORIZONTAL,
                                     false,
-                                )
+                                ).apply {
+                                    initialPrefetchItemCount = 6
+                                }
                             }
                         currentPresentation = module.presentation
                         currentGridSpan = if (grid) gridSpan else 0
                     }
-                    // A fresh adapter binds the rating snapshot carried by the UiModel, so a score
-                    // change is reflected even when the album list itself did not change.
-                    binding.moduleRecycler.adapter =
-                        if (grid) {
-                            HomeModuleGridAdapter(
-                                module.ratings,
-                                gridSpan,
-                                interactive,
-                                onAlbumClick,
-                            )
-                        } else {
-                            DiscoverAlbumCardAdapter(
-                                reviewStore,
-                                ratings = module.ratings,
-                                interactive = interactive,
-                                onClick = onAlbumClick,
-                            )
-                        }
-                    when (val adapter = binding.moduleRecycler.adapter) {
-                        is HomeModuleGridAdapter -> adapter.submitList(module.albums)
-                        is DiscoverAlbumCardAdapter -> adapter.submitList(module.albums)
+                    // 复用已有 Adapter（仅更新评分快照与列表 diff），避免每次刷新整排销毁重绘 ViewHolder
+                    val existingAdapter = binding.moduleRecycler.adapter
+                    if (grid) {
+                        val gridAdapter =
+                            if (!layoutChanged && existingAdapter is HomeModuleGridAdapter) {
+                                existingAdapter.also { it.updateRatings(module.ratings) }
+                            } else {
+                                HomeModuleGridAdapter(
+                                    module.ratings,
+                                    gridSpan,
+                                    interactive,
+                                    onAlbumClick,
+                                ).also { binding.moduleRecycler.adapter = it }
+                            }
+                        gridAdapter.submitList(module.albums)
+                    } else {
+                        val carouselAdapter =
+                            if (!layoutChanged && existingAdapter is DiscoverAlbumCardAdapter) {
+                                existingAdapter.also { it.updateRatings(module.ratings) }
+                            } else {
+                                DiscoverAlbumCardAdapter(
+                                    reviewStore,
+                                    ratings = module.ratings,
+                                    interactive = interactive,
+                                    onClick = onAlbumClick,
+                                ).also { binding.moduleRecycler.adapter = it }
+                            }
+                        carouselAdapter.submitList(module.albums)
                     }
                     binding.moduleRecycler.layoutManager?.let { layout ->
                         val saved = innerScrollStates[module.id]

@@ -20,6 +20,7 @@
 package org.oxycblt.auxio.home
 
 import android.annotation.SuppressLint
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.MenuItem
@@ -109,6 +110,13 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
     override fun onBindingCreated(binding: FragmentHomeBinding, savedInstanceState: Bundle?) {
         super.onBindingCreated(binding, savedInstanceState)
 
+        // Rotation or a multi-window resize may reveal a different remembered column count. Sync
+        // it before the pager creates its tab fragments so they bind the correct span immediately.
+        homeModel.syncGridSpansForConfig(
+            resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE,
+            resources.configuration.screenWidthDp,
+        )
+
         // Have to set up the permission launcher before the view is shown
         storagePermissionLauncher =
             registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -162,11 +170,9 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
             // listener with a non-consuming listener.
             setOnApplyWindowInsetsListener { _, insets -> insets }
 
-            // We know that there will only be a fixed amount of tabs, so we manually set this
-            // limit to the maximum amount possible. This will prevent the tab ripple from
-            // bugging out due to dynamically inflating each fragment, at the cost of slower
-            // debug UI performance.
-            offscreenPageLimit = Tab.MAX_SEQUENCE_IDX + 1
+            // 仅预加载相邻 1 页，避免冷启动首帧一口气 inflate 全部 7 个 Tab Fragment 并在曲库到达时
+            // 引发多页同时 Diff/布局导致 1s+ 主线程卡顿。
+            offscreenPageLimit = 1
 
             dampen()
         }

@@ -122,6 +122,7 @@ import org.oxycblt.auxio.webdav.doujin.SeriesOrder
 import org.oxycblt.auxio.webdav.doujin.SeriesResolver
 import org.oxycblt.auxio.webdav.doujin.SeriesRosterCache
 import org.oxycblt.auxio.webdav.doujin.normalizeCircleKey
+import org.oxycblt.auxio.webdav.doujin.personIdentityKey
 import org.oxycblt.auxio.webdav.zip.RemoteZipReader
 import org.oxycblt.auxio.webdav.zip.ZipPasswordStore
 import org.oxycblt.auxio.webdav.zip.ZipUrl
@@ -168,6 +169,7 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
     /** 点进嵌套压缩包（DEFLATE/加密内层 ZIP）时按需展开出的虚拟音轨缓存。 */
     private val expandedNestedZipSongs = LinkedHashMap<String, List<Song>>()
     private var zipDurationProbeJob: kotlinx.coroutines.Job? = null
+    private var relatedWorksJob: kotlinx.coroutines.Job? = null
     private val zipMetadataParser by lazy { org.oxycblt.auxio.webdav.WebDavMetadataParser() }
     private val folderBackCallback =
         object : OnBackPressedCallback(false) {
@@ -541,6 +543,8 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
     override fun onDestroyBinding(binding: FragmentDetailBinding) {
         zipDurationProbeJob?.cancel()
         zipDurationProbeJob = null
+        relatedWorksJob?.cancel()
+        relatedWorksJob = null
         binding.detailRecycler.removeOnScrollListener(stickyTabsScrollListener)
         tabSwipeListener?.let(binding.detailRecycler::removeOnItemTouchListener)
         tabSwipeListener = null
@@ -614,7 +618,15 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
                                 remoteZipReader.removePassword(outerUrl)
                                 showZipUnlockDialog(outerUrl) { onRealClick(item) }
                             } else {
-                                context?.showToast(R.string.err_zip_open_failed)
+                                val fmtErr =
+                                    err as? org.oxycblt.auxio.webdav.zip.ZipFormatNotSupportedException
+                                        ?: err.cause
+                                            as? org.oxycblt.auxio.webdav.zip.ZipFormatNotSupportedException
+                                if (fmtErr?.message != null) {
+                                    context?.showToast(fmtErr.message!!)
+                                } else {
+                                    context?.showToast(R.string.err_zip_open_failed)
+                                }
                             }
                             return@launch
                         }
@@ -1135,7 +1147,7 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
         val content = requireNotNull(albumContent)
         val card = requireBinding().doujinCard
         val meta = DoujinAggregator.metaOf(album)
-        val names = meta?.albumCharacterNames.orEmpty()
+        val names = meta?.albumCharacterDisplayNames.orEmpty()
         val hasCharacters = names.isNotEmpty()
         content.albumCharacterLabel.isVisible = hasCharacters
         content.albumCharacterName.isVisible = hasCharacters
@@ -1301,7 +1313,7 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
             content.detailName.text = meta.title
         }
         // 人物名比作品全名短得多，放在工具栏里不再被省略号截断，也更贴合人物页
-        val toolbarTitle = names.joinToString("・").ifBlank { meta.title }
+        val toolbarTitle = meta.albumCharacterNames.joinToString("・").ifBlank { meta.title }
         if (toolbarTitle.isNotBlank()) {
             requireBinding().detailNormalToolbar.title = toolbarTitle
         }
@@ -1473,7 +1485,7 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
                 .flatMap { CV_NAME_SPLIT.split(it) }
                 .map { it.trim() }
                 .filter { it.isNotBlank() }
-                .distinct()
+                .distinctBy { personIdentityKey(it) }
         cv.isVisible = names.isNotEmpty()
         if (names.isEmpty()) {
             cv.text = null
@@ -1516,13 +1528,184 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
         updateCastRowVisibility()
     }
 
+    private data class ResolvedOfficialWork(
+        val work: DoujinSeriesWork,
+        val local: Pair<Album, DoujinMeta>?,
+        val dedupKey: String,
+        val allIds: Set<String>,
+    )
+
+    private sealed interface RelatedCardItem {
+        data class Official(val resolved: ResolvedOfficialWork) : RelatedCardItem
+
+        data class Local(
+            val album: Album,
+            val meta: DoujinMeta,
+            val isCurrent: Boolean,
+        ) : RelatedCardItem
+    }
+
+    private inner class RelatedWorkShelfAdapter(
+        private val items: List<RelatedCardItem>,
+        private val cardWidthPx: Int,
+        private val marginEndPx: Int,
+    ) : RecyclerView.Adapter<RelatedWorkShelfAdapter.CardViewHolder>() {
+
+        private val badgeBgColor = android.graphics.Color.argb(184, 20, 20, 24)
+        private val badgeRadius = 999f * resources.displayMetrics.density
+
+        inner class CardViewHolder(val binding: ItemDetailAlbumCardBinding) :
+            RecyclerView.ViewHolder(binding.root)
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): CardViewHolder {
+            val binding = ItemDetailAlbumCardBinding.inflate(layoutInflater, parent, false)
+            binding.root.layoutParams =
+                RecyclerView.LayoutParams(cardWidthPx, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                    marginEnd = marginEndPx
+                }
+            binding.root.isFocusable = true
+            return CardViewHolder(binding)
+        }
+
+        override fun getItemCount(): Int = items.size
+
+        override fun onBindViewHolder(holder: CardViewHolder, position: Int) {
+            val card = holder.binding
+            val context = card.root.context
+            when (val item = items[position]) {
+                is RelatedCardItem.Official -> {
+                    val work = item.resolved.work
+                    val local = item.resolved.local
+                    val title = local?.second?.title?.ifBlank { work.title } ?: work.title
+                    if (local != null) {
+                        card.albumCover.alpha = 1f
+                        card.albumCover.bind(local.first)
+                        card.albumCoverBadge.isVisible = false
+                    } else {
+                        card.albumCover.alpha = 0.78f
+                        card.albumCover.bindRemoteCover(
+                            work.coverUrl,
+                            getString(R.string.desc_album_cover, title.ifBlank { work.productId }),
+                        )
+                        card.albumCoverBadge.isVisible = true
+                        card.albumCoverBadge.text = getString(R.string.lbl_album_not_in_library)
+                        if (card.albumCoverBadge.background == null) {
+                            card.albumCoverBadge.background =
+                                android.graphics.drawable.GradientDrawable().apply {
+                                    setColor(badgeBgColor)
+                                    cornerRadius = badgeRadius
+                                }
+                        }
+                    }
+                    card.albumTitle.text = title.ifBlank { work.productId }
+                    card.albumArtist.text =
+                        SortBasis.displayStoreDate(local?.second?.releaseDate ?: work.releaseDate)
+                    card.albumSubArtist.isVisible = true
+                    card.albumSubArtist.text =
+                        if (local != null) {
+                            local.second.productId.ifBlank { work.productId }
+                        } else {
+                            "${work.productId} · ${getString(R.string.lbl_album_not_in_library)}"
+                        }
+                    card.root.setOnClickListener {
+                        if (local != null) {
+                            detailModel.showAlbum(local.first)
+                        } else {
+                            openDlsiteWork(work.productId)
+                        }
+                    }
+                }
+                is RelatedCardItem.Local -> {
+                    card.albumCover.alpha = 1f
+                    card.albumCoverBadge.isVisible = false
+                    card.albumCover.bind(item.album)
+                    card.albumTitle.text =
+                        item.meta.title.ifBlank { item.album.name.resolve(context) }
+                    card.albumArtist.text = SortBasis.displayStoreDate(item.meta.releaseDate)
+                    card.albumSubArtist.isVisible = true
+                    card.albumSubArtist.text =
+                        if (item.isCurrent) {
+                            "${getString(R.string.lbl_album_current_work)} · ${item.meta.productId}"
+                        } else item.meta.productId
+                    card.root.setOnClickListener { detailModel.showAlbum(item.album) }
+                }
+            }
+        }
+    }
+
+    private val relatedWorksViewPool =
+        RecyclerView.RecycledViewPool().apply { setMaxRecycledViews(0, 12) }
+
+    private fun createRelatedShelfRecyclerView(items: List<RelatedCardItem>): RecyclerView {
+        val context = requireContext()
+        val density = resources.displayMetrics.density
+        val cardWidthPx = (152 * density).toInt()
+        val marginEndPx = (6 * density).toInt()
+        return RecyclerView(context).apply {
+            layoutManager =
+                LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false).apply {
+                    initialPrefetchItemCount = 4
+                }
+            setRecycledViewPool(relatedWorksViewPool)
+            isHorizontalScrollBarEnabled = false
+            isNestedScrollingEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            itemAnimator = null
+            adapter = RelatedWorkShelfAdapter(items, cardWidthPx, marginEndPx)
+            layoutParams =
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                )
+        }
+    }
+
+    private data class RelatedWorksPrepared(
+        val seriesIndex: org.oxycblt.auxio.webdav.doujin.SeriesIndex,
+        val resolvedSeries: org.oxycblt.auxio.webdav.doujin.ResolvedAlbumSeries?,
+        val albums: List<Pair<Album, DoujinMeta>>,
+        val relations: AlbumWorkRelations,
+        val officialSeriesId: String,
+        val hasFreshOfficialCache: Boolean,
+        val mergedOfficialSeriesWorks: List<DoujinSeriesWork>,
+        val officialWorks: List<ResolvedOfficialWork>,
+        val officialIds: Set<String>,
+    )
+
     private fun bindRelatedWorks(album: Album, meta: DoujinMeta?) {
+        relatedWorksJob?.cancel()
+        relatedWorksJob = null
         val content = requireNotNull(albumContent)
         content.albumRelatedWorks.removeAllViews()
         content.albumRelatedWorks.isVisible = false
         content.albumSeries.isVisible = false
         if (meta == null) return
-        val libraryAlbums = (listOf(album) + musicRepository.library?.albums.orEmpty()).distinctBy { it.uid }
+        val repoAlbums = musicRepository.library?.albums
+        relatedWorksJob =
+            viewLifecycleOwner.lifecycleScope.launch {
+                val prepared =
+                    withContext(Dispatchers.Default) {
+                        computeRelatedWorks(album, meta, repoAlbums)
+                    }
+                if (!isAdded || albumContent == null || detailModel.currentAlbum.value?.uid != album.uid) {
+                    return@launch
+                }
+                renderRelatedWorks(album, meta, prepared)
+            }
+    }
+
+    private fun computeRelatedWorks(
+        album: Album,
+        meta: DoujinMeta,
+        repoAlbums: Collection<Album>?,
+    ): RelatedWorksPrepared {
+        // 尽量直接传 library.albums 原集合，保证 100% 命中 SeriesResolver 全库缓存且免去列表拷贝
+        val libraryAlbums: Collection<Album> =
+            when {
+                repoAlbums == null || repoAlbums.isEmpty() -> listOf(album)
+                repoAlbums.any { it.uid == album.uid } -> repoAlbums
+                else -> (listOf(album) + repoAlbums).distinctBy { it.uid }
+            }
         val seriesIndex = SeriesResolver.resolveIndex(libraryAlbums)
         val resolvedSeries = seriesIndex.seriesOf(album)
         val albums =
@@ -1614,22 +1797,19 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
             return null
         }
 
-        // 过滤掉当前作品自身及其其他语言版本、过滤未入库的重复外语译制版，
-        // 并对官方系列中同一部作品的多语言条目严格去重（优先按精确 editionIds 与已入库版本归并，1 作品 = 1 卡片）。
-        data class ResolvedOfficialWork(
-            val work: DoujinSeriesWork,
-            val local: Pair<Album, DoujinMeta>?,
-            val dedupKey: String,
-            val allIds: Set<String>,
-        )
         val officialSeriesId =
             (resolvedSeries?.officialSeriesId?.ifBlank { null } ?: meta.seriesId).trim().uppercase()
+        val hasFreshOfficialCache =
+            officialSeriesId.isEmpty() || seriesRosterCache.hasFreshCache(officialSeriesId)
         val mergedOfficialSeriesWorks =
             if (officialSeriesId.isNotEmpty()) {
                 seriesRosterCache.mergeWorks(officialSeriesId, meta.seriesWorks)
             } else {
                 meta.seriesWorks
             }
+        val nonCompilationCount =
+            mergedOfficialSeriesWorks.count { !SeriesRosterCache.isCompilationBundleTitle(it.title) } +
+                if (!SeriesRosterCache.isCompilationBundleTitle(meta.title)) 1 else 0
         val officialCandidates =
             mergedOfficialSeriesWorks.mapNotNull { work ->
                 val allIds = workAllIds(work)
@@ -1655,6 +1835,14 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
                 if (local == null && SeriesResolver.isForeignEditionTitle(work.title)) {
                     return@mapNotNull null
                 }
+                // 系列已有 ≥2 部常规单卷时，未入库的合集/总集篇/套装包不作为杂乱未入库卡重复展示（已入库仍正常显示）
+                if (
+                    local == null &&
+                        nonCompilationCount >= 2 &&
+                        SeriesRosterCache.isCompilationBundleTitle(work.title)
+                ) {
+                    return@mapNotNull null
+                }
                 val dedupKey =
                     when {
                         local != null -> "uid:${local.first.uid}"
@@ -1666,15 +1854,40 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
                 ResolvedOfficialWork(work, local, dedupKey, allIds.toSet())
             }
         val deduplicatedOfficial = LinkedHashMap<String, ResolvedOfficialWork>()
+        fun mergeOfficialCollision(
+            existing: ResolvedOfficialWork,
+            incoming: ResolvedOfficialWork,
+        ): ResolvedOfficialWork {
+            val mergedIds = existing.allIds + incoming.allIds
+            val mergedEditions =
+                (existing.work.editionIds + incoming.work.editionIds + mergedIds).distinct()
+            val winner =
+                when {
+                    existing.local == null && incoming.local != null -> incoming
+                    existing.local != null && incoming.local == null -> existing
+                    existing.local == null &&
+                        incoming.local == null &&
+                        SeriesRosterCache.isBetterCanonicalWork(incoming.work, existing.work) ->
+                        incoming
+                    else -> existing
+                }
+            val loser = if (winner === incoming) existing else incoming
+            val mergedWork =
+                winner.work.copy(
+                    title = winner.work.title.ifBlank { loser.work.title },
+                    releaseDate = winner.work.releaseDate.ifBlank { loser.work.releaseDate },
+                    coverUrl = winner.work.coverUrl.ifBlank { loser.work.coverUrl },
+                    editionIds = mergedEditions,
+                )
+            return winner.copy(work = mergedWork, allIds = mergedIds)
+        }
         for (item in officialCandidates) {
             val prev = deduplicatedOfficial[item.dedupKey]
             if (prev != null) {
-                if (prev.local == null && item.local != null) {
-                    deduplicatedOfficial[item.dedupKey] = item
-                }
+                deduplicatedOfficial[item.dedupKey] = mergeOfficialCollision(prev, item)
                 continue
             }
-            // 按精确 editionIds 集合重叠去重，其次才按模糊标题兜底去重（优先保留已入库）
+            // 按精确 editionIds 集合重叠去重，其次才按模糊标题兜底去重（已入库优先，同为未入库时日文原版优先）
             val matchedKey =
                 deduplicatedOfficial.entries
                     .firstOrNull { (_, existing) ->
@@ -1684,9 +1897,7 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
                     ?.key
             if (matchedKey != null) {
                 val existing = deduplicatedOfficial.getValue(matchedKey)
-                if (existing.local == null && item.local != null) {
-                    deduplicatedOfficial[matchedKey] = item
-                }
+                deduplicatedOfficial[matchedKey] = mergeOfficialCollision(existing, item)
             } else {
                 deduplicatedOfficial[item.dedupKey] = item
             }
@@ -1699,6 +1910,46 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
                         .orEmpty()
                 seriesOrderKey(item.work.title, localDate.ifBlank { item.work.releaseDate })
             }
+        val officialIds =
+            buildSet {
+                if (officialWorks.isNotEmpty()) {
+                    add(meta.productId)
+                }
+                for (item in officialWorks) {
+                    add(item.work.productId)
+                    item.local?.second?.productId?.let { add(it) }
+                }
+            }
+        return RelatedWorksPrepared(
+            seriesIndex = seriesIndex,
+            resolvedSeries = resolvedSeries,
+            albums = albums,
+            relations = relations,
+            officialSeriesId = officialSeriesId,
+            hasFreshOfficialCache = hasFreshOfficialCache,
+            mergedOfficialSeriesWorks = mergedOfficialSeriesWorks,
+            officialWorks = officialWorks,
+            officialIds = officialIds,
+        )
+    }
+
+    private fun renderRelatedWorks(
+        album: Album,
+        meta: DoujinMeta,
+        prepared: RelatedWorksPrepared,
+    ) {
+        val content = albumContent ?: return
+        content.albumRelatedWorks.removeAllViews()
+        content.albumRelatedWorks.isVisible = false
+        val seriesIndex = prepared.seriesIndex
+        val resolvedSeries = prepared.resolvedSeries
+        val albums = prepared.albums
+        val relations = prepared.relations
+        val officialSeriesId = prepared.officialSeriesId
+        val hasFreshOfficialCache = prepared.hasFreshOfficialCache
+        val mergedOfficialSeriesWorks = prepared.mergedOfficialSeriesWorks
+        val officialWorks = prepared.officialWorks
+        val officialIds = prepared.officialIds
 
         val seriesTitle = resolvedSeries?.name?.ifBlank { null } ?: meta.effectiveSeriesName
         if (seriesTitle.isNotBlank()) {
@@ -1727,16 +1978,6 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
                 true
             }
         }
-        val officialIds =
-            buildSet {
-                if (officialWorks.isNotEmpty()) {
-                    add(meta.productId)
-                }
-                for (item in officialWorks) {
-                    add(item.work.productId)
-                    item.local?.second?.productId?.let { add(it) }
-                }
-            }
 
         /** A drama series is one long listen; letting it play through beats tapping each work. */
         fun addSeriesPlayAction(shelf: LinearLayout, seriesAlbums: List<Album>) {
@@ -1904,8 +2145,12 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
                                     }
                                     is SeriesRosterCache.RefreshResult.UpToDate -> {
                                         ctx.showToast(R.string.msg_series_up_to_date)
-                                        isEnabled = true
-                                        text = getString(R.string.action_series_check_update)
+                                        if (detailModel.currentAlbum.value?.uid == album.uid) {
+                                            bindRelatedWorks(album, DoujinAggregator.metaOf(album))
+                                        } else {
+                                            isEnabled = true
+                                            text = getString(R.string.action_series_check_update)
+                                        }
                                     }
                                     SeriesRosterCache.RefreshResult.Cooldown -> {
                                         ctx.showToast(R.string.msg_series_check_cooldown)
@@ -1939,7 +2184,13 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
                             com.google.android.material.R.attr.colorOnSurfaceVariant
                         )
                     )
-                    setText(R.string.lbl_album_official_series_evidence)
+                    setText(
+                        if (hasFreshOfficialCache) {
+                            R.string.lbl_album_official_series_evidence
+                        } else {
+                            R.string.lbl_album_official_series_evidence_uncached
+                        }
+                    )
                     setPadding(0, 0, 0, spacing)
                 }
             )
@@ -1948,63 +2199,8 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
                 shelf,
                 listOf(album) + works.mapNotNull { it.local?.first },
             )
-            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-            val badgeBgColor = android.graphics.Color.argb(184, 20, 20, 24)
-            val badgeRadius = 999f * resources.displayMetrics.density
-            for (item in works) {
-                val work = item.work
-                val local = item.local
-                val card = ItemDetailAlbumCardBinding.inflate(layoutInflater, row, false)
-                card.root.layoutParams =
-                    LinearLayout.LayoutParams(
-                            (152 * resources.displayMetrics.density).toInt(),
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                        )
-                        .apply { marginEnd = spacing / 2 }
-                val title = local?.second?.title?.ifBlank { work.title } ?: work.title
-                if (local != null) {
-                    card.albumCover.alpha = 1f
-                    card.albumCover.bind(local.first)
-                    card.albumCoverBadge.isVisible = false
-                } else {
-                    card.albumCover.alpha = 0.78f
-                    card.albumCover.bindRemoteCover(
-                        work.coverUrl,
-                        getString(R.string.desc_album_cover, title.ifBlank { work.productId }),
-                    )
-                    card.albumCoverBadge.isVisible = true
-                    card.albumCoverBadge.text = getString(R.string.lbl_album_not_in_library)
-                    card.albumCoverBadge.background =
-                        android.graphics.drawable.GradientDrawable().apply {
-                            setColor(badgeBgColor)
-                            cornerRadius = badgeRadius
-                        }
-                }
-                card.albumTitle.text = title.ifBlank { work.productId }
-                card.albumArtist.text =
-                    SortBasis.displayStoreDate(local?.second?.releaseDate ?: work.releaseDate)
-                card.albumSubArtist.isVisible = true
-                card.albumSubArtist.text =
-                    if (local != null) {
-                        local.second.productId.ifBlank { work.productId }
-                    } else {
-                        "${work.productId} · ${getString(R.string.lbl_album_not_in_library)}"
-                    }
-                card.root.isFocusable = true
-                card.root.setOnClickListener {
-                    if (local != null) {
-                        detailModel.showAlbum(local.first)
-                    } else {
-                        openDlsiteWork(work.productId)
-                    }
-                }
-                row.addView(card.root)
-            }
             shelf.addView(
-                HorizontalScrollView(context).apply {
-                    isHorizontalScrollBarEnabled = false
-                    addView(row)
-                }
+                createRelatedShelfRecyclerView(works.map { RelatedCardItem.Official(it) })
             )
             content.albumRelatedWorks.addView(shelf)
             content.albumRelatedWorks.isVisible = true
@@ -2064,32 +2260,16 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
             if (playSeries) {
                 addSeriesPlayAction(shelf, shown.map { it.first })
             }
-            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
-            for ((related, relatedMeta) in shown) {
-                val card = ItemDetailAlbumCardBinding.inflate(layoutInflater, row, false)
-                card.root.layoutParams =
-                    LinearLayout.LayoutParams(
-                            (152 * resources.displayMetrics.density).toInt(),
-                            ViewGroup.LayoutParams.WRAP_CONTENT,
-                        )
-                        .apply { marginEnd = spacing / 2 }
-                card.albumCover.bind(related)
-                card.albumTitle.text = relatedMeta.title.ifBlank { related.name.resolve(context) }
-                card.albumArtist.text = SortBasis.displayStoreDate(relatedMeta.releaseDate)
-                card.albumSubArtist.isVisible = true
-                card.albumSubArtist.text =
-                    if (relatedMeta.productId == meta.productId) {
-                        "${getString(R.string.lbl_album_current_work)} · ${relatedMeta.productId}"
-                    } else relatedMeta.productId
-                card.root.isFocusable = true
-                card.root.setOnClickListener { detailModel.showAlbum(related) }
-                row.addView(card.root)
-            }
             shelf.addView(
-                HorizontalScrollView(context).apply {
-                    isHorizontalScrollBarEnabled = false
-                    addView(row)
-                }
+                createRelatedShelfRecyclerView(
+                    shown.map { (related, relatedMeta) ->
+                        RelatedCardItem.Local(
+                            album = related,
+                            meta = relatedMeta,
+                            isCurrent = relatedMeta.productId == meta.productId,
+                        )
+                    }
+                )
             )
             content.albumRelatedWorks.addView(shelf)
             content.albumRelatedWorks.isVisible = true
@@ -2137,7 +2317,8 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
                         force = false,
                     )
                 if (
-                    res is SeriesRosterCache.RefreshResult.Updated &&
+                    (res is SeriesRosterCache.RefreshResult.Updated ||
+                        res is SeriesRosterCache.RefreshResult.UpToDate) &&
                         detailModel.currentAlbum.value?.uid == album.uid
                 ) {
                     bindRelatedWorks(album, DoujinAggregator.metaOf(album))
@@ -2158,8 +2339,13 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
 
     private fun showSeriesDialog(album: Album) {
         val meta = DoujinAggregator.metaOf(album) ?: return
-        val libraryAlbums =
-            (listOf(album) + musicRepository.library?.albums.orEmpty()).distinctBy { it.uid }
+        val repoAlbums = musicRepository.library?.albums
+        val libraryAlbums: Collection<Album> =
+            when {
+                repoAlbums == null || repoAlbums.isEmpty() -> listOf(album)
+                repoAlbums.any { it.uid == album.uid } -> repoAlbums
+                else -> (listOf(album) + repoAlbums).distinctBy { it.uid }
+            }
         val seriesIndex = SeriesResolver.resolveIndex(libraryAlbums)
         val currentResolved = seriesIndex.seriesOf(album)?.name.orEmpty()
         // 优先展示同社团已有系列，再补充全库其他系列
@@ -2214,12 +2400,22 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
             return null
         }
         val albums = musicRepository.library?.albums ?: return null
-        val stats = DoujinAggregator.circleStats(albums, groupKey)
+        var albumCount = 0
+        var spend = 0
+        var estimated = 0
+        for (candidate in albums) {
+            val m = DoujinAggregator.metaOf(candidate) ?: continue
+            if (m.groupKey != groupKey) continue
+            albumCount++
+            val price = m.spendJpy ?: continue
+            spend += price
+            if (m.spendIsEstimated) estimated++
+        }
         return CircleSummary(
             name = meta.origCircle.ifBlank { meta.sellerCircle },
-            albumCount = DoujinAggregator.circleAlbumCount(albums, groupKey),
-            spendJpy = stats.spendJpy,
-            estimated = stats.hasEstimate,
+            albumCount = albumCount,
+            spendJpy = spend,
+            estimated = estimated > 0,
         )
     }
 
@@ -2387,7 +2583,7 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
                 if (updatedAny && isAdded && detailModel.currentAlbum.value?.uid == album.uid) {
                     albumListAdapter.notifyDataSetChanged()
                     updateDetailInfoLine(album)
-                    if (album is WebDavAlbum && expandedNestedZipSongs.isEmpty()) {
+                    if (album is WebDavAlbum) {
                         musicRepository.persistWebDavLibrary()
                     }
                 }
@@ -2739,7 +2935,15 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
                                 expandNestedZipInAlbum(innerZipUrl, placeholderSong)
                             }
                         } else {
-                            context?.showToast(R.string.err_zip_open_failed)
+                            val fmtErr =
+                                err as? org.oxycblt.auxio.webdav.zip.ZipFormatNotSupportedException
+                                    ?: err.cause
+                                        as? org.oxycblt.auxio.webdav.zip.ZipFormatNotSupportedException
+                            if (fmtErr?.message != null) {
+                                context?.showToast(fmtErr.message!!)
+                            } else {
+                                context?.showToast(R.string.err_zip_open_failed)
+                            }
                         }
                         return@launch
                     }
@@ -2765,6 +2969,15 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
                 }
                 expandedNestedZipSongs[innerZipUrl] = innerSongs
                 renderAlbumSongList(null)
+                if (album is WebDavAlbum) {
+                    musicRepository.replaceZipPlaceholderSongs(
+                        albumUid = album.uid,
+                        placeholderUri = innerZipUrl,
+                        expandedSongs = innerSongs,
+                        extraMedia = innerExtras,
+                    )
+                    expandedNestedZipSongs.remove(innerZipUrl)
+                }
                 probeMissingZipTrackDurations(album, innerSongs)
             }
     }

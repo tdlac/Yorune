@@ -46,7 +46,6 @@ import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.playback.formatDurationMsPopup
 import org.oxycblt.auxio.util.collectImmediately
-import org.oxycblt.auxio.util.responsiveGridSpan
 import org.oxycblt.musikr.Genre
 import org.oxycblt.musikr.Music
 import org.oxycblt.musikr.MusicParent
@@ -83,7 +82,7 @@ class GenreListFragment :
     override fun onBindingCreated(binding: FragmentHomeListBinding, savedInstanceState: Bundle?) {
         super.onBindingCreated(binding, savedInstanceState)
 
-        val initialSpan = requireContext().responsiveGridSpan(homeModel.genreGridSpan.value)
+        val initialSpan = homeModel.genreGridSpan.value.coerceIn(1, 6)
         binding.homeRecycler.apply {
             id = R.id.home_genre_recycler
             layoutManager = GridLayoutManager(requireContext(), initialSpan)
@@ -160,13 +159,17 @@ class GenreListFragment :
     }
 
     private fun updateGridSpan(baseSpan: Int) {
-        val span = requireContext().responsiveGridSpan(baseSpan)
+        val span = baseSpan.coerceIn(1, 6)
         val recyclerView = requireBinding().homeRecycler
         val currentLayoutManager = recyclerView.layoutManager as? GridLayoutManager
-        if (currentLayoutManager == null || currentLayoutManager.spanCount != span) {
+        // Keep the same layout manager so the scroll position survives a column-count change.
+        if (currentLayoutManager == null) {
             recyclerView.layoutManager = GridLayoutManager(requireContext(), span)
+        } else if (currentLayoutManager.spanCount != span) {
+            currentLayoutManager.spanCount = span
         }
         genreAdapter.setSpanCount(span)
+        recyclerView.requestLayout()
     }
 
     private fun updateGenres(genres: List<Genre>) {

@@ -793,7 +793,23 @@ internal constructor(
                                 val archiveBaseName =
                                     zipFile.name.substringBeforeLast('.').ifBlank { zipFile.parentDirName }
                                 val archiveDirPath = zipFile.path.substringBeforeLast('/', "")
-                                val combinedExtras = (zipFile.extraMedia + innerExtras).distinctBy { it.uri.toString() }
+                                // 散装在公共根目录（如 /同步盘）的 zip 会从目录级继承来一堆跨专辑特典：
+                                // 只有 zip 自身位于 RJ 专属专辑目录时才继承，且再做一次作用域清洗。
+                                // 包内自带特典/图片（innerExtras）一律全量保留。
+                                val zipParentRj = RjCodeExtractor.extractFromText(zipFile.parentDirName)
+                                val inheritedExtras =
+                                    if (zipParentRj != null) {
+                                        AlbumExtraSanitizer.sanitize(
+                                            songUrls = listOf(zipFile.url),
+                                            songDecodedPaths = listOf(zipFile.path),
+                                            albumRjCode = zipParentRj,
+                                            extras = zipFile.extraMedia,
+                                        ).extras
+                                    } else {
+                                        emptyList()
+                                    }
+                                val combinedExtras =
+                                    (inheritedExtras + innerExtras).distinctBy { it.uri.toString() }
 
                                 audioEntries.mapIndexed { idx, entry ->
                                     val fullPath =

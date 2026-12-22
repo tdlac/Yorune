@@ -1,31 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Source: alexjlockwood/adp-delightful-details (avd_playpausestop_play_to_pause.xml) -->
+<!--
+  Rounded Play -> Pause morph. Endpoints are the app's own Material rounded icons,
+  aligned into a topology-compatible pair by ShapeShifter (Apache 2.0, alexjlockwood).
+  Unlike the old adp sharp-edged version (which relied on a 90 degree group rotation),
+  these paths are already in final orientation, so only pathData is animated.
+-->
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     xmlns:tools="http://schemas.android.com/tools"
-    android:drawable="@drawable/vd_pause_morph_24">
-
-    <target android:name="iconGroup">
-        <aapt:attr name="android:animation">
-            <set>
-                <objectAnimator
-                    android:duration="@integer/m3_sys_motion_duration_short4"
-                    android:interpolator="@interpolator/m3_sys_motion_easing_emphasized"
-                    android:propertyName="rotation"
-                    android:valueFrom="90"
-                    android:valueTo="180"
-                    tools:ignore="PrivateResource" />
-                <objectAnimator
-                    android:duration="@integer/m3_sys_motion_duration_short4"
-                    android:interpolator="@interpolator/m3_sys_motion_easing_emphasized"
-                    android:propertyName="translateX"
-                    android:valueFrom="0.75"
-                    android:valueTo="0"
-                    tools:ignore="PrivateResource" />
-            </set>
-        </aapt:attr>
-    </target>
-
+    android:drawable="@drawable/vd_play_morph_24">
     <target android:name="iconPath">
         <aapt:attr name="android:animation">
             <objectAnimator
@@ -38,5 +21,4 @@
                 tools:ignore="PrivateResource" />
         </aapt:attr>
     </target>
-
 </animated-vector>

@@ -93,7 +93,10 @@ object DoujinCard {
      * from a 音声 page, and it is the one part of the body the PC could not keep structured.
      */
     private fun bindCast(card: ViewDoujinCardBinding, context: Context, meta: DoujinMeta) {
-        val names = meta.castNames.filter { it.isNotBlank() }
+        val names =
+            meta.castNames
+                .filter { it.isNotBlank() }
+                .distinctBy { personIdentityKey(it) }
         card.doujinCast.isVisible = names.isNotEmpty()
         if (names.isNotEmpty()) {
             card.doujinCast.text =

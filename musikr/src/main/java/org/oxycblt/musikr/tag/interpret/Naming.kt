@@ -51,7 +51,12 @@ data object SimpleNaming : Naming() {
     override fun name(raw: String, sort: String?): Name.Known = SimpleKnownName(raw, sort)
 }
 
-private val collator: Collator = Collator.getInstance().apply { strength = Collator.PRIMARY }
+private val collatorLocal: ThreadLocal<Collator> =
+    object : ThreadLocal<Collator>() {
+        override fun initialValue(): Collator =
+            Collator.getInstance().apply { strength = Collator.PRIMARY }
+    }
+private fun threadCollator(): Collator = collatorLocal.get()!!
 private val punctRegex by lazy { Regex("[\\p{Punct}+]") }
 
 // TODO: Consider how you want to handle whitespace and "gaps" in names.
@@ -63,12 +68,14 @@ private val punctRegex by lazy { Regex("[\\p{Punct}+]") }
  */
 private data class SimpleKnownName(override val raw: String, override val sort: String?) :
     Name.Known() {
-    override val tokens = listOf(parseToken(sort ?: raw))
+    override val tokens: List<Token> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        listOf(parseToken(sort ?: raw))
+    }
 
     private fun parseToken(name: String): Token {
         // Remove excess punctuation from the string, as those usually aren't considered in sorting.
         val stripped = name.replace(punctRegex, "").trim().ifEmpty { name }
-        val collationKey = collator.getCollationKey(stripped)
+        val collationKey = threadCollator().getCollationKey(stripped)
         // Always use lexicographic mode since we aren't parsing any numeric components
         return Token(collationKey, Token.Type.LEXICOGRAPHIC)
     }
@@ -81,9 +88,12 @@ private data class SimpleKnownName(override val raw: String, override val sort: 
  */
 private data class IntelligentKnownName(override val raw: String, override val sort: String?) :
     Name.Known() {
-    override val tokens = parseTokens(sort ?: raw)
+    override val tokens: List<Token> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        parseTokens(sort ?: raw)
+    }
 
     private fun parseTokens(name: String): List<Token> {
+        val collator = threadCollator()
         // TODO: This routine is consuming much of the song building runtime, find a way to
         //  optimize it
         var stripped =

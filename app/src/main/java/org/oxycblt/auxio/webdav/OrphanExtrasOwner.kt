@@ -55,8 +55,8 @@ internal object OrphanExtrasOwner {
         var ancestor = orphanDir.substringBeforeLast('/', missingDelimiterValue = "")
         var hop = 1
         while (ancestor.isNotEmpty() && ancestor != stopAt && hop <= maxHops) {
-            if (ancestor in audioDirs) return ancestor
-
+            // 必须先算 branches 再决定归属：/同步盘 这类公共合集目录自身也可能散装了音频/压缩包，
+            // 若先因 ancestor in audioDirs 返回，就会把整个合集误判成单张专辑根。
             val prefix = "$ancestor/"
             val branches =
                 audioDirs
@@ -69,11 +69,15 @@ internal object OrphanExtrasOwner {
                 val selfName = decode(ancestor.substringAfterLast('/'))
                 if (RjCodeExtractor.extractFromText(selfName) != null) return ancestor
                 // 有分支自己就是一张专辑 → 当前目录是合集，特典不属于任何一张
+                // 即使 ancestor 自身含音频也绝不能返回它（散装 zip/音频 + 大量 RJ 子目录）
                 if (branches.any { RjCodeExtractor.extractFromText(it) != null }) return null
                 if (branches.size == 1) return ancestor
                 if (branches.all { isFormatOrDiscDir(it) }) return ancestor
                 return null
             }
+
+            // 没有任何音频子分支时，祖先自身含音频才可能是单张专辑根
+            if (ancestor in audioDirs) return ancestor
 
             ancestor = ancestor.substringBeforeLast('/', missingDelimiterValue = "")
             hop++
@@ -81,6 +85,6 @@ internal object OrphanExtrasOwner {
         return null
     }
 
-    private fun isFormatOrDiscDir(name: String): Boolean =
+    internal fun isFormatOrDiscDir(name: String): Boolean =
         AlbumExtraMediaResolver.isDiscSubDir(name) || FORMAT_DIR_REGEX.containsMatchIn(name)
 }

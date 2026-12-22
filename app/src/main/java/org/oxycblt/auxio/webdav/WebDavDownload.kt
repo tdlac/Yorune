@@ -111,6 +111,8 @@ constructor(
     private val webDavCache: WebDavCache,
     private val networkMonitor: NetworkMonitor,
     private val musicRepository: MusicRepository,
+    @Suppress("UNUSED_PARAMETER")
+    private val remoteZipReader: org.oxycblt.auxio.webdav.zip.RemoteZipReader,
 ) {
     private val executor = Executors.newFixedThreadPool(MAX_PARALLEL_DOWNLOADS)
 
@@ -627,8 +629,25 @@ constructor(
 
 /** The cache key a download of this song must use, matching what playback reads. */
 private fun Song.remoteCacheKey(): String? {
+    val uriStr = uri.toString()
     val scheme = uri.scheme?.lowercase()
-    return if (scheme == "http" || scheme == "https") canonicalCacheKey(uri.toString()) else null
+    if (scheme == "yorune-zip") {
+        // 排除未展开的嵌套 .zip 占位条目，仅对已解析的真实音轨启用离线下载
+        val entryPath = org.oxycblt.auxio.webdav.zip.ZipUrl.extractEntryPath(uriStr).orEmpty()
+        if (org.oxycblt.auxio.webdav.zip.ZipUrl.isZipFileName(entryPath)) return null
+        return canonicalCacheKey(uriStr)
+    }
+    return if (
+        scheme == "http" ||
+            scheme == "https" ||
+            scheme == "cloud139" ||
+            scheme == "quark" ||
+            scheme == "smb"
+    ) {
+        canonicalCacheKey(uriStr)
+    } else {
+        null
+    }
 }
 
 private fun Album.remoteCacheKeys(): List<String> = songs.mapNotNull { it.remoteCacheKey() }

@@ -25,6 +25,7 @@ import org.oxycblt.auxio.settings.WebDavSettings
 import org.oxycblt.auxio.webdav.WebDavAlbum
 import org.oxycblt.auxio.webdav.doujin.DoujinMetaLoader
 import org.oxycblt.auxio.webdav.doujin.LocalDoujinStore
+import org.oxycblt.auxio.webdav.doujin.ManualOverrideStore
 import org.oxycblt.auxio.webdav.doujin.PendingPaidStore
 import org.oxycblt.musikr.Song
 
@@ -112,6 +113,7 @@ class Cloud139WriteBackTest {
                 settings,
                 mockk<LocalDoujinStore>(relaxed = true),
                 mockk<PendingPaidStore>(relaxed = true),
+            mockk<ManualOverrideStore>(relaxed = true),
                 mockk<Cloud139Client>(relaxed = true),
                 mockk<Cloud139PersonalNewWriter>(relaxed = true),
             )
@@ -136,6 +138,7 @@ class Cloud139WriteBackTest {
                 settings,
                 mockk<LocalDoujinStore>(relaxed = true),
                 mockk<PendingPaidStore>(relaxed = true),
+            mockk<ManualOverrideStore>(relaxed = true),
                 mockk<Cloud139Client>(relaxed = true),
                 mockk<Cloud139PersonalNewWriter>(relaxed = true),
             )
@@ -175,6 +178,7 @@ class Cloud139WriteBackTest {
                 settings,
                 mockk<LocalDoujinStore>(relaxed = true),
                 mockk<PendingPaidStore>(relaxed = true),
+            mockk<ManualOverrideStore>(relaxed = true),
                 cloud139Client,
                 writer,
             )
@@ -209,6 +213,7 @@ class Cloud139WriteBackTest {
                     settings,
                     mockk<LocalDoujinStore>(relaxed = true),
                     mockk<PendingPaidStore>(relaxed = true),
+            mockk<ManualOverrideStore>(relaxed = true),
                     cloud139Client,
                     mockk<Cloud139PersonalNewWriter>(relaxed = true),
                 )

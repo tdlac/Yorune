@@ -20,11 +20,113 @@ package org.oxycblt.auxio.detail
 
 import java.text.Normalizer
 import org.oxycblt.auxio.webdav.doujin.CV_NAME_SPLIT
+import org.oxycblt.auxio.webdav.doujin.DoujinCharacter
 import org.oxycblt.auxio.webdav.doujin.DoujinMeta
 import org.oxycblt.auxio.webdav.doujin.DoujinSection
 import org.oxycblt.auxio.webdav.doujin.DoujinSectionKind
 import org.oxycblt.auxio.webdav.doujin.SeriesResolver
 import org.oxycblt.auxio.webdav.doujin.foldCjkVariants
+
+/**
+ * 单个角色的规范展示名及其提取出的全部别名（如本名、艺名、通称、括号内真实姓名）。
+ *
+ * 用于打通艺名与本名（如「KAITO」↔「本郷快斗」）在详情展示、跨作品同人关联、搜索与声优人物统计中的身份归并。
+ */
+internal data class CharacterProfileNames(
+    val primary: String,
+    val aliases: List<String> = emptyList(),
+) {
+    /** 主名与全部别名去重后的集合（保留主名在首位）。 */
+    val allNames: List<String>
+        get() = (listOf(primary) + aliases).distinctBy { foldedCharacterKey(it).ifEmpty { it } }
+
+    /** 供跨作品人物统计使用的折叠身份键集合（已折叠空白与繁简异体）。 */
+    val identityKeys: Set<String>
+        get() = allNames.mapNotNull { foldedCharacterKey(it).takeIf { k -> k.isNotEmpty() } }.toSet()
+
+    /** 供同人精确匹配使用的原始规范键集合（仅去空白并 NFKC 小写，保留繁简以兼容既有 CV 校验）。 */
+    val rawCharacterKeys: Set<String>
+        get() = allNames.mapNotNull { characterKey(it).takeIf { k -> k.isNotEmpty() } }.toSet()
+
+    /** 详情页主标题展示形态：主名未自带括号且存在提取出的本名/艺名时附注首个别名。 */
+    val displayName: String
+        get() {
+            val alias = aliases.firstOrNull() ?: return primary
+            if (primary.any { it in HAS_BRACKET_CHARS }) return primary
+            return "$primary（$alias）"
+        }
+}
+
+internal val DoujinMeta.albumCharacterProfiles: List<CharacterProfileNames>
+    get() {
+        val fromCharacters = mutableListOf<CharacterProfileNames>()
+        val charByKey = LinkedHashMap<String, Int>()
+        for (ch in characters) {
+            val rawName = ch.name.trim()
+            if (rawName.isEmpty() || isListenerCharacterEntry(rawName)) continue
+            val primary = cleanPrimaryCharacterName(rawName)
+            if (primary.isEmpty() || isListenerCharacterEntry(primary)) continue
+            val aliases = extractCharacterAliases(ch)
+            // 检测同作品内被拆成独立条目的别名（如「えにし」的描述为「时透縁的别名」）
+            val aliasOwnerKey = extractAliasTargetOwnerKey(ch.description)
+            val ownerIdx =
+                if (aliasOwnerKey != null) {
+                    charByKey[aliasOwnerKey]
+                } else {
+                    val candidateKeys =
+                        (listOf(primary) + aliases)
+                            .map { foldedCharacterKey(it) }
+                            .filter { it.length >= 2 }
+                    candidateKeys.firstNotNullOfOrNull { charByKey[it] }
+                }
+            if (ownerIdx != null) {
+                val existing = fromCharacters[ownerIdx]
+                val mergedAliases =
+                    (existing.aliases + listOf(primary) + aliases)
+                        .distinctBy { foldedCharacterKey(it).ifEmpty { it } }
+                        .filterNot { foldedCharacterKey(it) == foldedCharacterKey(existing.primary) }
+                val updated = existing.copy(aliases = mergedAliases)
+                fromCharacters[ownerIdx] = updated
+                for (k in updated.identityKeys) {
+                    if (k.length >= 2) charByKey[k] = ownerIdx
+                }
+                continue
+            }
+            val profile = CharacterProfileNames(primary, aliases)
+            val idx = fromCharacters.size
+            fromCharacters.add(profile)
+            for (k in profile.identityKeys) {
+                if (k.length >= 2) charByKey[k] = idx
+            }
+        }
+        val knownKeys =
+            fromCharacters
+                .flatMap { it.identityKeys + setOf(relationKey(it.primary)) }
+                .filter { it.isNotEmpty() }
+                .toMutableSet()
+        val extras = mutableListOf<CharacterProfileNames>()
+        val extraCandidates =
+            if (fromCharacters.isNotEmpty() || castNames.isNotEmpty()) {
+                castNames
+            } else {
+                fallbackCharacterNames()
+            }
+        for (raw in extraCandidates) {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty() || isListenerCharacterEntry(trimmed)) continue
+            val primary = cleanPrimaryCharacterName(trimmed)
+            if (primary.isEmpty() || isListenerCharacterEntry(primary)) continue
+            val aliases = extractBracketAliases(trimmed).filterNot {
+                foldedCharacterKey(it) == foldedCharacterKey(primary)
+            }
+            val profile = CharacterProfileNames(primary, aliases)
+            val keys = profile.identityKeys + setOf(relationKey(primary))
+            if (keys.any { it.isNotEmpty() && it in knownKeys }) continue
+            knownKeys.addAll(keys.filter { it.isNotEmpty() })
+            extras.add(profile)
+        }
+        return fromCharacters + extras
+    }
 
 internal val DoujinMeta.albumCharacterNames: List<String>
     get() {
@@ -35,32 +137,254 @@ internal val DoujinMeta.albumCharacterNames: List<String>
                 .filter { it.isNotEmpty() }
                 .distinctBy { relationKey(it) }
         if (supplied.isNotEmpty()) return supplied
-        val profiles = characterProfiles().filterNot(DoujinSection::isWorkAdvertisement)
-        val unmarked =
-            sections.filter {
-                (it.kind == DoujinSectionKind.STORY || it.kind == DoujinSectionKind.OTHER) &&
-                    !it.isWorkAdvertisement() &&
-                    profiles.none { profile ->
-                        profile.text == it.text || it.text.contains(profile.text)
-                    }
-            }
-        // A crawler can file a sheet under tracks; an explicit 名前 field is evidence in any block.
-        val mislabeled =
-            sections.filter {
-                (it.kind == DoujinSectionKind.TRACKS || it.kind == DoujinSectionKind.NOTICE) &&
-                    !it.isWorkAdvertisement() &&
-                    it.text.lineSequence().any { line ->
-                        NAME_FIELD.matchEntire(line.trim()) != null
-                    }
-            }
-        return (profiles.flatMap { characterNames(it.text, sheetOnly = false) } +
-                (unmarked + mislabeled).flatMap {
-                    characterNames(it.text, sheetOnly = !it.isFieldList())
-                } +
-                sheetHeaderNames())
-            // 蒼井 誠也 and 蒼井誠也 are the same person twice, and the row would show both.
-            .distinctBy { relationKey(it) }
+        return fallbackCharacterNames()
     }
+
+/** 专辑详情页主标题展示用的人物名（主名附注提取出的本名/艺名，如「KAITO（本郷快斗）」）。 */
+internal val DoujinMeta.albumCharacterDisplayNames: List<String>
+    get() = albumCharacterProfiles.map { it.displayName }
+
+/** 包含全部主名与提取出的本名/艺名/别名的扁平列表（供搜索索引与快速匹配使用）。 */
+internal val DoujinMeta.albumCharacterAllNames: List<String>
+    get() =
+        albumCharacterProfiles
+            .flatMap { it.allNames }
+            .distinctBy { foldedCharacterKey(it).ifEmpty { it } }
+
+/** 统计跨作品人物列表中的去重人数：共享任意长度 ≥ 2 身份键（主名/本名/艺名）的角色归为同一人。 */
+internal fun countDistinctCharacters(profiles: List<CharacterProfileNames>): Int {
+    val valid = profiles.filter { it.identityKeys.isNotEmpty() || it.primary.isNotBlank() }
+    if (valid.isEmpty()) return 0
+    val parent = IntArray(valid.size) { it }
+    fun find(x: Int): Int {
+        var r = x
+        while (parent[r] != r) r = parent[r]
+        var cur = x
+        while (parent[cur] != r) {
+            val next = parent[cur]
+            parent[cur] = r
+            cur = next
+        }
+        return r
+    }
+    fun union(a: Int, b: Int) {
+        val ra = find(a)
+        val rb = find(b)
+        if (ra != rb) parent[ra] = rb
+    }
+    val keyOwner = HashMap<String, Int>()
+    for ((idx, profile) in valid.withIndex()) {
+        val keys =
+            profile.identityKeys.ifEmpty {
+                setOf(foldCjkVariants(relationKey(profile.primary))).filter { it.isNotEmpty() }.toSet()
+            }
+        for (key in keys) {
+            if (key.length < 2 && keys.size > 1) continue
+            val prev = keyOwner[key]
+            if (prev == null) {
+                keyOwner[key] = idx
+            } else {
+                union(prev, idx)
+            }
+        }
+    }
+    return valid.indices.map { find(it) }.distinct().size
+}
+
+private fun DoujinMeta.fallbackCharacterNames(): List<String> {
+    val profiles = characterProfiles().filterNot(DoujinSection::isWorkAdvertisement)
+    val unmarked =
+        sections.filter {
+            (it.kind == DoujinSectionKind.STORY || it.kind == DoujinSectionKind.OTHER) &&
+                !it.isWorkAdvertisement() &&
+                profiles.none { profile ->
+                    profile.text == it.text || it.text.contains(profile.text)
+                }
+        }
+    // A crawler can file a sheet under tracks; an explicit 名前 field is evidence in any block.
+    val mislabeled =
+        sections.filter {
+            (it.kind == DoujinSectionKind.TRACKS || it.kind == DoujinSectionKind.NOTICE) &&
+                !it.isWorkAdvertisement() &&
+                it.text.lineSequence().any { line ->
+                    NAME_FIELD.matchEntire(line.trim()) != null
+                }
+        }
+    return (profiles.flatMap { characterNames(it.text, sheetOnly = false) } +
+            (unmarked + mislabeled).flatMap {
+                characterNames(it.text, sheetOnly = !it.isFieldList())
+            } +
+            sheetHeaderNames())
+        // 蒼井 誠也 and 蒼井誠也 are the same person twice, and the row would show both.
+        .distinctBy { relationKey(it) }
+}
+
+/** 从角色结构化 aliases、主名括号附注和人物介绍中提取明确的本名/艺名/别名。 */
+internal fun extractCharacterAliases(character: DoujinCharacter): List<String> {
+    val rawPrimary = character.name.trim()
+    val primary = cleanPrimaryCharacterName(rawPrimary)
+    val primaryKey = foldedCharacterKey(primary)
+    val result = mutableListOf<String>()
+    val seen = HashSet<String>().apply { if (primaryKey.isNotEmpty()) add(primaryKey) }
+
+    fun addCandidate(raw: String, allowSingleChar: Boolean = false) {
+        val cleaned = cleanExtractedAlias(raw, allowSingleChar = allowSingleChar) ?: return
+        val key = foldedCharacterKey(cleaned)
+        if ((if (allowSingleChar) key.isEmpty() else key.length < 2) || key in seen) return
+        seen.add(key)
+        result.add(cleaned)
+    }
+
+    // 1. 优先采用 otome 模型产出的结构化 aliases
+    for (structured in character.aliases) {
+        addCandidate(structured, allowSingleChar = true)
+    }
+
+    // 2. 兼容未重跑存量数据：从带括号的主名与介绍中提取本名/艺名/网名/爱称/昵称/通称
+    for (alias in extractBracketAliases(rawPrimary)) {
+        addCandidate(alias)
+    }
+
+    val desc = character.description
+    if (desc.isNotBlank()) {
+        for (match in ALIAS_DECL_PATTERN.findAll(desc)) {
+            val start = match.range.first
+            val prefix = desc.substring(maxOf(0, start - 28), start)
+            // 跳过紧贴在团体/组合名后的括号通称，如「偶像团体「XMANIACS」（通称：エクマニ）」
+            if (
+                (prefix.endsWith("(") || prefix.endsWith("（")) &&
+                    GROUP_CONTEXT_MARKER.containsMatchIn(prefix)
+            ) {
+                continue
+            }
+            addCandidate(match.groupValues[1])
+        }
+        for (match in GROUP_STAGE_NAME_PATTERN.findAll(desc)) {
+            addCandidate(match.groupValues[1])
+        }
+        for (match in HONORIFIC_NICKNAME_PATTERN.findAll(desc)) {
+            addCandidate(match.groupValues[1])
+        }
+    }
+    return result
+}
+
+/** 剥离纯假名/罗马音读音括号与（仮）占位后缀，以及把「主名（别名）」规范成干净主名。 */
+private fun cleanPrimaryCharacterName(rawName: String): String {
+    var s = PLACEHOLDER_SUFFIX_RE.replace(rawName.trim(), "").trim()
+    if (s.isEmpty()) return ""
+    // 含汉字时先剥离纯假名/罗马音注音括号（如「菅田 隼也人(すがた はやと)」「陛(Kizahashi) 创玖(Kizuku)」）
+    if (s.any(::isCjkIdeograph)) {
+        val stripped =
+            READING_BRACKET_RE.replace(s) { m ->
+                val inner = m.groupValues[1].trim()
+                if (isPureKana(inner) || isPureLatinReading(inner)) "" else m.value
+            }
+                .replace(SHEET_SPACES, " ")
+                .trim()
+        if (stripped.isNotEmpty()) s = stripped
+    }
+    val bracket = FULL_INLINE_BRACKET_RE.matchEntire(s)
+    if (bracket != null) {
+        val head = bracket.groupValues[1].trim()
+        val inner = bracket.groupValues[2].trim()
+        if (head.isNotEmpty() && inner.isNotEmpty()) {
+            return head
+        }
+    }
+    return s
+}
+
+private fun isListenerCharacterEntry(name: String): Boolean {
+    val trimmed = name.trim()
+    if (trimmed.isEmpty()) return false
+    if (LISTENER_ENTRY_MARKER.containsMatchIn(trimmed)) return true
+    val folded = foldCjkVariants(relationKey(trimmed))
+    return folded in LISTENER_EXACT_KEYS
+}
+
+private fun extractAliasTargetOwnerKey(description: String): String? {
+    if (description.isBlank()) return null
+    val match = ALIAS_OF_OWNER_PATTERN.find(description) ?: return null
+    val key = foldedCharacterKey(match.groupValues[1])
+    return key.takeIf { it.length >= 2 }
+}
+
+private fun isPureLatinReading(text: String): Boolean {
+    val s = text.trim()
+    if (s.isEmpty() || s.all { !it.isLetter() || it.isUpperCase() }) return false
+    return s.all { it.code < 128 && (it.isLetter() || it == ' ' || it == '-' || it == '\'') }
+}
+
+/** 从带括号的角色名（如「ユーリ(如月 悠里|きさらぎ ゆうり)」「本郷 快斗[KAITO]」「塞尔凯（正绪）」）拆出真实别名（跳过纯读音）。 */
+private fun extractBracketAliases(name: String): List<String> {
+    val match = INLINE_BRACKET_PATTERN.find(name) ?: return emptyList()
+    val result = mutableListOf<String>()
+    val head = name.substring(0, match.range.first).trim()
+    val inner = match.groupValues[1].trim()
+    if (inner.isEmpty() || VOICE_CREDIT.containsMatchIn(inner)) return result
+    if (LISTENER_ENTRY_MARKER.containsMatchIn(inner)) return result
+    val parts =
+        inner
+            .split(Regex("[|｜/／、,，]"))
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+    val hasKanjiOrLatin = parts.any { p -> p.any { isCjkIdeograph(it) || it in 'A'..'Z' || it in 'a'..'z' } }
+    val headHasKanji = head.any(::isCjkIdeograph)
+    for (part in parts) {
+        if (VOICE_CREDIT.containsMatchIn(part)) continue
+        // 同括号里已有汉字/拉丁名时，跳过纯假名读音（如「如月 悠里|きさらぎ ゆうり」）
+        if (hasKanjiOrLatin && isPureKana(part)) continue
+        // 主名含汉字时，括号里的纯假名或非全大写罗马音视为读音注音（如「優那(ゆな)」「陛(Kizahashi)」），不当作别名
+        if (headHasKanji && (isPureKana(part) || isPureLatinReading(part))) continue
+        result.add(part)
+    }
+    return result
+}
+
+private fun cleanExtractedAlias(raw: String, allowSingleChar: Boolean = false): String? {
+    var s =
+        raw.trim()
+            .trim('「', '」', '『', '』', '【', '】', '"', '\'', '“', '”', '‘', '’', '(', ')', '（', '）')
+            .replace('\u3000', ' ')
+            .replace(SHEET_SPACES, " ")
+            .trim()
+    if (s.isEmpty()) return null
+    // 截断紧贴在名字后的日语/中文谓词或句尾成分
+    s = ALIAS_TAIL_CUT.replace(s, "").trim()
+    s = dropReading(s).trim()
+    val minLen = if (allowSingleChar) 1 else 2
+    if (s.length !in minLen..16) return null
+    if (!NAME_VALUE.matches(s)) return null
+    if (s.first().isDigit() || s.first() == '_') return null
+    val folded = foldCjkVariants(relationKey(s))
+    if (folded.length < minLen) return null
+    if (folded in ALIAS_STOP_WORDS || ALIAS_STOP_PREFIXES.any { folded.startsWith(it) }) return null
+    if (folded in GENERIC_ROLE_KEYS || folded in SHEET_LABELS) return null
+    if (SHEET_NOT_A_NAME.containsMatchIn(s) || SHEET_CREDIT.containsMatchIn(s)) return null
+    if (ALIAS_PROSE_PARTICLES.containsMatchIn(s)) return null
+    return s
+}
+
+private fun isCjkIdeograph(c: Char): Boolean = c in '\u4E00'..'\u9FFF' || c in '\u3400'..'\u4DBF'
+
+private fun isPureKana(value: String): Boolean {
+    var hasLetter = false
+    for (c in value) {
+        if (c.isWhitespace() || c == '・' || c == 'ー') continue
+        if (c in '\u3040'..'\u309F' || c in '\u30A0'..'\u30FF') {
+            hasLetter = true
+        } else {
+            return false
+        }
+    }
+    return hasLetter
+}
+
+private fun foldedCharacterKey(value: String): String {
+    val key = characterKey(value)
+    return if (key.isEmpty()) "" else foldCjkVariants(key)
+}
 
 internal val DoujinMeta.albumIntroduction: DoujinSection?
     get() = characterProfiles().firstOrNull() ?: preview
@@ -316,6 +640,7 @@ internal fun albumWorkRelations(
                 })
             .distinctBy { it.productId }
 
+    val worksById = works.associateBy { it.productId }
     val evidence =
         works.associate { it.productId to SeriesResolver.extractSeriesEvidence(it) }
     val currentEvidence = evidence.getValue(current.productId)
@@ -399,7 +724,7 @@ internal fun albumWorkRelations(
                                 candidate.allSeriesKeys.any { it in knownSeries } ||
                                 connected.any { id ->
                                     val conn = evidence.getValue(id)
-                                    val connMeta = works.firstOrNull { it.productId == id }
+                                    val connMeta = worksById[id]
                                     conn.references.any { it in candidate.identities } ||
                                         conn.rosterIds.any { it in candidate.identities } ||
                                         (connMeta != null &&
@@ -478,6 +803,7 @@ internal fun albumWorkRelations(
  */
 private data class CharacterIdentity(
     val nameKey: String,
+    val nameKeys: Set<String>,
     val cvKey: String?,
     val seriesKey: String?,
 )
@@ -490,43 +816,55 @@ private data class CharacterIdentity(
  *
  * A shared single kanji (e.g. 「观月 阳」 vs 「籠守 葉月」 sharing 「月」, or same-surname characters
  * 「藤村瑠衣」 vs 「藤村彩人」) must NEVER link two characters even under the same circle and CV:
- * after CJK variant folding, either the full name matches or one is a ≥2-char prefix/suffix
- * abbreviation of the other (such as 「瀬戸内」 vs 「濑户内凛太郎」).
+ * after CJK variant folding, either a full name/alias matches or one is a ≥2-char suffix / ≥3-char
+ * prefix abbreviation of the other (such as 「瀬戸内」 vs 「濑户内凛太郎」).
  */
 private fun sameCharacter(a: CharacterIdentity, b: CharacterIdentity): Boolean {
     // 明确属于不同 CV 或不同官方系列的角色绝不判为同人
     if (a.cvKey != null && b.cvKey != null && a.cvKey != b.cvKey) return false
     if (a.seriesKey != null && b.seriesKey != null && a.seriesKey != b.seriesKey) return false
-    if (a.nameKey == b.nameKey) {
-        // 单字名必须有同 CV 佐证，防止高产社团单字角色撞名
-        return a.nameKey.length >= 2 || (a.cvKey != null && a.cvKey == b.cvKey)
+    val keysA = a.nameKeys
+    val keysB = b.nameKeys
+    for (ka in keysA) {
+        if (ka in keysB) {
+            // 单字名必须有同 CV 佐证，防止高产社团单字角色撞名
+            if (ka.length >= 2 || (a.cvKey != null && a.cvKey == b.cvKey)) return true
+        }
     }
     val cv = a.cvKey ?: return false
     if (cv != b.cvKey) return false
-    val fa = foldCjkVariants(a.nameKey)
-    val fb = foldCjkVariants(b.nameKey)
-    if (fa == fb) return true
-    val shorter = if (fa.length <= fb.length) fa else fb
-    val longer = if (fa.length <= fb.length) fb else fa
-    // 同社团 + 同 CV：允许 2 字名后缀匹配（如「彩人」↔「藤村彩人」）或 ≥3 字前缀匹配（如「瀬戸内」↔「濑户内凛太郎」），
-    // 避免 2 字姓氏前缀导致同姓不同名角色（如「藤村瑠衣」vs「藤村彩人」）误连。
-    return (shorter.length >= 2 && longer.endsWith(shorter)) ||
-        (shorter.length >= 3 && longer.startsWith(shorter))
+    for (ka in keysA) {
+        val fa = foldCjkVariants(ka)
+        for (kb in keysB) {
+            val fb = foldCjkVariants(kb)
+            if (fa == fb) return true
+            val shorter = if (fa.length <= fb.length) fa else fb
+            val longer = if (fa.length <= fb.length) fb else fa
+            // 同社团 + 同 CV：允许 2 字名后缀匹配（如「彩人」↔「藤村彩人」）或 ≥3 字前缀匹配（如「瀬戸内」↔「濑户内凛太郎」），
+            // 避免 2 字姓氏前缀导致同姓不同名角色（如「藤村瑠衣」vs「藤村彩人」）误连。
+            if ((shorter.length >= 2 && longer.endsWith(shorter)) ||
+                (shorter.length >= 3 && longer.startsWith(shorter))
+            ) {
+                return true
+            }
+        }
+    }
+    return false
 }
 
 /**
  * This album's characters, each with the actor the page credits under her and its declared series.
  */
 private fun DoujinMeta.characterIdentities(): List<CharacterIdentity> {
-    val names =
-        albumCharacterNames
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
-            .distinct()
-            .mapNotNull { name ->
-                characterKey(name).takeIf { it.isNotEmpty() }?.let { name to it }
+    val profiles =
+        albumCharacterProfiles
+            .mapNotNull { profile ->
+                val keys = profile.rawCharacterKeys
+                if (keys.isEmpty()) return@mapNotNull null
+                val primaryKey = characterKey(profile.primary).ifEmpty { keys.first() }
+                Triple(profile, primaryKey, keys)
             }
-    if (names.isEmpty()) return emptyList()
+    if (profiles.isEmpty()) return emptyList()
     val seriesKey =
         seriesId
             .trim()
@@ -538,9 +876,17 @@ private fun DoujinMeta.characterIdentities(): List<CharacterIdentity> {
             .filter { it.kind == DoujinSectionKind.CAST || it.kind == DoujinSectionKind.CREDIT }
             .flatMap { it.text.lines() }
             .filter { it.isNotBlank() }
-    val soloActor = if (names.size == 1) soloCreditActor() else null
-    return names.map { (name, key) ->
-        CharacterIdentity(key, credits.creditedActor(name) ?: soloActor, seriesKey)
+    val soloAlbumActor = soloCreditActor()
+    val creditedActors =
+        profiles.map { (profile, _, _) ->
+            profile.allNames.firstNotNullOfOrNull { credits.creditedActor(it) }
+        }
+    // 专辑只有 1 位官方 CV 时：若只有 1 个角色未在正文中标出其他 CV（如另一条是被夹带的其他作品广告角色），
+    // 该唯一未绑定角色可安全归属本专辑的唯一官方 CV。
+    val unassignedCount = creditedActors.count { it == null }
+    val fallbackActor = if (unassignedCount == 1) soloAlbumActor else null
+    return profiles.mapIndexed { index, (_, primaryKey, keys) ->
+        CharacterIdentity(primaryKey, keys, creditedActors[index] ?: fallbackActor, seriesKey)
     }
 }
 
@@ -842,3 +1188,53 @@ private val SHEET_LABELS =
         "効果",
         "音效",
     )
+
+private const val HAS_BRACKET_CHARS = "([【（"
+private val INLINE_BRACKET_PATTERN = Regex("[(\\（\\[【]([^)\\）\\]】]{1,48})[)\\）\\]】]")
+private val FULL_INLINE_BRACKET_RE = Regex("^\\s*([^(\\（\\[【]+?)\\s*[(\\（\\[【]([^)\\）\\]】]{1,48})[)\\）\\]】]\\s*$")
+private val READING_BRACKET_RE =
+    Regex("\\s*[(\\（\\[【]([ぁ-ゖァ-ヺー・\\s]+|[A-Za-z][A-Za-z\\s\\-']{1,24})[)\\）\\]】]")
+private val PLACEHOLDER_SUFFIX_RE =
+    Regex("(?:（仮）|\\(仮\\)|（暂定）|\\(暂定\\)|（暫定）|\\(暫定\\)|（自称）|\\(自称\\)|（假名）|\\(假名\\))$")
+private val LISTENER_ENTRY_MARKER = Regex("リスナー|聴者|听者|本故事的女主角|女主角|主人公\\(听者\\)")
+private val LISTENER_EXACT_KEYS = setOf("本故事的女主角", "女主角", "女主人公", "听者", "聴者")
+private val ALIAS_OF_OWNER_PATTERN = Regex("^\\s*([\\p{L}\\p{M} ・·]{2,14})\\s*(?:的别名|的別名|の別名|の愛称)")
+private val ALIAS_DECL_PATTERN =
+    Regex(
+        "(?:本名|真名|原名|旧名|舊名|艺名|藝名|芸名|花名|源氏名|活动名|活動名|配信名|用户名|用戶名|账号名|网名|網名|别名|別名|爱称|愛稱|昵称|暱稱|通称|通稱|あだ名|ニックネーム|ステージネーム|ハンドルネーム)" +
+            "(?:\\s*(?:[:：]|は|为|為|是|叫|称作|稱為|称为|名曰)\\s*|\\s*)" +
+            "([「『\"'“‘【]?[\\p{L}\\p{M}][\\p{L}\\p{M} ・·\\-'’]{0,20}[」』\"'”’】]?)"
+    )
+private val HONORIFIC_NICKNAME_PATTERN =
+    Regex("(?:被称为|被稱為|称作|稱作|称为|稱為)\\s*[「『\"'“‘]([^」』\"'”’]{1,8}(?:様|さん|くん|ちゃん|酱|君|桑))[」』\"'”’]")
+private val GROUP_STAGE_NAME_PATTERN =
+    Regex(
+        "(?:グループ|组合|組合|バンド|チーム|团体|團體)\\s*[「『【\"'“][^」』】\"'”]{1,32}[」』】\"'”]\\s*(?:の|的)" +
+            "(?:センター|リーダー|メンバー|ボーカル|主C|队长|隊長|成员|成員|主唱)?\\s*" +
+            "[「『【\"'“]([^」』】\"'”]{2,18})[」』】\"'”]"
+    )
+private val GROUP_CONTEXT_MARKER =
+    Regex("(?:团体|團體|组合|組合|グループ|バンド|チーム|组织|組織|乐队|樂隊|社团|社團)")
+private val ALIAS_TAIL_CUT =
+    Regex("(?:です|という|と名乗.*|是你.*|是个.*|是一.*)$")
+private val ALIAS_PROSE_PARTICLES = Regex("(?:[をがにへ]|から|まで|的|是|了|着|过)")
+private val ALIAS_STOP_WORDS =
+    setOf(
+        "不明",
+        "未知",
+        "秘密",
+        "非公开",
+        "不详",
+        "なし",
+        "无",
+        "有",
+        "未定",
+        "未公开",
+        "任意",
+        "自由",
+        "不明瞭",
+        "不公开",
+        "暂无",
+    )
+private val ALIAS_STOP_PREFIXES =
+    listOf("不明", "未知", "秘密", "非公开", "未公开", "不公开", "没有", "暂无")

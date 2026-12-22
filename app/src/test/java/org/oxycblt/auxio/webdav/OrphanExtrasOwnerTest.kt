@@ -72,4 +72,44 @@ class OrphanExtrasOwnerTest {
             )
         )
     }
+
+    @Test
+    fun collectionRootWithLooseAudioAndRjChildren_neverOwnsOrphan() {
+        // 同步盘 自身散装了音频/zip（在 audioDirs 中），且挂着多个 RJ 专辑子目录。
+        // 根目录图片包、以及更深一层的杂项目录，都不能挂到 同步盘 上。
+        val audioDirs =
+            arrayOf(
+                "同步盘",
+                "同步盘/[社团][RJ338882]",
+                "同步盘/[社团][RJ01204747]",
+            )
+        assertNull(resolve("同步盘/图片包", *audioDirs))
+        assertNull(resolve("同步盘/杂项/壁纸", *audioDirs))
+    }
+
+    @Test
+    fun albumRootWithLooseAudioAndFormatChildren_ownsSiblingBonus() {
+        // 专辑自身有音频，且音频只落在 CD1 / wav 这类分碟/格式子目录 → 仍是单张专辑根。
+        assertEquals(
+            "专辑甲",
+            resolve("专辑甲/特典", "专辑甲", "专辑甲/CD1", "专辑甲/wav"),
+        )
+        assertEquals(
+            "专辑乙",
+            resolve("专辑乙/插画", "专辑乙", "专辑乙/WAV", "专辑乙/mp3"),
+        )
+    }
+
+    @Test
+    fun collectionRootWithLooseAudioAndPlainAlbumChildren_neverOwnsOrphan() {
+        // 合集自身散装文件 + 多个无 RJ 的不同专辑子目录 → 不能当归属。
+        assertNull(
+            resolve(
+                "分类/图片包",
+                "分类",
+                "分类/专辑A",
+                "分类/专辑B",
+            )
+        )
+    }
 }

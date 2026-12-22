@@ -42,6 +42,8 @@ APK 只通过 GitHub Releases 分发；每次发版应一并上传该 tag 的源
 | --- | --- | --- | --- |
 | [androidx](https://github.com/androidx/androidx)（core / appcompat / activity / fragment / lifecycle / navigation / preference / recyclerview / viewpager2 / constraintlayout / coordinatorlayout / media / car.app / room / sqlite / window 等） | [Google](https://github.com/google) | 应用框架与索引数据库 | Apache-2.0 |
 | [media3](https://github.com/androidx/media)（exoplayer / session / ui / common / datasource / **datasource-okhttp** / decoder / extractor / container / database，1.3.1） | Google | 播放与会话 | Apache-2.0 |
+| [jellyfin-androidx-media](https://github.com/jellyfin/jellyfin-androidx-media)（`org.jellyfin.media3:media3-ffmpeg-decoder`，1.3.1+2，内含 [FFmpeg](https://ffmpeg.org/) 音频软解） | Jellyfin / FFmpeg Contributors | 软件音频解码（FLAC / ALAC / WMA 等兜底） | Apache-2.0（Java 封装） / LGPL-2.1+（FFmpeg 原生库） |
+| [SMBJ](https://github.com/hierynomus/smbj)（0.15.0，已排除 BouncyCastle） | Jeroen van Erp (Hierynomus) | 局域网 SMB / NAS 直连 | Apache-2.0 |
 | [Material Components](https://github.com/material-components/material-components-android)（1.14.0-alpha10） | Google | 界面组件 | Apache-2.0 |
 | [Kotlin](https://github.com/JetBrains/kotlin) stdlib / parcelize、[coroutines](https://github.com/Kotlin/kotlinx.coroutines)、[serialization](https://github.com/Kotlin/kotlinx.serialization)、annotations | JetBrains | 语言运行时 | Apache-2.0 |
 | [OkHttp](https://github.com/square/okhttp)（4.12.0）+ [Okio](https://github.com/square/okio)（3.16.4） | Square | WebDAV 取流与缓存 IO | Apache-2.0 |
@@ -58,7 +60,7 @@ APK 只通过 GitHub Releases 分发；每次发版应一并上传该 tag 的源
 与上游声明页的差异：
 
 - 上游列的 Spotless、ktfmt、LeakCanary 只在**构建期**使用，不进 APK；本表只列随分发的运行时依赖。
-- **本构建新增**：OkHttp / Okio / media3-datasource-okhttp（WebDAV 流播引入），上游清单里没有。
+- **本构建新增**：OkHttp / Okio / media3-datasource-okhttp（WebDAV 流播引入）、`org.jellyfin.media3:media3-ffmpeg-decoder`（内含 FFmpeg 音频软解，用于修复 Android 9 高通 `OMX.qti.audio.decoder.flac` 缺陷并增强多格式兼容）、SMBJ（局域网 SMB/NAS 直连），上游清单里没有。
 
 ## 5. 字体（上游清单未覆盖）
 
@@ -102,9 +104,11 @@ APK 只通过 GitHub Releases 分发；每次发版应一并上传该 tag 的源
 
 另外：工作区原存的 `namida_ref/ui/` 是对方源码的摘录副本（130 个 `.dart`）。它只与"源码包往外发时该排除什么"有关（§8），与本应用的许可证无关；该参考目录已于 2026-11-28 从本工作区删除。
 
-## 7. 关于 TagLib（本构建不适用）
+## 7. 原生二进制（`.so`）与 TagLib 说明
 
-上游 musikr 模块通过 JNI 使用 TagLib（LGPL-2.1）。**本构建不含 TagLib**：`musikr/src/main/cpp/taglib/` 为空目录，`musikr/build.gradle` 中 `externalNativeBuild`/`cmake` 已注释，且构建产物 APK 内没有任何 `.so`。因此本构建不承担 TagLib 的 LGPL 义务；若日后恢复原生元数据解析，需重新评估。
+- **不含 TagLib**：上游 musikr 模块通过 JNI 使用 TagLib（LGPL-2.1），本构建未启用：`musikr/src/main/cpp/taglib/` 为空目录，`musikr/build.gradle` 中 `externalNativeBuild`/`cmake` 已注释，不承担 TagLib 义务。
+- **随附 FFmpeg 软解库**：当前构建通过预编译依赖 `org.jellyfin.media3:media3-ffmpeg-decoder:1.3.1+2` 打入 `libffmpegJNI.so`（通过 `abiFilters` 仅保留 `arm64-v8a` 与 `armeabi-v7a`），遵循 LGPL-2.1+，与本项目 GPLv3 兼容。
+- **16 KB 内存页兼容说明**：`1.3.1+2` 预编译的 `libffmpegJNI.so` 为 4 KB ELF 对齐（`p_align = 4096`）。运行时在 `ExoPlaybackStateHolder` 中通过 `FfmpegLibrary.isAvailable()` 防御性探测，若在强制 16 KB 内存页设备上无法加载则安全回落至系统 `MediaCodecAudioRenderer` 不崩溃；后续将 Media3 升级至 1.5+ 时需同步升级至 16 KB 对齐版 `media3-ffmpeg-decoder`。
 
 ## 8. 本地素材清理状态
 

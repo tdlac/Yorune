@@ -43,10 +43,21 @@ internal class DoujinAugmentedLibrary(
     private val extraAlbumArtists: List<Artist>,
 ) : MutableLibrary by delegate {
 
-    private val mergedArtists: List<Artist> by lazy { mergeArtists(delegate.artists, extraArtists) }
+    private val mergedArtists: Collection<Artist> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        if (extraArtists.isEmpty()) delegate.artists else mergeArtists(delegate.artists, extraArtists)
+    }
 
-    private val mergedAlbumArtists: List<Artist> by lazy {
-        mergeArtists(delegate.albumArtists, extraAlbumArtists)
+    private val mergedAlbumArtists: Collection<Artist> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        if (extraAlbumArtists.isEmpty()) delegate.albumArtists
+        else mergeArtists(delegate.albumArtists, extraAlbumArtists)
+    }
+
+    private val mergedArtistByUid: Map<Music.UID, Artist> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        mergedArtists.associateBy { it.uid }
+    }
+
+    private val mergedAlbumArtistByUid: Map<Music.UID, Artist> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        mergedAlbumArtists.associateBy { it.uid }
     }
 
     override val artists: Collection<Artist>
@@ -55,10 +66,11 @@ internal class DoujinAugmentedLibrary(
     override val albumArtists: Collection<Artist>
         get() = mergedAlbumArtists
 
-    override fun findArtist(uid: Music.UID): Artist? = mergedArtists.firstOrNull { it.uid == uid }
+    override fun findArtist(uid: Music.UID): Artist? =
+        if (extraArtists.isEmpty()) delegate.findArtist(uid) else mergedArtistByUid[uid]
 
     override fun findAlbumArtist(uid: Music.UID): Artist? =
-        mergedAlbumArtists.firstOrNull { it.uid == uid }
+        if (extraAlbumArtists.isEmpty()) delegate.findAlbumArtist(uid) else mergedAlbumArtistByUid[uid]
 
     override suspend fun createPlaylist(name: String, songs: List<Song>) =
         wrap(delegate.createPlaylist(name, songs))

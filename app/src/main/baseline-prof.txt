@@ -1,0 +1,85 @@
+# Baseline Profile for Yorune (cold start, library restore, album detail, playback start)
+# Automatically compiled into assets/dexopt/baseline.prof on Release builds by AGP 8+
+# and applied on-device via androidx.profileinstaller.
+
+# Cold start Activity & Main shell
+Lorg/oxycblt/auxio/Auxio;
+Lorg/oxycblt/auxio/MainActivity;
+Lorg/oxycblt/auxio/MainFragment;
+Lorg/oxycblt/auxio/ui/accent/Accent;
+Lorg/oxycblt/auxio/ui/accent/AccentPalette;
+Lorg/oxycblt/auxio/ui/accent/AccentThemer;
+Lorg/oxycblt/auxio/home/HomeFragment;
+Lorg/oxycblt/auxio/home/HomeViewModel;
+Lorg/oxycblt/auxio/home/HomeGenerator;
+Lorg/oxycblt/auxio/home/modules/DiscoverFragment;
+Lorg/oxycblt/auxio/home/modules/HomeModuleAdapter;
+Lorg/oxycblt/auxio/playback/PlaybackBarFragment;
+Lorg/oxycblt/auxio/playback/PlaybackBottomSheetBehavior;
+Lorg/oxycblt/auxio/playback/PlaybackViewModel;
+
+# Music repository & WebDAV fast cache + library graph build
+Lorg/oxycblt/auxio/music/MusicRepositoryImpl;
+Lorg/oxycblt/auxio/music/MusicViewModel;
+Lorg/oxycblt/auxio/webdav/WebDavLibraryFastCache;
+Lorg/oxycblt/auxio/webdav/WebDavLibraryFastCache$FastReader;
+Lorg/oxycblt/auxio/webdav/WebDavLibraryCache;
+Lorg/oxycblt/auxio/webdav/WebDavLibraryBuilder;
+Lorg/oxycblt/auxio/webdav/WebDavLibraryBuilder$Candidate;
+Lorg/oxycblt/auxio/webdav/WebDavLibrary;
+Lorg/oxycblt/auxio/webdav/MergedMutableLibrary;
+Lorg/oxycblt/auxio/webdav/WebDavFileInfo;
+Lorg/oxycblt/auxio/webdav/WebDavParsedMetadata;
+Lorg/oxycblt/auxio/webdav/WebDavSong;
+Lorg/oxycblt/auxio/webdav/WebDavAlbum;
+Lorg/oxycblt/auxio/webdav/WebDavArtist;
+Lorg/oxycblt/auxio/webdav/WebDavGenre;
+Lorg/oxycblt/auxio/webdav/WebDavCover;
+Lorg/oxycblt/auxio/webdav/WebDavModelKt;
+Lorg/oxycblt/auxio/webdav/AlbumExtraSanitizer;
+Lorg/oxycblt/auxio/webdav/OrphanExtrasOwner;
+Lorg/oxycblt/auxio/webdav/ArtistSplitter;
+Lorg/oxycblt/auxio/webdav/GenreSplitter;
+Lorg/oxycblt/auxio/webdav/RjCodeExtractor;
+Lorg/oxycblt/auxio/webdav/doujin/DoujinMeta;
+Lorg/oxycblt/auxio/webdav/doujin/DoujinMetaKt;
+Lorg/oxycblt/auxio/webdav/doujin/DoujinAugmentedLibrary;
+Lorg/oxycblt/auxio/webdav/doujin/SeriesResolver;
+Lorg/oxycblt/auxio/webdav/zip/ZipUrl;
+
+# Musikr core models & naming
+Lorg/oxycblt/musikr/Music$UID;
+Lorg/oxycblt/musikr/fs/Components;
+Lorg/oxycblt/musikr/fs/Path;
+Lorg/oxycblt/musikr/tag/Name$Known;
+Lorg/oxycblt/musikr/tag/interpret/SimpleNaming;
+Lorg/oxycblt/musikr/tag/interpret/SimpleKnownName;
+
+# Album detail & playback start hot path
+Lorg/oxycblt/auxio/detail/AlbumDetailFragment;
+Lorg/oxycblt/auxio/detail/DetailViewModel;
+Lorg/oxycblt/auxio/detail/AlbumWorkRelationsKt;
+Lorg/oxycblt/auxio/detail/extra/AlbumExtraMediaResolver;
+Lorg/oxycblt/auxio/detail/extra/ExtraMediaItem;
+Lorg/oxycblt/auxio/playback/service/ExoPlaybackStateHolder;
+Lorg/oxycblt/auxio/playback/service/WebDavDataSource;
+Lorg/oxycblt/auxio/playback/service/WebDavDataSourceFactory;
+Lorg/oxycblt/auxio/webdav/cloud139/Cloud139Url;
+Lorg/oxycblt/auxio/webdav/cloud139/Cloud139Client;
+
+# Hot method AOT rules for cold start, library load, and album detail
+HSPLorg/oxycblt/auxio/MainActivity;->**(**)**
+HSPLorg/oxycblt/auxio/MainFragment;->**(**)**
+HSPLorg/oxycblt/auxio/home/HomeFragment;->**(**)**
+HSPLorg/oxycblt/auxio/home/HomeViewModel;->**(**)**
+HSPLorg/oxycblt/auxio/music/MusicRepositoryImpl;->**(**)**
+HSPLorg/oxycblt/auxio/webdav/WebDavLibraryFastCache;->**(**)**
+HSPLorg/oxycblt/auxio/webdav/WebDavLibraryFastCache$FastReader;->**(**)**
+HSPLorg/oxycblt/auxio/webdav/WebDavLibraryCache;->**(**)**
+HSPLorg/oxycblt/auxio/webdav/WebDavLibraryBuilder;->**(**)**
+HSPLorg/oxycblt/auxio/webdav/WebDavModelKt;->**(**)**
+HSPLorg/oxycblt/auxio/webdav/AlbumExtraSanitizer;->**(**)**
+HSPLorg/oxycblt/auxio/webdav/doujin/SeriesResolver;->**(**)**
+HSPLorg/oxycblt/auxio/detail/AlbumDetailFragment;->**(**)**
+HSPLorg/oxycblt/auxio/detail/DetailViewModel;->**(**)**
+HSPLorg/oxycblt/musikr/tag/interpret/SimpleKnownName;->**(**)**

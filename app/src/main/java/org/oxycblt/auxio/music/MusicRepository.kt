@@ -55,6 +55,7 @@ import org.oxycblt.auxio.webdav.doujin.DoujinAggregator
 import org.oxycblt.auxio.webdav.doujin.DoujinAugmentedLibrary
 import org.oxycblt.auxio.webdav.doujin.DoujinMetaLoader
 import org.oxycblt.auxio.webdav.doujin.LocalDoujinStore
+import org.oxycblt.auxio.webdav.doujin.ManualOverrideStore
 import org.oxycblt.auxio.webdav.doujin.PendingPaidStore
 import org.oxycblt.auxio.webdav.doujin.RemoteCover
 import org.oxycblt.auxio.webdav.doujin.normalizeCircleKey
@@ -213,6 +214,18 @@ interface MusicRepository {
     fun persistWebDavLibrary()
 
     /**
+     * Replaces an unexpanded nested `.zip` placeholder song in [albumUid] with its real expanded
+     * tracks and extra media, updates the in-memory library immediately, and persists to disk so
+     * restart resume, search, playlists, and offline downloads work permanently.
+     */
+    suspend fun replaceZipPlaceholderSongs(
+        albumUid: Music.UID,
+        placeholderUri: String,
+        expandedSongs: List<Song>,
+        extraMedia: List<org.oxycblt.auxio.detail.extra.ExtraMediaItem> = emptyList(),
+    )
+
+    /**
      * Rebuild the WebDAV library from the cache and emit it. Used after a phone-side DLsite fetch
      * fills an album's `doujinMeta`: a rebuild is required for the official work title to replace a
      * RJ-number folder name and for the work to enter the circle/CV artist entities. Persists the
@@ -358,6 +371,7 @@ constructor(
     private val doujinMetaLoader: DoujinMetaLoader,
     private val localDoujinStore: LocalDoujinStore,
     private val pendingPaidStore: PendingPaidStore,
+    private val manualOverrideStore: ManualOverrideStore,
     private val webDavSyncNotificationManager: org.oxycblt.auxio.webdav.WebDavSyncNotificationManager,
 ) : MusicRepository {
     private val updateListeners = mutableListOf<MusicRepository.UpdateListener>()
@@ -393,6 +407,8 @@ constructor(
         DoujinAggregator.localStore = localDoujinStore
         // 云盘没起来时记在手机上的实付金额，读的时候叠加，并给它一条补写的路。
         DoujinAggregator.pendingPaid = pendingPaidStore
+        // 手改三字段的独立 Overlay，读取时盖在云盘最新底稿上，取代旧方案的整条本地快照遮蔽。
+        DoujinAggregator.manualOverrides = manualOverrideStore
         doujinMetaLoader.albumSource = { webDavLibrary?.albums.orEmpty() }
         // 金额写进云盘后要跟着落曲库缓存，不然重启后价格行又回到「按原价估算」
         doujinMetaLoader.onPaidSaved = { persistWebDavLibrary() }
@@ -420,14 +436,16 @@ constructor(
                             )
                             scheduleDebouncedSave()
                         }
-                        // 缓存里没有 DLsite 元数据的专辑（首次装带该功能的版本、或扫描后才出现的目录）
-                        // 在后台补齐，落库靠 debounced save，不阻塞首屏。缓存里代际落后的那批也一起
-                        // 重取：旧 dm 已经渲染着，取到新数据才替换，所以云盘缺文件不会把卡片清成空。
-                        doujinMetaLoader.fillLibrary(
-                            cached,
-                            refreshProductIds = loaded.outdatedDoujinProductIds,
-                            onSaved = { scheduleDebouncedSave() },
-                        )
+                        // 缓存里没有 DLsite 元数据的专辑在后台补齐，稍微延后避开冷启动首屏渲染与封面加载高峰。
+                        val outdatedIds = loaded.outdatedDoujinProductIds
+                        saveScope.launch {
+                            delay(4_000L)
+                            doujinMetaLoader.fillLibrary(
+                                cached,
+                                refreshProductIds = outdatedIds,
+                                onSaved = { scheduleDebouncedSave() },
+                            )
+                        }
                         // 移动云盘 / 夸克直连冷启动后，另起独立后台协程预热首批未落盘封面的 CDN 直链，
                         // 绝不放到 webDavRestoreJob 里，避免阻塞手动触发的同步任务 join()。
                         if (
@@ -478,6 +496,21 @@ constructor(
                                     org.oxycblt.auxio.webdav.quark.QuarkClient
                                         .prefetchUrlsSuspend(uncachedQuarkCovers)
                                 }
+                            }
+                        }
+                        // 一次性自动回写大批量清洗后的存量缓存（避开冷启动峰值窗口后直接落盘，彻底卸掉几十 MB 错挂特典；
+                        // 小于阈值时仅在内存生效，避免极少数边缘专辑导致每次冷启动重复写盘）
+                        if (cached.sanitizedExtraRemovedCount >= 50) {
+                            saveScope.launch {
+                                delay(3_000L)
+                                L.i(
+                                    "Persisting cleaned WebDAV library after sanitizing ${cached.sanitizedExtraRemovedCount} polluted extraMedia entries"
+                                )
+                                val currentWebDav = webDavLibrary ?: return@launch
+                                webDavLibraryCache.saveLibrary(
+                                    currentWebDav,
+                                    replacedModes = webDavSettings.activeCloudModes.toSet(),
+                                )
                             }
                         }
                     }
@@ -606,6 +639,12 @@ constructor(
         synchronized(this) { this.webDavLibrary = webDavLibrary }
         val composite = createCompositeLibrary(localLibrary, webDavLibrary)
         emitLibrary(composite, forceEmit = true)
+        // 在后台异步预热全库系列索引，点开任意专辑时直接命中内存缓存，避免首次进专辑等待
+        saveScope.launch(Dispatchers.Default) {
+            runCatching {
+                org.oxycblt.auxio.webdav.doujin.SeriesResolver.resolveIndex(composite.albums)
+            }
+        }
         pruneCoverCache(webDavLibrary)
         // 曲库就绪才有得比对：把上次没补写完的实付金额接着补（云盘没起来就自动等）
         doujinMetaLoader.schedulePendingFlush()
@@ -712,6 +751,7 @@ constructor(
             }
         }
         saveScope.launch {
+            delay(5_000L)
             runCatching { webDavCoverCache.pruneTo(coverUrls) }
                 .onFailure { L.w(it, "Failed to prune WebDAV cover cache") }
         }
@@ -723,12 +763,102 @@ constructor(
         pendingSaveJob?.cancel()
         pendingSaveJob =
             saveScope.launch {
-                delay(1000)
+                // 8 秒防抖合并：连续浏览多张专辑触发特典刷新/编辑时合并为单次落盘，避免反复重写数十 MB 缓存
+                delay(8_000L)
                 webDavLibraryCache.saveLibrary(currentWebDav, replacedModes = activeModes)
             }
     }
 
     override fun persistWebDavLibrary() {
+        scheduleDebouncedSave()
+    }
+
+    override suspend fun replaceZipPlaceholderSongs(
+        albumUid: Music.UID,
+        placeholderUri: String,
+        expandedSongs: List<Song>,
+        extraMedia: List<org.oxycblt.auxio.detail.extra.ExtraMediaItem>,
+    ) {
+        val current = webDavLibrary ?: return
+        val targetAlbum = current.findAlbum(albumUid) as? WebDavAlbum ?: return
+        val placeholderSong =
+            targetAlbum.songs.firstOrNull { it.uri.toString() == placeholderUri }
+        if (extraMedia.isNotEmpty()) {
+            targetAlbum.extraMedia =
+                (targetAlbum.extraMedia + extraMedia).distinctBy { it.uri.toString() }
+        }
+        if (placeholderSong == null || expandedSongs.isEmpty()) {
+            if (extraMedia.isNotEmpty()) {
+                scheduleDebouncedSave()
+            }
+            return
+        }
+        for (song in expandedSongs) {
+            if (song is org.oxycblt.auxio.webdav.WebDavSong) {
+                song.album = targetAlbum
+                if (song.artists.isEmpty()) {
+                    song.artists = placeholderSong.artists
+                }
+                if (song.genres.isEmpty()) {
+                    song.genres = placeholderSong.genres
+                }
+                if (song.cover == null) {
+                    song.cover = placeholderSong.cover
+                }
+            }
+        }
+        targetAlbum.songs =
+            targetAlbum.songs
+                .flatMap { s -> if (s.uri.toString() == placeholderUri) expandedSongs else listOf(s) }
+                .distinctBy { it.uri.toString() }
+
+        val updateArtistSongs: (Artist) -> Unit = { artist ->
+            if (artist is org.oxycblt.auxio.webdav.WebDavArtist &&
+                artist.songs.any { it.uri.toString() == placeholderUri }
+            ) {
+                artist.songs =
+                    artist.songs
+                        .flatMap { s ->
+                            if (s.uri.toString() == placeholderUri) expandedSongs else listOf(s)
+                        }
+                        .distinctBy { it.uri.toString() }
+            }
+        }
+        current.artists.forEach(updateArtistSongs)
+        current.albumArtists.forEach(updateArtistSongs)
+        for (genre in current.genres) {
+            if (genre is org.oxycblt.auxio.webdav.WebDavGenre &&
+                genre.songs.any { it.uri.toString() == placeholderUri }
+            ) {
+                genre.songs =
+                    genre.songs
+                        .flatMap { s ->
+                            if (s.uri.toString() == placeholderUri) expandedSongs else listOf(s)
+                        }
+                        .distinctBy { it.uri.toString() }
+            }
+        }
+
+        val newLibrarySongs =
+            current.songs
+                .flatMap { s -> if (s.uri.toString() == placeholderUri) expandedSongs else listOf(s) }
+                .distinctBy { it.uri.toString() }
+        val rebuilt =
+            org.oxycblt.auxio.webdav.WebDavLibrary(
+                songs = newLibrarySongs,
+                albums = current.albums,
+                artists = current.artists,
+                genres = current.genres,
+                playlists = current.playlists,
+                albumArtists = current.albumArtists,
+            )
+        L.i(
+            "Persisted %d expanded nested ZIP songs for album %s (replaced %s)",
+            expandedSongs.size,
+            targetAlbum.name.raw,
+            placeholderUri,
+        )
+        updateWebDavLibrary(rebuilt)
         scheduleDebouncedSave()
     }
 

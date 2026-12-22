@@ -92,6 +92,9 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
     ) {
         super.onBindingCreated(binding, savedInstanceState)
 
+        // 平板双栏布局没有 AppBarLayout，页头/标签/资料全部同屏；手机竖横屏才有折叠 AppBar。
+        val isDualPane = binding.appbar == null
+
         binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
 
         // 工具栏锚定在 AppBar 上（不在折叠区内部），不会自动避让状态栏，
@@ -111,7 +114,7 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
         val context = requireContext()
         val nameText = artist.name.resolve(context)
         binding.toolbar.title = nameText
-        binding.toolbar.titleContainer.alpha = if (binding.appbar == null) 1f else 0f
+        binding.toolbar.titleContainer.alpha = if (isDualPane) 1f else 0f
         binding.circleName.text = nameText
         val spacingSmall = context.getDimenPixels(R.dimen.spacing_small).toFloat()
         val listener =
@@ -227,8 +230,8 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
             }
 
         val effectiveWidthDp =
-            if (binding.appbar == null) {
-                (resources.configuration.screenWidthDp * 0.64f).toInt()
+            if (isDualPane) {
+                (resources.configuration.screenWidthDp * 0.68f).toInt()
             } else {
                 resources.configuration.screenWidthDp
             }
@@ -243,16 +246,25 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
             adapter = albumAdapter
         }
 
-        val bar =
-            DetailTabBar(
-                binding.circleTabs,
-                binding.circleAlbumsRecycler,
-                binding.circleProfile,
-                TAB_TITLES,
-                ::applyCircleTab,
-            )
-        tabBar = bar
-        bar.install(savedInstanceState?.getInt(KEY_TAB, TAB_ALBUMS) ?: TAB_ALBUMS)
+        if (isDualPane) {
+            // 平板双栏：资料常驻左栏，Tab 栏与「列表/资料互斥」都不再需要。
+            // 右栏始终是专辑网格，CV 标签就地筛选只会重排这份网格。
+            binding.circleTabs.isVisible = false
+            binding.circleAlbumsRecycler.isVisible = true
+            tabBar = null
+            bindCircleProfile()
+        } else {
+            val bar =
+                DetailTabBar(
+                    binding.circleTabs,
+                    binding.circleAlbumsRecycler,
+                    binding.circleProfile,
+                    TAB_TITLES,
+                    ::applyCircleTab,
+                )
+            tabBar = bar
+            bar.install(savedInstanceState?.getInt(KEY_TAB, TAB_ALBUMS) ?: TAB_ALBUMS)
+        }
 
         binding.circleCvFilterClear.setOnClickListener { applyCvFilter(null) }
         // 筛选记在页面里，恢复时先按 CV 收窄再决定标签落在哪一页

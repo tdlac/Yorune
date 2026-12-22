@@ -27,8 +27,82 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
+internal const val MAX_EXTRACT_HARD_CAP_BYTES = 4L * 1024L * 1024L * 1024L
+
+/**
+ * Computes a safe upper bound on decompressed bytes written for a single ZIP entry to block
+ * decompression bombs or corrupt infinite DEFLATE streams from filling device storage.
+ */
+internal fun maxAllowedExtractedBytes(declaredUncompressedSize: Long): Long {
+    val base = declaredUncompressedSize.coerceAtLeast(0L)
+    val doubled = if (base > Long.MAX_VALUE / 2L) MAX_EXTRACT_HARD_CAP_BYTES else base * 2L
+    val margin = 64L * 1024L * 1024L
+    val plusMargin = if (base > Long.MAX_VALUE - margin) MAX_EXTRACT_HARD_CAP_BYTES else base + margin
+    return maxOf(doubled, plusMargin).coerceAtMost(MAX_EXTRACT_HARD_CAP_BYTES)
+}
+
 /** Thrown when an encrypted ZIP entry requires a password or the supplied password is wrong. */
 class ZipPasswordException(message: String) : IOException(message)
+
+/** Thrown when a file with a `.zip` extension is actually another archive format (e.g. RAR / 7z). */
+class ZipFormatNotSupportedException(
+    val detectedFormat: String,
+    message: String,
+) : IOException(message)
+
+/**
+ * Inspects the leading magic bytes of a non-ZIP file to give a clear error when users have
+ * renamed RAR or 7z archives to `.zip`.
+ */
+internal fun detectUnsupportedArchiveMagic(header: ByteArray): ZipFormatNotSupportedException? {
+    if (
+        header.size >= 4 &&
+            header[0] == 0x52.toByte() && // 'R'
+            header[1] == 0x61.toByte() && // 'a'
+            header[2] == 0x72.toByte() && // 'r'
+            header[3] == 0x21.toByte() // '!'
+    ) {
+        return ZipFormatNotSupportedException(
+            detectedFormat = "RAR",
+            message = "该文件实际为 RAR 格式（仅后缀为 .zip），暂仅支持标准 ZIP 压缩包",
+        )
+    }
+    if (
+        header.size >= 6 &&
+            header[0] == 0x37.toByte() && // '7'
+            header[1] == 0x7A.toByte() && // 'z'
+            header[2] == 0xBC.toByte() &&
+            header[3] == 0xAF.toByte() &&
+            header[4] == 0x27.toByte() &&
+            header[5] == 0x1C.toByte()
+    ) {
+        return ZipFormatNotSupportedException(
+            detectedFormat = "7z",
+            message = "该文件实际为 7z 格式（仅后缀为 .zip），暂仅支持标准 ZIP 压缩包",
+        )
+    }
+    return null
+}
+
+/**
+ * Returns candidate byte encodings for Traditional ZipCrypto passwords.
+ * ASCII passwords only need UTF-8; non-ASCII passwords (Chinese / Japanese) may have been
+ * packed on Windows with GBK or Shift-JIS (MS932) instead of UTF-8.
+ */
+internal fun zipCryptoPasswordCandidates(password: String): List<ByteArray> {
+    val utf8 = password.toByteArray(StandardCharsets.UTF_8)
+    if (password.all { it.code <= 0x7F }) return listOf(utf8)
+    val result = mutableListOf(utf8)
+    for (charsetName in listOf("GBK", "MS932")) {
+        val bytes =
+            runCatching { password.toByteArray(java.nio.charset.Charset.forName(charsetName)) }
+                .getOrNull() ?: continue
+        if (result.none { it.contentEquals(bytes) }) {
+            result += bytes
+        }
+    }
+    return result
+}
 
 /**
  * Pure-Kotlin PKWARE Traditional ZipCrypto streaming decryptor.
@@ -37,16 +111,23 @@ class ZipPasswordException(message: String) : IOException(message)
  */
 internal class ZipCryptoInputStream(
     source: InputStream,
-    password: String,
+    passwordBytes: ByteArray,
     expectedCheckByte: Int,
     altCheckByte: Int = -1,
 ) : FilterInputStream(source) {
+    constructor(
+        source: InputStream,
+        password: String,
+        expectedCheckByte: Int,
+        altCheckByte: Int = -1,
+    ) : this(source, password.toByteArray(StandardCharsets.UTF_8), expectedCheckByte, altCheckByte)
+
     private var key0 = 0x12345678
     private var key1 = 0x23456789
     private var key2 = 0x34567890
 
     init {
-        for (b in password.toByteArray(StandardCharsets.UTF_8)) {
+        for (b in passwordBytes) {
             updateKeys(b.toInt() and 0xFF)
         }
         val header = ByteArray(12)

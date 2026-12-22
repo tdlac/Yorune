@@ -27,8 +27,8 @@ import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.webdav.WebDavAlbum
 import org.oxycblt.auxio.webdav.doujin.DoujinAggregator
 import org.oxycblt.auxio.webdav.doujin.SeriesResolver
-import org.oxycblt.auxio.webdav.doujin.foldCjkVariants
-import org.oxycblt.auxio.webdav.doujin.normalizeCircleKey
+import org.oxycblt.auxio.detail.albumCharacterAllNames
+import org.oxycblt.auxio.webdav.doujin.personIdentityKey
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Artist
 import org.oxycblt.musikr.Genre
@@ -98,16 +98,21 @@ class SearchEngineImpl @Inject constructor(@ApplicationContext private val conte
                     }
                     val seriesName =
                         seriesIndex?.seriesOf(album)?.name ?: meta?.effectiveSeriesName.orEmpty()
-                    val qKey = foldCjkVariants(normalizeCircleKey(q))
+                    val qKey = personIdentityKey(q)
                     val seriesMatch =
                         seriesName.isNotBlank() &&
                             (seriesName.contains(q, ignoreCase = true) ||
-                                (qKey.isNotEmpty() &&
-                                    foldCjkVariants(normalizeCircleKey(seriesName))
-                                        .contains(qKey)))
+                                (qKey.isNotEmpty() && personIdentityKey(seriesName).contains(qKey)))
+                    // 人物名走统一身份键：覆盖主名、cast 名以及从人物介绍/括号中提取出的本名与艺名，
+                    // 确保搜索本名（如「本郷快斗」）或艺名（如「KAITO」）都能命中全部相关作品。
+                    val characterNames = meta?.albumCharacterAllNames.orEmpty()
                     ids.any { it.contains(q, ignoreCase = true) } ||
-                        meta?.castNames.orEmpty().any { it.containsIgnoringSpaces(q, true) } ||
-                        meta?.cv.orEmpty().any { it.contains(q, ignoreCase = true) } ||
+                        (qKey.isNotEmpty() &&
+                            characterNames.any { personIdentityKey(it).contains(qKey) }) ||
+                        meta?.cv.orEmpty().any {
+                            it.contains(q, ignoreCase = true) ||
+                                (qKey.isNotEmpty() && personIdentityKey(it).contains(qKey))
+                        } ||
                         seriesMatch
                 },
             artists = items.artists?.searchListImpl(query),
@@ -166,21 +171,6 @@ class SearchEngineImpl @Inject constructor(@ApplicationContext private val conte
                 fallback(query, it)
             }
             .ifEmpty { null }
-
-    /**
-     * Match a scraped character name against a search query without letting whitespace get in the
-     * way. The cast tables split given names with half-width or full-width spaces (e.g. 小宫 郁 /
-     * 垂水　優) that the user almost never types, so a plain [String.contains] silently drops
-     * otherwise perfect matches. Strip whitespace on both sides and compare what is left.
-     */
-    private fun String.containsIgnoringSpaces(query: String, ignoreCase: Boolean): Boolean {
-        val haystack = filterNot { it.isSearchWhitespace() }
-        val needle = query.filterNot { it.isSearchWhitespace() }
-        return needle.isNotEmpty() && haystack.contains(needle, ignoreCase = ignoreCase)
-    }
-
-    private fun Char.isSearchWhitespace(): Boolean =
-        isWhitespace() || this == '\u3000' || this == '\u00A0'
 
     private companion object {
         /**

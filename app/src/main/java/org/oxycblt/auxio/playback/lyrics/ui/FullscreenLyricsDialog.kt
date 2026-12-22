@@ -56,6 +56,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import coil3.ImageLoader
 import coil3.asDrawable
+import coil3.request.allowHardware
 import coil3.request.ImageRequest
 import coil3.size.Scale
 import dagger.hilt.android.AndroidEntryPoint
@@ -974,7 +975,20 @@ class FullscreenLyricsDialog : DialogFragment() {
         binding.lyricFrameImage.setImageDrawable(drawable)
         if (config.style == LyricFrameStyle.TOP_BOTTOM) {
             // 同源图同步喂给下方模糊氛围底，确保特典图与封面都能生成同色系柔焦底。
-            binding.lyricFrameBlurBg.setImageDrawable(drawable.constantState?.newDrawable(resources)?.mutate() ?: drawable)
+            if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+                val blurred = blurDrawableLegacy(drawable)
+                if (blurred != null) {
+                    binding.lyricFrameBlurBg.setImageBitmap(blurred)
+                } else {
+                    binding.lyricFrameBlurBg.setImageDrawable(
+                        drawable.constantState?.newDrawable(resources)?.mutate() ?: drawable
+                    )
+                }
+            } else {
+                binding.lyricFrameBlurBg.setImageDrawable(
+                    drawable.constantState?.newDrawable(resources)?.mutate() ?: drawable
+                )
+            }
             applyAmbientBlur()
         }
     }
@@ -1336,6 +1350,9 @@ class FullscreenLyricsDialog : DialogFragment() {
         binding.lyricAmbientCover.bind(song)
         callController?.bindSong(song)
         refreshFrameConfig(song)
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+            applyLegacyAmbientBlur(song)
+        }
         if (isCoverExpanded) binding.expandedCover.bind(song)
     }
 
@@ -1349,7 +1366,7 @@ class FullscreenLyricsDialog : DialogFragment() {
         }
     }
 
-    /** 把封面氛围底雾化（namida/caress 的封面融底观感）。 API 31+ 用 RenderEffect 真模糊；低版本跳过——scrim 压暗层仍能把封面压成氛围底。 */
+    /** 把封面氛围底雾化（namida/caress 的封面融底观感）。API 31+ 用 RenderEffect 真模糊；API < 31 由 [applyLegacyAmbientBlur] 生成低分辨率软模糊底。 */
     private fun applyAmbientBlur() {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) return
         val radius = 48f * resources.displayMetrics.density
@@ -1362,6 +1379,127 @@ class FullscreenLyricsDialog : DialogFragment() {
         binding.lyricAmbientCover.setRenderEffect(effect)
         binding.lyricFrameBlurBg.setRenderEffect(effect)
     }
+
+    /** API 28–30 降采样软模糊兜底：将封面缩至 72×72 并做 2 轮快速盒式模糊，避免清晰封面文字与浅色歌词重叠。 */
+    private suspend fun applyLegacyAmbientBlur(song: Song) {
+        val ctx = context ?: return
+        val isDefaultStyle =
+            frameConfig?.enabled != true || frameConfig?.style == LyricFrameStyle.DEFAULT
+        if (!isDefaultStyle) return
+        val coverData: Any = song.cover ?: return
+        val blurred =
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    val req =
+                        coil3.request.ImageRequest.Builder(ctx)
+                            .data(coverData)
+                            .size(96, 96)
+                            .allowHardware(false)
+                            .build()
+                    val result = binding.lyricAmbientCover.imageLoader.execute(req)
+                    val drawable = result.image?.asDrawable(ctx.resources) ?: return@runCatching null
+                    blurDrawableLegacy(drawable)
+                }.getOrNull()
+            } ?: return
+        val b = _binding ?: return
+        val stillDefault =
+            frameConfig?.enabled != true || frameConfig?.style == LyricFrameStyle.DEFAULT
+        if (stillDefault) {
+            b.lyricFrameBlurBg.setImageBitmap(blurred)
+            b.lyricFrameBlurBg.isVisible = true
+        }
+    }
+
+    private fun blurDrawableLegacy(
+        drawable: android.graphics.drawable.Drawable,
+        size: Int = 72,
+        radius: Int = 5,
+        passes: Int = 2,
+    ): android.graphics.Bitmap? =
+        runCatching {
+            val bmp =
+                android.graphics.Bitmap.createBitmap(
+                    size,
+                    size,
+                    android.graphics.Bitmap.Config.ARGB_8888,
+                )
+            val canvas = android.graphics.Canvas(bmp)
+            val srcBmp = (drawable as? android.graphics.drawable.BitmapDrawable)?.bitmap
+            if (
+                srcBmp != null &&
+                    android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O &&
+                    srcBmp.config == android.graphics.Bitmap.Config.HARDWARE
+            ) {
+                val swCopy = srcBmp.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                    ?: return@runCatching null
+                try {
+                    canvas.drawBitmap(
+                        swCopy,
+                        null,
+                        android.graphics.Rect(0, 0, size, size),
+                        android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG),
+                    )
+                } finally {
+                    swCopy.recycle()
+                }
+            } else {
+                drawable.setBounds(0, 0, size, size)
+                drawable.draw(canvas)
+            }
+
+            val pixels = IntArray(size * size)
+            val temp = IntArray(size * size)
+            bmp.getPixels(pixels, 0, size, 0, 0, size, size)
+            val div = radius * 2 + 1
+
+            repeat(passes) {
+                // 水平方向模糊
+                for (y in 0 until size) {
+                    val row = y * size
+                    var rSum = 0
+                    var gSum = 0
+                    var bSum = 0
+                    for (dx in -radius..radius) {
+                        val c = pixels[row + dx.coerceIn(0, size - 1)]
+                        rSum += (c shr 16) and 0xFF
+                        gSum += (c shr 8) and 0xFF
+                        bSum += c and 0xFF
+                    }
+                    for (x in 0 until size) {
+                        temp[row + x] =
+                            (0xFF shl 24) or ((rSum / div) shl 16) or ((gSum / div) shl 8) or (bSum / div)
+                        val prev = pixels[row + (x - radius).coerceIn(0, size - 1)]
+                        val next = pixels[row + (x + radius + 1).coerceIn(0, size - 1)]
+                        rSum += ((next shr 16) and 0xFF) - ((prev shr 16) and 0xFF)
+                        gSum += ((next shr 8) and 0xFF) - ((prev shr 8) and 0xFF)
+                        bSum += (next and 0xFF) - (prev and 0xFF)
+                    }
+                }
+                // 垂直方向模糊
+                for (x in 0 until size) {
+                    var rSum = 0
+                    var gSum = 0
+                    var bSum = 0
+                    for (dy in -radius..radius) {
+                        val c = temp[dy.coerceIn(0, size - 1) * size + x]
+                        rSum += (c shr 16) and 0xFF
+                        gSum += (c shr 8) and 0xFF
+                        bSum += c and 0xFF
+                    }
+                    for (y in 0 until size) {
+                        pixels[y * size + x] =
+                            (0xFF shl 24) or ((rSum / div) shl 16) or ((gSum / div) shl 8) or (bSum / div)
+                        val prev = temp[(y - radius).coerceIn(0, size - 1) * size + x]
+                        val next = temp[(y + radius + 1).coerceIn(0, size - 1) * size + x]
+                        rSum += ((next shr 16) and 0xFF) - ((prev shr 16) and 0xFF)
+                        gSum += ((next shr 8) and 0xFF) - ((prev shr 8) and 0xFF)
+                        bSum += (next and 0xFF) - (prev and 0xFF)
+                    }
+                }
+            }
+            bmp.setPixels(pixels, 0, size, 0, 0, size, size)
+            bmp
+        }.getOrNull()
 
     private fun updateDuration(durationMs: Long) {
         if (durationMs > 0) {

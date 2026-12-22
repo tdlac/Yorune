@@ -89,7 +89,6 @@
 
         <androidx.fragment.app.FragmentContainerView
             android:id="@+id/playback_panel_fragment"
-            android:name="org.oxycblt.auxio.playback.PlaybackPanelFragment"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             app:layout_behavior="org.oxycblt.auxio.ui.BottomSheetContentBehavior" />
@@ -132,7 +131,6 @@
 
             <androidx.fragment.app.FragmentContainerView
                 android:id="@+id/queue_fragment"
-                android:name="org.oxycblt.auxio.playback.queue.QueueFragment"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
                 android:layout_weight="1" />

@@ -28,6 +28,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.oxycblt.auxio.detail.extra.ExtraMediaItem
+import org.oxycblt.auxio.webdav.RjCodeExtractor
 import org.oxycblt.auxio.webdav.WebDavFileInfo
 import org.oxycblt.auxio.webdav.OrphanExtrasOwner
 import org.oxycblt.auxio.webdav.WebDavScanner
@@ -280,11 +281,22 @@ class SmbScanner(private val client: SmbClient) {
 
                                 val totalExtras = dirExtras + extraImages
                                 if (hasAudios) {
+                                    // 散装在无 RJ 号目录（如 /同步盘）下的压缩包自带包内特典，不继承目录级特典
+                                    val dirHasRj = RjCodeExtractor.extractFromText(parentName) != null
                                     for (audio in dirAudios) {
+                                        val extras =
+                                            if (
+                                                audio.name.endsWith(".zip", ignoreCase = true) &&
+                                                    !dirHasRj
+                                            ) {
+                                                emptyList<ExtraMediaItem>()
+                                            } else {
+                                                totalExtras
+                                            }
                                         results.add(
                                             audio.copy(
                                                 coverUrl = bestCoverUrl,
-                                                extraMedia = totalExtras,
+                                                extraMedia = extras,
                                             )
                                         )
                                     }
@@ -350,9 +362,28 @@ class SmbScanner(private val client: SmbClient) {
             val label = relDir.removePrefix(target).trim('/')
             val labelled =
                 items.map { if (it.parentDirName == label) it else it.copy(parentDirName = label) }
+            val targetRj = RjCodeExtractor.extractFromText(target.substringAfterLast('/'))
             for (audioDir in audioDirs) {
                 if (audioDir != target && !audioDir.startsWith("$target/")) continue
+                // 嵌套子作品（子目录带自己的 RJ 号）不继承父目录的孤儿特典
+                if (audioDir != target) {
+                    val hasOtherRj =
+                        audioDir
+                            .removePrefix("$target/")
+                            .split('/')
+                            .mapNotNull { RjCodeExtractor.extractFromText(it) }
+                            .any { it != targetRj }
+                    if (hasOtherRj) continue
+                }
                 for (audio in audiosByDir[audioDir].orEmpty()) {
+                    // 散装压缩包自带包内特典，不继承同目录的兄弟文件
+                    if (
+                        audio.name.endsWith(".zip", ignoreCase = true) &&
+                            audioDir == target &&
+                            targetRj == null
+                    ) {
+                        continue
+                    }
                     pending.getOrPut(audio) { mutableListOf() }.addAll(labelled)
                 }
             }

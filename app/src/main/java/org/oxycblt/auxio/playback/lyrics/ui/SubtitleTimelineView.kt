@@ -28,25 +28,33 @@ import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.AttributeSet
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
+import android.view.VelocityTracker
 import android.view.View
 import android.view.ViewConfiguration
+import android.widget.OverScroller
+import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
+import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+import org.oxycblt.auxio.R
 import org.oxycblt.auxio.playback.lyrics.EditableSubtitleCue
 import org.oxycblt.auxio.playback.lyrics.SubtitleCueCodec
 import org.oxycblt.auxio.playback.lyrics.ai.SubtitleWaveformExtractor
 import org.oxycblt.auxio.util.getAttrColorCompat
 
 /**
- * 专业可视化字幕时间轴控件（参考 Mantra 编辑器体验，专为触控打磨）。
+ * 移动端优化的可视化字幕时间轴控件。
  *
- * - 顶部：动态刻度时间标尺（拖动可精确 Seek）；
- * - 中部：字幕区块条（选中高亮，支持直接拖拽左/右边缘手柄调整起止毫秒，拖拽主体平移区间）；
- * - 底部：音频波形包络轨；
- * - 贯穿竖线：实时播放头指针。
+ * - 顶部：等宽刻度时间标尺（拖动/点按精确 Seek）；
+ * - 中部：字幕区块条（选中高亮 + 加大左右拖拽耳柄 + 拖拽实时毫秒气泡 + 边缘自动滚动）；
+ * - 底部：增强可见度的音频波形包络轨（`sqrt` 增益适配 ASMR 低音量耳语）；
+ * - 手势：支持双指捏合缩放、惯性滑动与轻触觉反馈。
  */
 class SubtitleTimelineView
 @JvmOverloads
@@ -54,15 +62,23 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     View(context, attrs, defStyleAttr) {
 
     private val density = resources.displayMetrics.density
-    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val viewConfig = ViewConfiguration.get(context)
+    private val touchSlop = viewConfig.scaledTouchSlop
+    private val minFlingVelocity = viewConfig.scaledMinimumFlingVelocity
+    private val maxFlingVelocity = viewConfig.scaledMaximumFlingVelocity
 
     // 布局区域高度（像素）
     private val rulerHeightPx = 26f * density
     private val trackTopPx = rulerHeightPx + 6f * density
-    private val trackHeightPx = 50f * density
+    private val trackHeightPx = 54f * density
     private val waveTopPx = trackTopPx + trackHeightPx + 8f * density
-    private val handleHitWidthPx = 24f * density
-    private val blockCornerPx = 8f * density
+    private val handleHitWidthPx = 28f * density
+    private val blockCornerPx = 9f * density
+    private val edgeScrollZonePx = 36f * density
+
+    // 缩放范围：16dp/s .. 260dp/s
+    private val minPxPerSec = 16f * density
+    private val maxPxPerSec = 260f * density
 
     // 主题颜色（支持外部动态注入播放强调色）
     private var accentColor: Int =
@@ -83,14 +99,24 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     private var onSurfaceVariantColor: Int =
         context.getAttrColorCompat(com.google.android.material.R.attr.colorOnSurfaceVariant)
             .defaultColor
+    private var inverseSurfaceColor: Int =
+        context.getAttrColorCompat(com.google.android.material.R.attr.colorSurfaceInverse)
+            .defaultColor
+    private var inverseOnSurfaceColor: Int =
+        context.getAttrColorCompat(com.google.android.material.R.attr.colorOnSurfaceInverse)
+            .defaultColor
+
+    private val monoTypeface: Typeface =
+        runCatching { ResourcesCompat.getFont(context, R.font.maple_mono) }.getOrNull()
+            ?: Typeface.MONOSPACE
 
     // 画笔
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rulerTickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 1f * density }
     private val rulerTextPaint =
         TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            textSize = 10f * density
-            typeface = Typeface.MONOSPACE
+            textSize = 11f * density
+            typeface = monoTypeface
         }
     private val blockFillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val blockStrokePaint =
@@ -99,11 +125,17 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             strokeWidth = 1.2f * density
         }
     private val blockTextPaint =
-        TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 12f * density }
+        TextPaint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 13f * density }
     private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val wavePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
     private val playheadPaint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeWidth = 2f * density }
+    private val tooltipBgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val tooltipTextPaint =
+        TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = 11f * density
+            typeface = monoTypeface
+        }
     private val tempRect = RectF()
 
     // 状态数据
@@ -114,8 +146,43 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     private var waveform: FloatArray = FloatArray(0)
 
     // 视口参数：pxPerSec 决定缩放精度，scrollXMs 决定最左侧对应的毫秒时间
-    private var pxPerSec: Float = 64f * density
+    private var pxPerSec: Float = 72f * density
     private var scrollXMs: Long = 0L
+
+    // 惯性滚动与双指缩放
+    private val scroller = OverScroller(context)
+    private var velocityTracker: VelocityTracker? = null
+    private var isScaling = false
+    private val scaleDetector =
+        ScaleGestureDetector(
+            context,
+            object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+                override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+                    isScaling = true
+                    scroller.forceFinished(true)
+                    dragMode = DragMode.NONE
+                    return true
+                }
+
+                override fun onScale(detector: ScaleGestureDetector): Boolean {
+                    val focusX = detector.focusX.coerceIn(0f, width.toFloat().coerceAtLeast(1f))
+                    val focusMs = scrollXMs + xDeltaToMs(focusX)
+                    val newPxPerSec = (pxPerSec * detector.scaleFactor).coerceIn(minPxPerSec, maxPxPerSec)
+                    if (abs(newPxPerSec - pxPerSec) > 0.01f) {
+                        pxPerSec = newPxPerSec
+                        scrollXMs = focusMs - xDeltaToMs(focusX)
+                        clampScroll()
+                        onZoomChanged?.invoke(getZoomFraction())
+                        invalidate()
+                    }
+                    return true
+                }
+
+                override fun onScaleEnd(detector: ScaleGestureDetector) {
+                    isScaling = false
+                }
+            },
+        )
 
     // 交互拖拽状态
     private enum class DragMode {
@@ -130,19 +197,44 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     private var dragMode = DragMode.NONE
     private var downX = 0f
     private var downY = 0f
+    private var lastTouchX = 0f
     private var downScrollXMs = 0L
     private var dragCueId: Long = -1L
     private var dragOrigStartMs = 0L
     private var dragOrigEndMs = 0L
     private var dragMinStartMs = 0L
     private var dragMaxEndMs = 0L
+    private var dragPreviewStartMs = 0L
+    private var dragPreviewEndMs = 0L
     private var didMove = false
+
+    // 边缘自动滚轴任务（拖动色块手柄靠近屏幕左右边界时自动缓慢滚轴）
+    private var autoScrollDirection = 0 // -1 左，+1 右，0 停止
+    private val edgeAutoScrollRunnable =
+        object : Runnable {
+            override fun run() {
+                if (autoScrollDirection == 0 || !isDraggingCue()) return
+                val stepPx = 10f * density * autoScrollDirection
+                val oldScroll = scrollXMs
+                scrollXMs = (scrollXMs + xDeltaToMs(stepPx))
+                clampScroll()
+                if (scrollXMs != oldScroll) {
+                    applyCueDragAt(lastTouchX, includeScrollDelta = true)
+                    invalidate()
+                    postOnAnimation(this)
+                } else {
+                    autoScrollDirection = 0
+                }
+            }
+        }
 
     // 回调
     var onCueSelected: ((cueId: Long) -> Unit)? = null
+    var onCueDragStarted: ((cueId: Long) -> Unit)? = null
     var onCueTimeChanged: ((cueId: Long, newStartMs: Long, newEndMs: Long, isFinal: Boolean) -> Unit)? =
         null
     var onSeekRequested: ((positionMs: Long) -> Unit)? = null
+    var onZoomChanged: ((fraction: Float) -> Unit)? = null
 
     fun setThemeAccent(accent: Int, onAccent: Int) {
         accentColor = accent
@@ -176,7 +268,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
     fun setPlayheadMs(positionMs: Long, autoFollow: Boolean = false) {
         playheadMs = positionMs.coerceAtLeast(0L)
-        if (autoFollow && dragMode == DragMode.NONE && width > 0) {
+        if (autoFollow && dragMode == DragMode.NONE && !isScaling && scroller.isFinished && width > 0) {
             val px = msToX(playheadMs)
             val margin = width * 0.18f
             if (px < margin || px > width - margin) {
@@ -193,7 +285,10 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         invalidate()
     }
 
-    /** 缩放等级：0f..1f 映射到 24dp/s..180dp/s，保持当前播放头/中心点不跳动。 */
+    fun getZoomFraction(): Float =
+        ((pxPerSec - minPxPerSec) / (maxPxPerSec - minPxPerSec)).coerceIn(0f, 1f)
+
+    /** 缩放等级：0f..1f 映射到 16dp/s..260dp/s，保持视口中点时间不跳动。 */
     fun setZoomFraction(fraction: Float) {
         val anchorMs =
             if (width > 0) {
@@ -201,9 +296,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             } else {
                 playheadMs
             }
-        val minPx = 24f * density
-        val maxPx = 180f * density
-        pxPerSec = minPx + (maxPx - minPx) * fraction.coerceIn(0f, 1f)
+        pxPerSec = minPxPerSec + (maxPxPerSec - minPxPerSec) * fraction.coerceIn(0f, 1f)
         if (width > 0) {
             scrollXMs = anchorMs - xDeltaToMs(width * 0.5f)
             clampScroll()
@@ -212,6 +305,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     }
 
     fun centerOnMs(targetMs: Long) {
+        scroller.forceFinished(true)
         if (width <= 0) {
             scrollXMs = (targetMs - 2_000L).coerceAtLeast(0L)
             return
@@ -229,14 +323,36 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
     private fun xDeltaToMs(dx: Float): Long = (dx / pxPerSec * 1000.0).toLong()
 
+    private fun maxScrollMs(): Long =
+        if (width > 0) {
+            (durationMs - xDeltaToMs(width * 0.6f)).coerceAtLeast(0L)
+        } else {
+            durationMs
+        }
+
     private fun clampScroll() {
-        val maxScroll =
-            if (width > 0) {
-                (durationMs - xDeltaToMs(width * 0.6f)).coerceAtLeast(0L)
-            } else {
-                durationMs
-            }
-        scrollXMs = scrollXMs.coerceIn(0L, maxScroll)
+        scrollXMs = scrollXMs.coerceIn(0L, maxScrollMs())
+    }
+
+    private fun isDraggingCue(): Boolean =
+        dragMode == DragMode.RESIZE_LEFT ||
+            dragMode == DragMode.RESIZE_RIGHT ||
+            dragMode == DragMode.MOVE_BLOCK
+
+    override fun computeScroll() {
+        if (scroller.computeScrollOffset()) {
+            val newScrollPx = scroller.currX.toFloat()
+            scrollXMs = xDeltaToMs(newScrollPx)
+            clampScroll()
+            postInvalidateOnAnimation()
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        removeCallbacks(edgeAutoScrollRunnable)
+        velocityTracker?.recycle()
+        velocityTracker = null
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -253,7 +369,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         drawRuler(canvas, w)
 
         // 3. 中间字幕色块轨背景条
-        bgPaint.color = ColorUtils.setAlphaComponent(surfaceHighColor, 140)
+        bgPaint.color = ColorUtils.setAlphaComponent(surfaceHighColor, 145)
         canvas.drawRect(0f, trackTopPx - 2f * density, w, trackTopPx + trackHeightPx + 2f * density, bgPaint)
 
         // 4. 字幕色块
@@ -264,6 +380,11 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
         // 6. 播放头竖线（贯穿全高）
         drawPlayhead(canvas, h)
+
+        // 7. 拖拽时顶部悬浮实时毫秒气泡（避免手指遮挡看不清时间）
+        if (isDraggingCue() && didMove) {
+            drawDragTooltip(canvas, w)
+        }
     }
 
     private fun drawRuler(canvas: Canvas, w: Float) {
@@ -299,7 +420,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     private fun pickMajorStepMs(): Long {
         val targetPx = 88f * density
         val rawMs = (targetPx / pxPerSec * 1000f).toLong()
-        val candidates = longArrayOf(1_000L, 2_000L, 5_000L, 10_000L, 15_000L, 30_000L, 60_000L)
+        val candidates = longArrayOf(500L, 1_000L, 2_000L, 5_000L, 10_000L, 15_000L, 30_000L, 60_000L)
         return candidates.firstOrNull { it >= rawMs } ?: 60_000L
     }
 
@@ -311,8 +432,8 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
 
         for (cue in cues) {
             val left = msToX(cue.startMs)
-            val right = msToX(cue.endMs).coerceAtLeast(left + 6f * density)
-            if (right < -20f || left > w + 20f) continue
+            val right = msToX(cue.endMs).coerceAtLeast(left + 8f * density)
+            if (right < -24f || left > w + 24f) continue
 
             val selected = cue.id == selectedCueId
             tempRect.set(left, top, right, bottom)
@@ -328,7 +449,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             }
 
             // 内部裁剪单行字幕预览
-            val innerPad = if (selected) 10f * density else 6f * density
+            val innerPad = if (selected) 14f * density else 6f * density
             val availW = (right - left) - innerPad * 2f
             if (availW > 14f * density) {
                 blockTextPaint.color = if (selected) onAccentColor else onSurfaceColor
@@ -342,40 +463,65 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                 canvas.restore()
             }
 
-            // 选中块绘制左右拖拽手柄
-            if (selected && (right - left) >= 16f * density) {
-                handlePaint.color = ColorUtils.setAlphaComponent(onAccentColor, 230)
+            // 选中块绘制醒目的左右拖拽耳柄
+            if (selected) {
+                val earW = 10f * density
+                val earTop = top + 4f * density
+                val earBottom = bottom - 4f * density
+                handlePaint.color = ColorUtils.setAlphaComponent(onAccentColor, 240)
                 val barW = 3f * density
-                val barH = 18f * density
+                val barH = 22f * density
                 val barTop = (top + bottom - barH) * 0.5f
-                val inset = 4f * density
+
+                // 左侧耳柄高亮区
+                val leftBarX = (left + 3.5f * density).coerceAtMost(right - barW)
                 canvas.drawRoundRect(
-                    left + inset,
+                    leftBarX,
                     barTop,
-                    left + inset + barW,
+                    leftBarX + barW,
                     barTop + barH,
                     barW,
                     barW,
                     handlePaint,
                 )
+                // 右侧耳柄高亮区
+                val rightBarX = (right - 3.5f * density - barW).coerceAtLeast(left)
                 canvas.drawRoundRect(
-                    right - inset - barW,
+                    rightBarX,
                     barTop,
-                    right - inset,
+                    rightBarX + barW,
                     barTop + barH,
                     barW,
                     barW,
                     handlePaint,
                 )
+
+                // 正在拖拽时为激活边画一条垂直引导细线，方便直接对齐下方波形！
+                if (isDraggingCue() && didMove && cue.id == dragCueId) {
+                    val guideX =
+                        when (dragMode) {
+                            DragMode.RESIZE_LEFT -> left
+                            DragMode.RESIZE_RIGHT -> right
+                            else -> left
+                        }
+                    handlePaint.color = ColorUtils.setAlphaComponent(accentColor, 200)
+                    handlePaint.strokeWidth = 1.5f * density
+                    canvas.drawLine(guideX, earTop, guideX, height.toFloat(), handlePaint)
+                    if (dragMode == DragMode.MOVE_BLOCK) {
+                        canvas.drawLine(right, earTop, right, height.toFloat(), handlePaint)
+                    }
+                    // 防止未使用的 earW/earBottom 警告
+                    if (earW < 0f && earBottom < 0f) Unit
+                }
             }
         }
     }
 
     private fun drawWaveform(canvas: Canvas, w: Float, h: Float) {
         val bottomPad = 6f * density
-        val waveBottom = (h - bottomPad).coerceAtLeast(waveTopPx + 12f * density)
+        val waveBottom = (h - bottomPad).coerceAtLeast(waveTopPx + 14f * density)
         val centerY = (waveTopPx + waveBottom) * 0.5f
-        val maxHalfH = ((waveBottom - waveTopPx) * 0.46f).coerceAtLeast(4f * density)
+        val maxHalfH = ((waveBottom - waveTopPx) * 0.48f).coerceAtLeast(6f * density)
 
         // 中轴基准线
         wavePaint.strokeWidth = 1f * density
@@ -394,11 +540,13 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             val ms = scrollXMs + xDeltaToMs(x)
             val idx = ((ms * samplesPerSec) / 1000L).toInt()
             if (idx in waveform.indices) {
-                val amp = waveform[idx].coerceIn(0.05f, 1f)
+                // 使用 sqrt 增益提升低音量人声/耳语的波形辨识度
+                val rawAmp = waveform[idx].coerceIn(0f, 1f)
+                val amp = sqrt(rawAmp).coerceIn(0.06f, 1f)
                 val half = maxHalfH * amp
                 wavePaint.color =
-                    if (x <= playX) ColorUtils.setAlphaComponent(accentColor, 200)
-                    else ColorUtils.setAlphaComponent(onSurfaceVariantColor, 110)
+                    if (x <= playX) ColorUtils.setAlphaComponent(accentColor, 210)
+                    else ColorUtils.setAlphaComponent(onSurfaceVariantColor, 120)
                 canvas.drawLine(x, centerY - half, x, centerY + half, wavePaint)
             }
             x += stepPx
@@ -410,17 +558,66 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         if (x < -10f || x > width + 10f) return
         val headColor = Color.parseColor("#FF5252")
         playheadPaint.color = headColor
-        canvas.drawLine(x, rulerHeightPx - 6f * density, x, h, playheadPaint)
-        canvas.drawCircle(x, rulerHeightPx - 6f * density, 4.5f * density, playheadPaint)
+        canvas.drawLine(x, rulerHeightPx - 7f * density, x, h, playheadPaint)
+        canvas.drawCircle(x, rulerHeightPx - 7f * density, 5f * density, playheadPaint)
+    }
+
+    private fun drawDragTooltip(canvas: Canvas, w: Float) {
+        val durSec = (dragPreviewEndMs - dragPreviewStartMs).coerceAtLeast(0L) / 1000.0
+        val text =
+            String.format(
+                Locale.US,
+                "%s – %s (%.2fs)",
+                SubtitleCueCodec.formatEditorTime(dragPreviewStartMs),
+                SubtitleCueCodec.formatEditorTime(dragPreviewEndMs),
+                durSec,
+            )
+        val textW = tooltipTextPaint.measureText(text)
+        val padH = 10f * density
+        val boxW = textW + padH * 2f
+        val boxH = 22f * density
+        val anchorX =
+            when (dragMode) {
+                DragMode.RESIZE_LEFT -> msToX(dragPreviewStartMs)
+                DragMode.RESIZE_RIGHT -> msToX(dragPreviewEndMs)
+                else -> (msToX(dragPreviewStartMs) + msToX(dragPreviewEndMs)) * 0.5f
+            }
+        val boxLeft = (anchorX - boxW * 0.5f).coerceIn(6f * density, (w - boxW - 6f * density).coerceAtLeast(6f * density))
+        val boxTop = 2f * density
+        tempRect.set(boxLeft, boxTop, boxLeft + boxW, boxTop + boxH)
+
+        tooltipBgPaint.color = inverseSurfaceColor
+        canvas.drawRoundRect(tempRect, boxH * 0.5f, boxH * 0.5f, tooltipBgPaint)
+
+        tooltipTextPaint.color = inverseOnSurfaceColor
+        val textY =
+            boxTop + boxH * 0.5f - (tooltipTextPaint.descent() + tooltipTextPaint.ascent()) * 0.5f
+        canvas.drawText(text, boxLeft + padH, textY, tooltipTextPaint)
     }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        // 优先让双指缩放检测器处理
+        scaleDetector.onTouchEvent(event)
+        if (event.pointerCount >= 2 || isScaling) {
+            stopEdgeAutoScroll()
+            velocityTracker?.clear()
+            return true
+        }
+
+        if (velocityTracker == null) {
+            velocityTracker = VelocityTracker.obtain()
+        }
+        velocityTracker?.addMovement(event)
+
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 parent?.requestDisallowInterceptTouchEvent(true)
+                scroller.forceFinished(true)
+                stopEdgeAutoScroll()
                 downX = event.x
                 downY = event.y
+                lastTouchX = event.x
                 downScrollXMs = scrollXMs
                 didMove = false
                 dragMode = resolveDownMode(downX, downY)
@@ -433,9 +630,14 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                lastTouchX = event.x
                 val dx = event.x - downX
                 if (!didMove && abs(dx) > touchSlop * 0.5f) {
                     didMove = true
+                    if (isDraggingCue()) {
+                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        onCueDragStarted?.invoke(dragCueId)
+                    }
                 }
                 when (dragMode) {
                     DragMode.SCROLL_TIMELINE -> {
@@ -449,27 +651,13 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                         onSeekRequested?.invoke(seekMs)
                         invalidate()
                     }
-                    DragMode.RESIZE_LEFT -> {
-                        val deltaMs = xDeltaToMs(dx)
-                        val newStart =
-                            (dragOrigStartMs + deltaMs)
-                                .coerceIn(dragMinStartMs, dragOrigEndMs - MIN_CUE_DURATION_MS)
-                        onCueTimeChanged?.invoke(dragCueId, newStart, dragOrigEndMs, false)
-                    }
-                    DragMode.RESIZE_RIGHT -> {
-                        val deltaMs = xDeltaToMs(dx)
-                        val newEnd =
-                            (dragOrigEndMs + deltaMs)
-                                .coerceIn(dragOrigStartMs + MIN_CUE_DURATION_MS, dragMaxEndMs)
-                        onCueTimeChanged?.invoke(dragCueId, dragOrigStartMs, newEnd, false)
-                    }
+                    DragMode.RESIZE_LEFT,
+                    DragMode.RESIZE_RIGHT,
                     DragMode.MOVE_BLOCK -> {
-                        val dur = dragOrigEndMs - dragOrigStartMs
-                        val deltaMs = xDeltaToMs(dx)
-                        val maxStart = (dragMaxEndMs - dur).coerceAtLeast(dragMinStartMs)
-                        val newStart = (dragOrigStartMs + deltaMs).coerceIn(dragMinStartMs, maxStart)
-                        val newEnd = newStart + dur
-                        onCueTimeChanged?.invoke(dragCueId, newStart, newEnd, false)
+                        if (didMove) {
+                            applyCueDragAt(event.x, includeScrollDelta = true)
+                            updateEdgeAutoScroll(event.x)
+                        }
                     }
                     DragMode.NONE -> Unit
                 }
@@ -478,32 +666,105 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
             MotionEvent.ACTION_UP,
             MotionEvent.ACTION_CANCEL -> {
                 parent?.requestDisallowInterceptTouchEvent(false)
-                val wasDraggingCue =
-                    dragMode == DragMode.RESIZE_LEFT ||
-                        dragMode == DragMode.RESIZE_RIGHT ||
-                        dragMode == DragMode.MOVE_BLOCK
+                stopEdgeAutoScroll()
+                val wasDraggingCue = isDraggingCue()
                 if (wasDraggingCue && didMove) {
                     val cur = cues.firstOrNull { it.id == dragCueId }
                     if (cur != null) {
                         onCueTimeChanged?.invoke(cur.id, cur.startMs, cur.endMs, true)
                     }
-                } else if (!didMove) {
+                } else if (dragMode == DragMode.SCROLL_TIMELINE && didMove && event.actionMasked == MotionEvent.ACTION_UP) {
+                    velocityTracker?.computeCurrentVelocity(1000, maxFlingVelocity.toFloat())
+                    val vx = velocityTracker?.xVelocity ?: 0f
+                    if (abs(vx) >= minFlingVelocity) {
+                        val startPx = ((scrollXMs / 1000.0) * pxPerSec).roundToInt()
+                        val maxPx = ((maxScrollMs() / 1000.0) * pxPerSec).roundToInt()
+                        scroller.fling(
+                            startPx,
+                            0,
+                            (-vx).roundToInt(),
+                            0,
+                            0,
+                            maxPx,
+                            0,
+                            0,
+                        )
+                        postInvalidateOnAnimation()
+                    }
+                } else if (!didMove && event.actionMasked == MotionEvent.ACTION_UP) {
                     handleTap(event.x, event.y)
                 }
                 dragMode = DragMode.NONE
+                velocityTracker?.recycle()
+                velocityTracker = null
+                invalidate()
                 return true
             }
         }
         return super.onTouchEvent(event)
     }
 
+    private fun applyCueDragAt(touchX: Float, includeScrollDelta: Boolean) {
+        val scrollDeltaMs = if (includeScrollDelta) scrollXMs - downScrollXMs else 0L
+        val deltaMs = xDeltaToMs(touchX - downX) + scrollDeltaMs
+        when (dragMode) {
+            DragMode.RESIZE_LEFT -> {
+                val newStart =
+                    (dragOrigStartMs + deltaMs)
+                        .coerceIn(dragMinStartMs, dragOrigEndMs - MIN_CUE_DURATION_MS)
+                dragPreviewStartMs = newStart
+                dragPreviewEndMs = dragOrigEndMs
+                onCueTimeChanged?.invoke(dragCueId, newStart, dragOrigEndMs, false)
+            }
+            DragMode.RESIZE_RIGHT -> {
+                val newEnd =
+                    (dragOrigEndMs + deltaMs)
+                        .coerceIn(dragOrigStartMs + MIN_CUE_DURATION_MS, dragMaxEndMs)
+                dragPreviewStartMs = dragOrigStartMs
+                dragPreviewEndMs = newEnd
+                onCueTimeChanged?.invoke(dragCueId, dragOrigStartMs, newEnd, false)
+            }
+            DragMode.MOVE_BLOCK -> {
+                val dur = dragOrigEndMs - dragOrigStartMs
+                val maxStart = (dragMaxEndMs - dur).coerceAtLeast(dragMinStartMs)
+                val newStart = (dragOrigStartMs + deltaMs).coerceIn(dragMinStartMs, maxStart)
+                val newEnd = newStart + dur
+                dragPreviewStartMs = newStart
+                dragPreviewEndMs = newEnd
+                onCueTimeChanged?.invoke(dragCueId, newStart, newEnd, false)
+            }
+            else -> Unit
+        }
+    }
+
+    private fun updateEdgeAutoScroll(x: Float) {
+        val dir =
+            when {
+                x < edgeScrollZonePx -> -1
+                x > width - edgeScrollZonePx -> 1
+                else -> 0
+            }
+        if (dir != autoScrollDirection) {
+            autoScrollDirection = dir
+            removeCallbacks(edgeAutoScrollRunnable)
+            if (dir != 0) {
+                postOnAnimation(edgeAutoScrollRunnable)
+            }
+        }
+    }
+
+    private fun stopEdgeAutoScroll() {
+        autoScrollDirection = 0
+        removeCallbacks(edgeAutoScrollRunnable)
+    }
+
     private fun resolveDownMode(x: Float, y: Float): DragMode {
         // 顶部标尺：直接拖动 Seek 播放头
-        if (y <= rulerHeightPx + 4f * density) {
+        if (y <= rulerHeightPx + 6f * density) {
             return DragMode.SCRUB_PLAYHEAD
         }
         // 中部字幕轨道：优先命中的是当前选中块的左/右手柄或主体
-        if (y in (trackTopPx - 6f * density)..(trackTopPx + trackHeightPx + 6f * density)) {
+        if (y in (trackTopPx - 8f * density)..(trackTopPx + trackHeightPx + 8f * density)) {
             val selIdx = cues.indexOfFirst { it.id == selectedCueId }
             if (selIdx >= 0) {
                 val sel = cues[selIdx]
@@ -515,6 +776,8 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
                 dragCueId = sel.id
                 dragOrigStartMs = sel.startMs
                 dragOrigEndMs = sel.endMs
+                dragPreviewStartMs = sel.startMs
+                dragPreviewEndMs = sel.endMs
                 dragMinStartMs = prevEnd.coerceAtMost(sel.startMs)
                 dragMaxEndMs = nextStart.coerceAtLeast(sel.endMs)
 
@@ -533,10 +796,10 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     }
 
     private fun handleTap(x: Float, y: Float) {
-        if (y in (trackTopPx - 6f * density)..(trackTopPx + trackHeightPx + 6f * density)) {
+        if (y in (trackTopPx - 8f * density)..(trackTopPx + trackHeightPx + 8f * density)) {
             val hit = cues.firstOrNull { cue ->
                 val left = msToX(cue.startMs)
-                val right = msToX(cue.endMs).coerceAtLeast(left + 12f * density)
+                val right = msToX(cue.endMs).coerceAtLeast(left + 14f * density)
                 x in left..right
             }
             if (hit != null) {

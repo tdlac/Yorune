@@ -75,6 +75,8 @@ private constructor(
 
     private val homeGenerator = homeGeneratorFactory.create(this)
     private val detailGenerator = detailGeneratorFactory.create(this)
+    /** 仅追踪外部 MediaBrowser 客户端真实请求过的节点，避免无客户端时在主线程空发上千次 notifyChildrenChanged。 */
+    private val observedMediaIds = java.util.Collections.synchronizedSet(HashSet<String>())
 
     fun attach() {
         homeGenerator.attach()
@@ -87,17 +89,28 @@ private constructor(
     }
 
     override fun invalidateMusic(type: MusicType, instructions: UpdateInstructions) {
+        if (observedMediaIds.isEmpty()) return
         val id = MediaSessionUID.Tab(TabNode.Home(type)).toString()
-        invalidator.invalidateMusic(setOf(id))
+        if (id in observedMediaIds) {
+            invalidator.invalidateMusic(setOf(id))
+        }
     }
 
     override fun invalidateTabs() {
+        if (observedMediaIds.isEmpty()) return
         val rootId = MediaSessionUID.Tab(TabNode.Root).toString()
         val moreId = MediaSessionUID.Tab(TabNode.More).toString()
-        invalidator.invalidateMusic(setOf(rootId, moreId))
+        val targets = buildSet {
+            if (rootId in observedMediaIds) add(rootId)
+            if (moreId in observedMediaIds) add(moreId)
+        }
+        if (targets.isNotEmpty()) {
+            invalidator.invalidateMusic(targets)
+        }
     }
 
     override fun invalidate(type: MusicType, replace: Int?, replaceSection: SectionKind?) {
+        if (observedMediaIds.isEmpty()) return
         val library = musicRepository.library ?: return
         val music =
             when (type) {
@@ -111,8 +124,15 @@ private constructor(
         if (music.isEmpty()) {
             return
         }
-        val ids = music.map { MediaSessionUID.SingleItem(it.uid).toString() }.toSet()
-        invalidator.invalidateMusic(ids)
+        val ids =
+            music
+                .asSequence()
+                .map { MediaSessionUID.SingleItem(it.uid).toString() }
+                .filter { it in observedMediaIds }
+                .toSet()
+        if (ids.isNotEmpty()) {
+            invalidator.invalidateMusic(ids)
+        }
     }
 
     fun getItem(mediaId: String): MediaItem? {
@@ -134,6 +154,7 @@ private constructor(
     }
 
     fun getChildren(parentId: String, maxTabs: Int): List<MediaItem>? {
+        observedMediaIds.add(parentId)
         // we do not gate by library here since either
         // - we are loading tabs, which we want to always load in since some head units dont
         // cope well with sending no tabs then trying to update with tabs

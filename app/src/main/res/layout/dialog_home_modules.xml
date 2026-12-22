@@ -118,7 +118,7 @@
                 android:layout_height="@dimen/token_button_height"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
-                android:paddingHorizontal="22dp"
+                android:paddingHorizontal="@dimen/token_space_xl"
                 android:text="@string/lbl_ok"
                 android:textSize="@dimen/token_text_body_sm"
                 app:cornerRadius="@dimen/token_radius_pill" />

@@ -36,6 +36,7 @@ class WebDavLibrary(
     override val genres: Collection<Genre> = emptyList(),
     override val playlists: Collection<Playlist> = emptyList(),
     override val albumArtists: Collection<Artist> = emptyList(),
+    val sanitizedExtraRemovedCount: Int = 0,
 ) : Library {
     private val songUidMap = songs.associateBy { it.uid }
     private val albumUidMap = albums.associateBy { it.uid }
@@ -99,35 +100,44 @@ object EmptyMutableLibrary : MutableLibrary {
 
 class MergedMutableLibrary(private val local: MutableLibrary, private val remote: WebDavLibrary) :
     MutableLibrary {
-    override val songs: Collection<Song> = local.songs + remote.songs
-    override val albums: Collection<Album> = local.albums + remote.albums
-    override val artists: Collection<Artist> = local.artists + remote.artists
-    override val genres: Collection<Genre> = local.genres + remote.genres
-    override val playlists: Collection<Playlist> =
-        local.playlists.map { MergedPlaylist(it, local, remote) }
-    override val albumArtists: Collection<Artist> = local.albumArtists + remote.albumArtists
+    private val localEmpty = local.empty()
 
-    private val songUidMap by lazy { songs.associateBy { it.uid } }
-    private val albumUidMap by lazy { albums.associateBy { it.uid } }
-    private val artistUidMap by lazy { artists.associateBy { it.uid } }
-    private val genreUidMap by lazy { genres.associateBy { it.uid } }
-    private val albumArtistUidMap by lazy { albumArtists.associateBy { it.uid } }
-    private val songPathMap by lazy { songs.associateBy { it.path } }
+    override val songs: Collection<Song> = if (localEmpty) remote.songs else local.songs + remote.songs
+    override val albums: Collection<Album> = if (localEmpty) remote.albums else local.albums + remote.albums
+    override val artists: Collection<Artist> = if (localEmpty) remote.artists else local.artists + remote.artists
+    override val genres: Collection<Genre> = if (localEmpty) remote.genres else local.genres + remote.genres
+    override val playlists: Collection<Playlist> =
+        if (local.playlists.isEmpty()) emptyList()
+        else local.playlists.map { MergedPlaylist(it, local, remote) }
+    override val albumArtists: Collection<Artist> =
+        if (localEmpty) remote.albumArtists else local.albumArtists + remote.albumArtists
+
+    private val songUidMap by lazy(LazyThreadSafetyMode.PUBLICATION) { songs.associateBy { it.uid } }
+    private val albumUidMap by lazy(LazyThreadSafetyMode.PUBLICATION) { albums.associateBy { it.uid } }
+    private val artistUidMap by lazy(LazyThreadSafetyMode.PUBLICATION) { artists.associateBy { it.uid } }
+    private val genreUidMap by lazy(LazyThreadSafetyMode.PUBLICATION) { genres.associateBy { it.uid } }
+    private val albumArtistUidMap by lazy(LazyThreadSafetyMode.PUBLICATION) { albumArtists.associateBy { it.uid } }
+    private val songPathMap by lazy(LazyThreadSafetyMode.PUBLICATION) { songs.associateBy { it.path } }
 
     override fun empty(): Boolean = songs.isEmpty()
 
-    override fun findSong(uid: Music.UID): Song? = songUidMap[uid] ?: local.findSong(uid)
+    override fun findSong(uid: Music.UID): Song? =
+        if (localEmpty) remote.findSong(uid) else (songUidMap[uid] ?: local.findSong(uid))
 
-    override fun findSongByPath(path: Path): Song? = songPathMap[path] ?: local.findSongByPath(path)
+    override fun findSongByPath(path: Path): Song? =
+        if (localEmpty) remote.findSongByPath(path) else (songPathMap[path] ?: local.findSongByPath(path))
 
-    override fun findAlbum(uid: Music.UID): Album? = albumUidMap[uid] ?: local.findAlbum(uid)
+    override fun findAlbum(uid: Music.UID): Album? =
+        if (localEmpty) remote.findAlbum(uid) else (albumUidMap[uid] ?: local.findAlbum(uid))
 
-    override fun findArtist(uid: Music.UID): Artist? = artistUidMap[uid] ?: local.findArtist(uid)
+    override fun findArtist(uid: Music.UID): Artist? =
+        if (localEmpty) remote.findArtist(uid) else (artistUidMap[uid] ?: local.findArtist(uid))
 
-    override fun findGenre(uid: Music.UID): Genre? = genreUidMap[uid] ?: local.findGenre(uid)
+    override fun findGenre(uid: Music.UID): Genre? =
+        if (localEmpty) remote.findGenre(uid) else (genreUidMap[uid] ?: local.findGenre(uid))
 
     override fun findAlbumArtist(uid: Music.UID): Artist? =
-        albumArtistUidMap[uid] ?: local.findAlbumArtist(uid)
+        if (localEmpty) remote.findAlbumArtist(uid) else (albumArtistUidMap[uid] ?: local.findAlbumArtist(uid))
 
     override fun findPlaylist(uid: Music.UID): Playlist? =
         local.findPlaylist(uid)?.let { MergedPlaylist(it, local, remote) }

@@ -1,0 +1,262 @@
+<?xml version="1.0" encoding="utf-8"?>
+<org.oxycblt.auxio.ui.RoundModeMaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    app:cardBackgroundColor="?attr/colorSurfaceContainer"
+    app:cardCornerRadius="@dimen/token_radius_modal"
+    app:cardElevation="0dp"
+    app:strokeColor="?attr/colorOutlineVariant"
+    app:strokeWidth="@dimen/token_divider_height">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <!-- 顶栏：标题 + 关闭 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="@dimen/token_space_xl"
+            android:paddingTop="@dimen/token_space_lg"
+            android:paddingEnd="@dimen/token_space_md"
+            android:paddingBottom="@dimen/token_space_md">
+
+            <TextView
+                android:id="@+id/time_edit_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="@font/misans_semibold"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="@dimen/token_text_title_md"
+                tools:text="修改开始时间" />
+
+            <ImageButton
+                android:id="@+id/btn_time_edit_close"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@android:string/cancel"
+                android:src="@drawable/ic_close_24"
+                app:tint="?attr/colorOnSurfaceVariant" />
+        </LinearLayout>
+
+        <com.google.android.material.divider.MaterialDivider
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:dividerColor="?attr/colorOutlineVariant" />
+
+        <!-- 中间滚动内容区 -->
+        <androidx.core.widget.NestedScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingHorizontal="@dimen/token_space_xl"
+                android:paddingVertical="@dimen/token_space_lg">
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/time_edit_input_layout"
+                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/hint_editor_time_format"
+                    app:boxCornerRadiusBottomEnd="14dp"
+                    app:boxCornerRadiusBottomStart="14dp"
+                    app:boxCornerRadiusTopEnd="14dp"
+                    app:boxCornerRadiusTopStart="14dp">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/time_edit_input"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/maple_mono_semibold"
+                        android:fontFeatureSettings="tnum"
+                        android:inputType="text"
+                        android:singleLine="true"
+                        android:textSize="@dimen/token_text_title_sm"
+                        tools:text="00:12.350" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <TextView
+                    android:id="@+id/time_edit_hint_range"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:fontFamily="@font/maple_mono"
+                    android:fontFeatureSettings="tnum"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="@dimen/token_text_caption"
+                    tools:text="当前时长 3.45s · 可调范围 00:08.000 ~ 00:15.650" />
+
+                <!-- 第一排步进：-1s / -0.5s / -0.1s -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/token_space_md"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_time_m1000"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="36dp"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:fontFamily="@font/maple_mono_semibold"
+                        android:fontFeatureSettings="tnum"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:padding="0dp"
+                        android:text="-1.0s"
+                        android:textSize="@dimen/token_text_caption"
+                        app:cornerRadius="@dimen/token_radius_pill" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_time_m500"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="36dp"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:fontFamily="@font/maple_mono_semibold"
+                        android:fontFeatureSettings="tnum"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:padding="0dp"
+                        android:text="-0.5s"
+                        android:textSize="@dimen/token_text_caption"
+                        app:cornerRadius="@dimen/token_radius_pill" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_time_m100"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="36dp"
+                        android:layout_weight="1"
+                        android:fontFamily="@font/maple_mono_semibold"
+                        android:fontFeatureSettings="tnum"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:padding="0dp"
+                        android:text="-0.1s"
+                        android:textSize="@dimen/token_text_caption"
+                        app:cornerRadius="@dimen/token_radius_pill" />
+                </LinearLayout>
+
+                <!-- 第二排步进：+0.1s / +0.5s / +1s -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_time_p100"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="36dp"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:fontFamily="@font/maple_mono_semibold"
+                        android:fontFeatureSettings="tnum"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:padding="0dp"
+                        android:text="+0.1s"
+                        android:textSize="@dimen/token_text_caption"
+                        app:cornerRadius="@dimen/token_radius_pill" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_time_p500"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="36dp"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:fontFamily="@font/maple_mono_semibold"
+                        android:fontFeatureSettings="tnum"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:padding="0dp"
+                        android:text="+0.5s"
+                        android:textSize="@dimen/token_text_caption"
+                        app:cornerRadius="@dimen/token_radius_pill" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_time_p1000"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="36dp"
+                        android:layout_weight="1"
+                        android:fontFamily="@font/maple_mono_semibold"
+                        android:fontFeatureSettings="tnum"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:padding="0dp"
+                        android:text="+1.0s"
+                        android:textSize="@dimen/token_text_caption"
+                        app:cornerRadius="@dimen/token_radius_pill" />
+                </LinearLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_time_use_playhead"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="40dp"
+                    android:layout_marginTop="@dimen/token_space_md"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/lbl_editor_use_playhead"
+                    android:textSize="@dimen/token_text_body_sm"
+                    app:cornerRadius="@dimen/token_radius_pill" />
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+
+        <com.google.android.material.divider.MaterialDivider
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:dividerColor="?attr/colorOutlineVariant" />
+
+        <!-- 底栏：右对齐取消 + 确定 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="end|center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="@dimen/token_space_xl"
+            android:paddingVertical="@dimen/token_space_md">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_time_cancel"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginEnd="@dimen/token_space_sm"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="@android:string/cancel"
+                android:textSize="@dimen/token_text_body" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_time_confirm"
+                style="@style/Widget.Material3.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingHorizontal="20dp"
+                android:text="@android:string/ok"
+                android:textSize="@dimen/token_text_body"
+                app:cornerRadius="@dimen/token_radius_pill" />
+        </LinearLayout>
+    </LinearLayout>
+</org.oxycblt.auxio.ui.RoundModeMaterialCardView>

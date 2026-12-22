@@ -10,28 +10,33 @@
 
     <TextView
         android:id="@+id/band_label"
-        android:layout_width="68dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:fontFeatureSettings="tnum"
         android:maxLines="1"
+        android:minWidth="72dp"
+        android:singleLine="true"
         android:textAppearance="?attr/textAppearanceBodyMedium"
         android:textColor="?attr/colorOnSurface"
-        tools:text="910 Hz" />
+        tools:text="14.0 kHz" />
 
     <com.google.android.material.slider.Slider
         android:id="@+id/band_slider"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginHorizontal="4dp"
         android:layout_weight="1"
         app:labelBehavior="gone" />
 
     <TextView
         android:id="@+id/band_level"
-        android:layout_width="58dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:fontFeatureSettings="tnum"
         android:gravity="end"
         android:maxLines="1"
+        android:minWidth="56dp"
+        android:singleLine="true"
         android:textAppearance="?attr/textAppearanceBodySmall"
         android:textColor="?attr/colorOnSurfaceVariant"
         tools:text="+3 dB" />

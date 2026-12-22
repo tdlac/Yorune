@@ -115,6 +115,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/token_space_sm"
                         android:clipToPadding="false"
+                        android:fadingEdgeLength="16dp"
+                        android:requiresFadingEdge="horizontal"
                         android:scrollbars="none">
 
                         <com.google.android.material.chip.ChipGroup
@@ -141,6 +143,8 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/token_space_sm"
                         android:clipToPadding="false"
+                        android:fadingEdgeLength="16dp"
+                        android:requiresFadingEdge="horizontal"
                         android:scrollbars="none">
 
                         <com.google.android.material.chip.ChipGroup

@@ -53,3 +53,6 @@
 -keepclassmembers class com.hierynomus.** {
     @net.engio.mbassy.listener.Handler <methods>;
 }
+
+# Preserve Media3 FFmpeg JNI audio decoder classes
+-keep class androidx.media3.decoder.ffmpeg.** { *; }

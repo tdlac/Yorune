@@ -83,71 +83,64 @@
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
-                <HorizontalScrollView
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/library_column_group"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:scrollbars="none">
+                    app:chipSpacingHorizontal="8dp"
+                    app:chipSpacingVertical="4dp"
+                    app:selectionRequired="true"
+                    app:singleSelection="true">
 
-                    <com.google.android.material.chip.ChipGroup
-                        android:id="@+id/library_column_group"
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/library_column_1"
+                        style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        app:chipSpacingHorizontal="8dp"
-                        app:selectionRequired="true"
-                        app:singleLine="true"
-                        app:singleSelection="true">
+                        android:text="@string/opt_grid_span_list"
+                        app:chipCornerRadius="999dp" />
 
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/library_column_1"
-                            style="@style/Widget.Material3.Chip.Filter"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/opt_grid_span_list"
-                            app:chipCornerRadius="999dp" />
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/library_column_2"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:chipCornerRadius="999dp"
+                        tools:text="2 columns" />
 
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/library_column_2"
-                            style="@style/Widget.Material3.Chip.Filter"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            app:chipCornerRadius="999dp"
-                            tools:text="2 columns" />
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/library_column_3"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:chipCornerRadius="999dp"
+                        tools:text="3 columns" />
 
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/library_column_3"
-                            style="@style/Widget.Material3.Chip.Filter"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            app:chipCornerRadius="999dp"
-                            tools:text="3 columns" />
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/library_column_4"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:chipCornerRadius="999dp"
+                        tools:text="4 columns" />
 
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/library_column_4"
-                            style="@style/Widget.Material3.Chip.Filter"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            app:chipCornerRadius="999dp"
-                            tools:text="4 columns" />
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/library_column_5"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:chipCornerRadius="999dp"
+                        tools:text="5 columns" />
 
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/library_column_5"
-                            style="@style/Widget.Material3.Chip.Filter"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            app:chipCornerRadius="999dp"
-                            tools:text="5 columns" />
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/library_column_6"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:chipCornerRadius="999dp"
+                        tools:text="6 columns" />
 
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/library_column_6"
-                            style="@style/Widget.Material3.Chip.Filter"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            app:chipCornerRadius="999dp"
-                            tools:text="6 columns" />
-
-                    </com.google.android.material.chip.ChipGroup>
-
-                </HorizontalScrollView>
+                </com.google.android.material.chip.ChipGroup>
 
             </LinearLayout>
 

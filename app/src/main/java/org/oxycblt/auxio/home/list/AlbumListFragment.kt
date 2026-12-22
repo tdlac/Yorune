@@ -49,7 +49,6 @@ import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.playback.formatDurationMsPopup
 import org.oxycblt.auxio.util.collectImmediately
-import org.oxycblt.auxio.util.responsiveGridSpan
 import org.oxycblt.auxio.webdav.doujin.DoujinAggregator
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Music
@@ -243,13 +242,18 @@ class AlbumListFragment :
     }
 
     private fun updateGridSpan(baseSpan: Int) {
-        val span = requireContext().responsiveGridSpan(baseSpan)
+        val span = baseSpan.coerceIn(1, 6)
         val recyclerView = requireBinding().homeRecycler
         val currentLayoutManager = recyclerView.layoutManager as? GridLayoutManager
+        // Mutate the existing layout manager instead of replacing it: replacing drops the saved
+        // scroll state (and the fast-scroller target) whenever the user switches column count.
         val layoutManager =
-            if (currentLayoutManager == null || currentLayoutManager.spanCount != span) {
+            if (currentLayoutManager == null) {
                 GridLayoutManager(requireContext(), span).also { recyclerView.layoutManager = it }
             } else {
+                if (currentLayoutManager.spanCount != span) {
+                    currentLayoutManager.spanCount = span
+                }
                 currentLayoutManager
             }
         layoutManager.spanSizeLookup =
@@ -257,7 +261,9 @@ class AlbumListFragment :
                 override fun getSpanSize(position: Int) =
                     if (albumAdapter.occupiesOneColumn(position)) 1 else span
             }
+        layoutManager.spanSizeLookup.invalidateSpanIndexCache()
         albumAdapter.setSpanCount(span)
+        recyclerView.requestLayout()
     }
 
     private fun updateGroupedAlbums(grouped: AlbumGroupedResult) {

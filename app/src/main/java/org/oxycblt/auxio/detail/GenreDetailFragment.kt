@@ -78,6 +78,9 @@ class GenreDetailFragment : DetailFragment<Genre, Music>() {
 
     override fun getToolbarParent() = detailModel.currentGenre.value
 
+    // 平板使用「顶部宽屏横幅 + 全宽网格」，不再占用左侧资料栏
+    override val useDualPaneOnTablet: Boolean = false
+
     override fun onBindingCreated(binding: FragmentDetailBinding, savedInstanceState: Bundle?) {
         super.onBindingCreated(binding, savedInstanceState)
 
@@ -96,6 +99,7 @@ class GenreDetailFragment : DetailFragment<Genre, Music>() {
                 )
             tabBar = bar
             bar.install(savedInstanceState?.getInt(KEY_TAB, TAB_ALBUMS) ?: TAB_ALBUMS)
+            binding.detailTabsDivider?.isVisible = true
         } else {
             // 分栏布局全部区段同屏，把竖屏留下的单标签筛选清掉
             detailModel.setGenreTab(null)

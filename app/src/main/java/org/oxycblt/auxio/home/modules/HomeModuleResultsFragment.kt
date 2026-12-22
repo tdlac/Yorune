@@ -18,6 +18,7 @@
  
 package org.oxycblt.auxio.home.modules
 
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Parcelable
 import android.view.LayoutInflater
@@ -41,7 +42,6 @@ import org.oxycblt.auxio.list.adapter.UpdateInstructions
 import org.oxycblt.auxio.list.menu.Menu
 import org.oxycblt.auxio.list.recycler.AlbumAdapter
 import org.oxycblt.auxio.music.MusicViewModel
-import org.oxycblt.auxio.util.responsiveGridSpan
 import org.oxycblt.auxio.music.PlaylistDecision
 import org.oxycblt.auxio.music.PlaylistMessage
 import org.oxycblt.auxio.playback.PlaybackViewModel
@@ -83,6 +83,11 @@ class HomeModuleResultsFragment : ListFragment<Album, FragmentHomeModuleResultsB
         savedInstanceState: Bundle?,
     ) {
         super.onBindingCreated(binding, savedInstanceState)
+
+        homeModel.syncGridSpansForConfig(
+            resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE,
+            resources.configuration.screenWidthDp,
+        )
 
         albumAdapter =
             AlbumAdapter(
@@ -153,7 +158,7 @@ class HomeModuleResultsFragment : ListFragment<Album, FragmentHomeModuleResultsB
 
     private fun updateResults(state: HomeModuleResultsUiState, albumSpan: Int) {
         val binding = requireBinding()
-        val span = requireContext().responsiveGridSpan(albumSpan.coerceIn(MIN_GRID_SPAN, MAX_GRID_SPAN))
+        val span = albumSpan.coerceIn(MIN_GRID_SPAN, MAX_GRID_SPAN)
         val layoutManager = binding.homeModuleResultsList.layoutManager as? GridLayoutManager
         if (layoutManager == null || layoutManager.spanCount != span) {
             if (layoutManager != null && albumAdapter.currentList.isNotEmpty()) {
@@ -281,7 +286,9 @@ class HomeModuleResultsFragment : ListFragment<Album, FragmentHomeModuleResultsB
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.lbl_grid_span)
             .setSingleChoiceItems(options, safeSpan - 1) { dialog, which ->
-                homeModel.setAlbumGridSpan(which + 1)
+                val isLandscape =
+                    resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+                homeModel.setAlbumGridSpan(which + 1, isLandscape)
                 dialog.dismiss()
             }
             .setNegativeButton(R.string.lbl_cancel, null)

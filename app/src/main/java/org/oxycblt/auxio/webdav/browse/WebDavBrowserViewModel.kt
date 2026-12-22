@@ -337,7 +337,16 @@ constructor(
                         }
                         L.w(err, "Failed to open remote ZIP: ${entry.name}")
                         _loading.value = false
-                        _error.value = R.string.err_zip_open_failed
+                        val fmtErr =
+                            err as? org.oxycblt.auxio.webdav.zip.ZipFormatNotSupportedException
+                                ?: err.cause
+                                    as? org.oxycblt.auxio.webdav.zip.ZipFormatNotSupportedException
+                        _error.value =
+                            when (fmtErr?.detectedFormat) {
+                                "RAR" -> R.string.err_zip_format_rar
+                                "7z" -> R.string.err_zip_format_7z
+                                else -> R.string.err_zip_open_failed
+                            }
                         return@launch
                     }
                 // ZIP 中央目录本身不加密，直接进入展示文件夹层级；仅在实际打开/播放加密条目时按需解锁

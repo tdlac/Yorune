@@ -181,9 +181,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        // Silent, throttled check for a newer public release. Failures are swallowed by
-        // UpdatePrompt so this never interferes with normal startup.
+        // Silent, throttled check for a newer public release. Defer slightly past the first-frame
+        // startup window so cold launch never contends with update checks.
         lifecycleScope.launch {
+            kotlinx.coroutines.delay(2500L)
             when (val result = UpdatePrompt.check(this@MainActivity, manual = false)) {
                 is UpdatePrompt.Result.Available ->
                     if (!isFinishing && !isDestroyed) {
@@ -198,11 +199,16 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         applyRecentsPrivacyBlur(false)
 
-        startService(
-            Intent(this, AuxioService::class.java)
-                .setAction(AuxioService.ACTION_START)
-                .putExtra(AuxioService.INTENT_KEY_START_ID, IntegerTable.START_ID_ACTIVITY)
-        )
+        try {
+            startService(
+                Intent(this, AuxioService::class.java)
+                    .setAction(AuxioService.ACTION_START)
+                    .putExtra(AuxioService.INTENT_KEY_START_ID, IntegerTable.START_ID_ACTIVITY)
+            )
+        } catch (e: IllegalStateException) {
+            // Android 8/9 may dispatch onResume while the device is still locked / backgrounded.
+            L.w("Skipping AuxioService start in background/locked state: ${e.message}")
+        }
 
         if (!startIntentAction(intent)) {
             // No intent action to do, just restore the previously saved state.

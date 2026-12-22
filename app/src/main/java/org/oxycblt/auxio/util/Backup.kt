@@ -42,6 +42,7 @@ import org.oxycblt.auxio.webdav.WebDavDiscOverrideManager
 import org.oxycblt.auxio.webdav.WebDavLibraryBackup
 import org.oxycblt.auxio.webdav.WebDavLibraryCache
 import org.oxycblt.auxio.webdav.doujin.LocalDoujinStore
+import org.oxycblt.auxio.webdav.doujin.ManualOverrideStore
 import timber.log.Timber as L
 
 /**
@@ -58,6 +59,7 @@ object Backup {
     private const val SETTINGS_NAME = "settings.json"
     private const val REVIEWS_NAME = "reviews.json"
     private const val LOCAL_DOUJIN_NAME = LocalDoujinStore.FILE_NAME
+    private const val MANUAL_OVERRIDE_NAME = ManualOverrideStore.FILE_NAME
     private const val LYRIC_FRAME_NAME = LyricFrameStore.FILE_NAME
     private const val LYRIC_QUOTE_NAME = LyricQuoteStore.FILE_NAME
     private const val WORK_COLLECTIONS_NAME = "work_collections.json"
@@ -92,6 +94,8 @@ object Backup {
 
     /** 曲库索引的文件名。它跟着设备走（WebDAV 曲库就存这一个文件），备份时整份带过去。 名字取自 [WebDavLibraryCache]，两边共用一个来源。 */
     private const val LIBRARY_FILE_NAME = WebDavLibraryCache.CACHE_FILE_NAME
+    private const val LYRICS_FILE_NAME = WebDavLibraryCache.LYRICS_FILE_NAME
+    private const val LYRICS_ENTRY_NAME = "lyrics.ndjson"
 
     private val COVER_NAME = Regex("^[0-9a-f]{32}\\.[a-z0-9]{1,4}$")
     private val SHARD_NAME = Regex("^[a-z]+/[0-9]{4}-[0-9]{2}-[0-9]{2}\\.ndjson$")
@@ -127,6 +131,7 @@ object Backup {
             val shards = statShards(context)
             val reviews = File(context.filesDir, ReviewStore.FILE_NAME)
             val localDoujin = File(context.filesDir, LocalDoujinStore.FILE_NAME)
+            val manualOverride = File(context.filesDir, ManualOverrideStore.FILE_NAME)
             val lyricFrame = File(context.filesDir, LYRIC_FRAME_NAME)
             val lyricQuotes = File(context.filesDir, LYRIC_QUOTE_NAME)
             val covers = if (includeCovers) WebDavCoverCache.coverFiles(context) else emptyList()
@@ -142,6 +147,9 @@ object Backup {
                 if (reviews.isFile) putFile(zip, REVIEWS_NAME, reviews)
                 if (localDoujin.isFile && localDoujin.length() > 0L) {
                     putFile(zip, LOCAL_DOUJIN_NAME, localDoujin)
+                }
+                if (manualOverride.isFile && manualOverride.length() > 0L) {
+                    putFile(zip, MANUAL_OVERRIDE_NAME, manualOverride)
                 }
                 if (lyricFrame.isFile && lyricFrame.length() > 0L) {
                     putFile(zip, LYRIC_FRAME_NAME, lyricFrame)
@@ -163,6 +171,10 @@ object Backup {
                 // 曲库索引是恢复后「平板上有东西可听」的关键：少了它，恢复完只有统计和评价，曲库是空的。
                 // 44.9MB 压到 13.2MB，代价可以接受。
                 WebDavLibraryBackup.export(zip, library)
+                val externalLyrics = File(context.filesDir, LYRICS_FILE_NAME)
+                if (externalLyrics.isFile && externalLyrics.length() > 0L) {
+                    putFile(zip, LYRICS_ENTRY_NAME, externalLyrics)
+                }
                 for (cover in covers) putFile(zip, COVERS_PREFIX + cover.name, cover)
             }
             true
@@ -212,18 +224,25 @@ object Backup {
             // 而改名表正是从曲库那一份算出来的。
             val libraryFile = File(context.filesDir, LIBRARY_FILE_NAME)
             val libraryStaged = File(context.filesDir, "$LIBRARY_FILE_NAME.restore")
+            val lyricsFile = File(context.filesDir, LYRICS_FILE_NAME)
+            val lyricsStaged = File(context.filesDir, "$LYRICS_FILE_NAME.restore")
             var sourcePrefix = ""
             var targetPrefix = ""
             var coverRenames: Map<String, String> = emptyMap()
             var libraryRestored = false
+            var lyricsRestored = false
             ZipInputStream(input).use { zip ->
                 var entry = zip.nextEntry
                 while (entry != null) {
                     when {
-                        // 曲库有 44.9MB，不能整个读进内存（手机会 OOM），边读边落暂存文件。
+                        // 曲库与外置歌词体量较大，不能整个读进内存（手机会 OOM），边读边落暂存文件。
                         entry.name == WebDavLibraryBackup.ENTRY_NAME -> {
                             zip.copyCurrentEntryTo(libraryStaged)
                             libraryRestored = true
+                        }
+                        entry.name == LYRICS_ENTRY_NAME -> {
+                            zip.copyCurrentEntryTo(lyricsStaged)
+                            lyricsRestored = true
                         }
                         else -> {
                             val bytes = zip.readBytes()
@@ -237,6 +256,11 @@ object Backup {
                                 entry.name == LOCAL_DOUJIN_NAME ->
                                     writeInto(
                                         File(context.filesDir, LocalDoujinStore.FILE_NAME),
+                                        bytes,
+                                    )
+                                entry.name == MANUAL_OVERRIDE_NAME ->
+                                    writeInto(
+                                        File(context.filesDir, ManualOverrideStore.FILE_NAME),
                                         bytes,
                                     )
                                 entry.name in EXTRA_JSON_FILES ->
@@ -304,6 +328,15 @@ object Backup {
                         }
                     }
                 }
+            }
+            if (lyricsRestored) {
+                WebDavLibraryBackup.restore(
+                    lyricsStaged,
+                    lyricsFile,
+                    sourcePrefix,
+                    targetPrefix,
+                )
+                lyricsStaged.delete()
             }
             Result(settings, shards, covers, discOverrides, songs, needsWebDavPassword(context))
         } catch (e: Exception) {
@@ -405,6 +438,14 @@ object Backup {
                     "DLsite 资料库: 已包含（${localDoujin.length()} 字节）"
                 } else {
                     "DLsite 资料库: 无"
+                }
+            )
+            val manualOverride = File(context.filesDir, MANUAL_OVERRIDE_NAME)
+            appendLine(
+                if (manualOverride.isFile && manualOverride.length() > 0L) {
+                    "手改字段（金额/日期/系列）: 已包含（${manualOverride.length()} 字节）"
+                } else {
+                    "手改字段（金额/日期/系列）: 无"
                 }
             )
             appendLine(if (lyricFrame.isFile) "歌词图片框配置: 已包含" else "歌词图片框配置: 无")

@@ -77,6 +77,9 @@ class PlaylistDetailFragment :
 
     override fun getToolbarParent() = detailModel.currentPlaylist.value
 
+    // 平板使用「顶部宽屏横幅 + 全宽曲目列表」，不再占用左侧资料栏
+    override val useDualPaneOnTablet: Boolean = false
+
     override fun onBindingCreated(binding: FragmentDetailBinding, savedInstanceState: Bundle?) {
         super.onBindingCreated(binding, savedInstanceState)
 

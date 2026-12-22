@@ -167,6 +167,7 @@ class PlaybackPanelFragment :
                     resources.configuration.screenWidthDp >= 720
             view.updatePadding(
                 left = bars.left,
+                top = bars.top,
                 right = if (isDualPane) 0 else bars.right,
                 bottom = bars.bottom,
             )

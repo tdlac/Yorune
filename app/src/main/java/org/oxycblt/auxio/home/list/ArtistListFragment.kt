@@ -55,7 +55,6 @@ import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.getPlural
 import org.oxycblt.auxio.util.inflater
 import org.oxycblt.auxio.util.positiveOrNull
-import org.oxycblt.auxio.util.responsiveGridSpan
 import org.oxycblt.musikr.Artist
 import org.oxycblt.musikr.Music
 import org.oxycblt.musikr.MusicParent
@@ -95,7 +94,7 @@ class ArtistListFragment :
 
         binding.homeRecycler.apply {
             id = R.id.home_artist_recycler
-            val initialSpan = requireContext().responsiveGridSpan(homeModel.artistGridSpan.value)
+            val initialSpan = homeModel.artistGridSpan.value.coerceIn(1, 6)
             layoutManager = GridLayoutManager(requireContext(), initialSpan)
             adapter = artistAdapter
             artistAdapter.setSpanCount(initialSpan)
@@ -126,13 +125,17 @@ class ArtistListFragment :
     }
 
     private fun updateGridSpan(baseSpan: Int) {
-        val span = requireContext().responsiveGridSpan(baseSpan)
+        val span = baseSpan.coerceIn(1, 6)
         val recyclerView = requireBinding().homeRecycler
         val currentLayoutManager = recyclerView.layoutManager as? GridLayoutManager
-        if (currentLayoutManager == null || currentLayoutManager.spanCount != span) {
+        // Keep the same layout manager so the scroll position survives a column-count change.
+        if (currentLayoutManager == null) {
             recyclerView.layoutManager = GridLayoutManager(requireContext(), span)
+        } else if (currentLayoutManager.spanCount != span) {
+            currentLayoutManager.spanCount = span
         }
         artistAdapter.setSpanCount(span)
+        recyclerView.requestLayout()
     }
 
     override fun onDestroyBinding(binding: FragmentHomeListBinding) {

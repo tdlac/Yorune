@@ -184,7 +184,70 @@ class ZipCryptoAndUrlTest {
         }
     }
 
-    private fun encryptZipCrypto(plain: ByteArray, password: String, checkByte: Int): ByteArray {
+    @Test
+    fun zipCryptoNonAsciiGbkPasswordFallbackDecrypts() {
+        val plain = "hello gbk password".toByteArray(StandardCharsets.UTF_8)
+        val crc = CRC32().apply { update(plain) }.value
+        val checkByte = ((crc ushr 24) and 0xFF).toInt()
+        val password = "密码测试"
+        val gbkBytes = password.toByteArray(java.nio.charset.Charset.forName("GBK"))
+
+        val encrypted = encryptZipCryptoBytes(plain, gbkBytes, checkByte)
+        val candidates = zipCryptoPasswordCandidates(password)
+        assertTrue("Non-ASCII password should produce UTF-8 + GBK candidates", candidates.size >= 2)
+        assertTrue(candidates.any { it.contentEquals(gbkBytes) })
+
+        var decrypted: ByteArray? = null
+        for (cand in candidates) {
+            try {
+                decrypted =
+                    ZipCryptoInputStream(ByteArrayInputStream(encrypted), cand, checkByte).use {
+                        it.readBytes()
+                    }
+                break
+            } catch (_: ZipPasswordException) {
+                // try next charset
+            }
+        }
+        assertNotNull("Expected GBK candidate to decrypt payload", decrypted)
+        assertArrayEquals(plain, decrypted)
+    }
+
+    @Test
+    fun detectUnsupportedArchiveMagicIdentifiesRarAnd7z() {
+        val rarHeader = byteArrayOf(0x52, 0x61, 0x72, 0x21, 0x1A, 0x07, 0x01, 0x00)
+        val rarErr = detectUnsupportedArchiveMagic(rarHeader)
+        assertNotNull(rarErr)
+        assertEquals("RAR", rarErr!!.detectedFormat)
+
+        val sevenZHeader = byteArrayOf(0x37, 0x7A, 0xBC.toByte(), 0xAF.toByte(), 0x27, 0x1C, 0x00, 0x04)
+        val sevenZErr = detectUnsupportedArchiveMagic(sevenZHeader)
+        assertNotNull(sevenZErr)
+        assertEquals("7z", sevenZErr!!.detectedFormat)
+
+        val zipHeader = byteArrayOf(0x50, 0x4B, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00)
+        assertEquals(null, detectUnsupportedArchiveMagic(zipHeader))
+    }
+
+    @Test
+    fun maxAllowedExtractedBytesCapsDecompressionBombs() {
+        // Small entry gets at least 64 MB safety margin
+        assertEquals(64L * 1024L * 1024L + 1024L, maxAllowedExtractedBytes(1024L))
+        // 500 MB WAV gets 1000 MB cap
+        assertEquals(1000L * 1024L * 1024L, maxAllowedExtractedBytes(500L * 1024L * 1024L))
+        // Huge declared size or overflow is clamped at 4 GB hard ceiling
+        assertEquals(MAX_EXTRACT_HARD_CAP_BYTES, maxAllowedExtractedBytes(3L * 1024L * 1024L * 1024L))
+        assertEquals(MAX_EXTRACT_HARD_CAP_BYTES, maxAllowedExtractedBytes(Long.MAX_VALUE))
+    }
+
+    private fun encryptZipCrypto(plain: ByteArray, password: String, checkByte: Int): ByteArray =
+        encryptZipCryptoBytes(plain, password.toByteArray(StandardCharsets.UTF_8), checkByte)
+
+    private fun encryptZipCryptoBytes(
+        plain: ByteArray,
+        passwordBytes: ByteArray,
+        checkByte: Int,
+    ): ByteArray {
         val keys = intArrayOf(0x12345678, 0x23456789, 0x34567890)
         val crcTable =
             IntArray(256) { n ->
@@ -205,7 +268,7 @@ class ZipCryptoAndUrlTest {
             return ((temp * (temp xor 1)) ushr 8) and 0xFF
         }
 
-        for (b in password.toByteArray(StandardCharsets.UTF_8)) {
+        for (b in passwordBytes) {
             updateKeys(b.toInt() and 0xFF)
         }
 
