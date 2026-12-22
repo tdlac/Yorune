@@ -76,6 +76,9 @@ class DetailTabSwipeListener(
         if (view is HorizontalScrollView) {
             return true
         }
+        if (view is RecyclerView && view.layoutManager?.canScrollHorizontally() == true) {
+            return true
+        }
         if (view is ViewGroup) {
             for (i in view.childCount - 1 downTo 0) {
                 val child = view.getChildAt(i)

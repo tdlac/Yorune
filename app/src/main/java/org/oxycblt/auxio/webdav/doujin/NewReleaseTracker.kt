@@ -96,6 +96,133 @@ data class NewReleaseState(
     val allowLateNight: Boolean = true,
 )
 
+/** 追更通道的单条作品候选。[editionIds] 为该作品的全部跨语言版本 ID（日文原版 + 各译制版）。 */
+internal data class TrackedWorkEntry(
+    val productId: String,
+    val title: String,
+    val editionIds: List<String> = emptyList(),
+)
+
+/** 单次检查中最多向 DLsite 官方 API 核验的疑似新作数量，避免礼貌限流被击穿。 */
+internal const val MAX_CREATOR_VERIFY_PER_CHECK = 6
+
+private fun containsJapaneseKana(text: String): Boolean =
+    text.any { it in '\u3040'..'\u309F' || it in '\u30A0'..'\u30FF' }
+
+/**
+ * 对 HTML 初筛候选做纯本地去重：
+ * - 丢弃显式外语/译制版标题；
+ * - 按 [SeriesResolver.canonicalTitleKey] 合并同一作品（键长 >= 4），优先保留带日文假名的原版标题。
+ *
+ * 无网络依赖，可直接在 JVM 单测中调用。
+ */
+internal fun filterCreatorCandidates(raw: List<TrackedWorkEntry>): List<TrackedWorkEntry> {
+    if (raw.isEmpty()) return emptyList()
+    val grouped = LinkedHashMap<String, TrackedWorkEntry>()
+    val shortKeyed = mutableListOf<TrackedWorkEntry>()
+    for (entry in raw) {
+        if (SeriesResolver.isForeignEditionTitle(entry.title)) continue
+        val key = SeriesResolver.canonicalTitleKey(entry.title)
+        if (key.length < 4) {
+            shortKeyed += entry
+            continue
+        }
+        val previous = grouped[key]
+        if (
+            previous == null ||
+                (!containsJapaneseKana(previous.title) && containsJapaneseKana(entry.title))
+        ) {
+            grouped[key] = entry
+        }
+    }
+    return grouped.values + shortKeyed
+}
+
+/**
+ * 对 CV/CIRCLE 通道的初筛候选做多语言版本归一（纯函数，网络查询完全由 [apiLookup] 注入）：
+ * - 每批最多核验前 [MAX_CREATOR_VERIFY_PER_CHECK] 条疑似新作；
+ * - 规范条目任一版本 ID 已知 => 判为已知作品的新译制版，只记 ID 不推送；
+ * - API 返回纯非音声排除 => 丢弃并记 ID；
+ * - 真正新作 => 用规范日文原版替换候选，并把全部跨语言版本并入 known；
+ * - API 失败/无响应 => 保守保留初筛结果（显式外语标题已在 [filterCreatorCandidates] 阶段剔除）。
+ *
+ * @return 真正需要推送的去重新作列表 to 需追加进 knownWorkIds 的全部 ID 集合。
+ */
+internal fun resolveFreshCreatorWorks(
+    candidates: List<TrackedWorkEntry>,
+    knownWorkIds: Set<String>,
+    apiLookup: (String) -> SeriesRosterCache.CollapsedSeriesRoster?,
+): Pair<List<TrackedWorkEntry>, Set<String>> {
+    if (candidates.isEmpty()) return emptyList<TrackedWorkEntry>() to emptySet()
+
+    fun idsOf(entry: TrackedWorkEntry): List<String> =
+        (listOf(entry.productId) + entry.editionIds)
+            .map { it.trim().uppercase() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+
+    val known = knownWorkIds.map { it.trim().uppercase() }.filter { it.isNotEmpty() }.toMutableSet()
+    val fresh = mutableListOf<TrackedWorkEntry>()
+    var verified = 0
+
+    for (entry in candidates) {
+        val entryIds = idsOf(entry)
+        if (entryIds.any { it in known }) {
+            // 已知作品的其它版本：补全 ID 即可，绝不推送。
+            known.addAll(entryIds)
+            continue
+        }
+        if (verified >= MAX_CREATOR_VERIFY_PER_CHECK) {
+            // 超出本批核验配额：保守保留初筛结果。
+            fresh += entry
+            known.addAll(entryIds)
+            continue
+        }
+        val rjId =
+            SeriesRosterCache.normalizeWorkId(entry.productId) ?: entry.productId.trim().uppercase()
+        val collapsed = runCatching { apiLookup(rjId) }.getOrNull()
+        verified++
+        if (collapsed == null || (collapsed.works.isEmpty() && collapsed.excludedIds.isEmpty())) {
+            // API 失败/空响应：保守保留初筛结果。
+            fresh += entry
+            known.addAll(entryIds)
+            continue
+        }
+        if (entryIds.any { it in collapsed.excludedIds } || rjId in collapsed.excludedIds) {
+            // API 确认纯非音声作品：丢弃并记入已知，防止下轮反复查询。
+            known.add(rjId)
+            known.addAll(entryIds)
+            continue
+        }
+        val canonical =
+            collapsed.works.firstOrNull { rjId in it.editionIds } ?: collapsed.works.firstOrNull()
+        if (canonical == null) {
+            fresh += entry
+            known.addAll(entryIds)
+            continue
+        }
+        val canonicalProductId = canonical.productId.trim().uppercase()
+        val canonicalEditionIds = canonical.editionIds.map { it.trim().uppercase() }.distinct()
+        val canonicalIds = (listOf(canonicalProductId) + canonicalEditionIds).distinct()
+        if (canonicalIds.any { it in known }) {
+            // 已知作品的新语言译制版：并入 known，不推送。
+            known.addAll(canonicalIds)
+            known.addAll(entryIds)
+            continue
+        }
+        // 全新作品：用归并后的日文原版替换候选，并合并全部跨语言版本。
+        fresh +=
+            TrackedWorkEntry(
+                productId = canonicalProductId,
+                title = canonical.title,
+                editionIds = canonicalEditionIds,
+            )
+        known.addAll(canonicalIds)
+        known.addAll(entryIds)
+    }
+    return fresh to known
+}
+
 /**
  * Tracks followed Voice Actors (CVs) and Circles and periodically polls DLsite's public
  * search pages for newly released audio works, notifying the user locally.
@@ -114,6 +241,7 @@ constructor(
             .readTimeout(20, TimeUnit.SECONDS)
             .followRedirects(true)
             .build()
+    private var lastCreatorApiAtMs = 0L
 
     private val _state = MutableStateFlow(loadFromDisk())
     val state: StateFlow<NewReleaseState> = _state.asStateFlow()
@@ -237,28 +365,40 @@ constructor(
                     updatedCreators += creator
                     continue
                 }
-                val foundIds = found.map { it.first }.toSet()
+                val foundIds =
+                    found.flatMap { listOf(it.productId) + it.editionIds }.map { it.uppercase() }.toSet()
                 if (creator.knownWorkIds.isEmpty()) {
                     // Baseline seed: record current catalog without spamming old releases.
                     updatedCreators +=
-                        creator.copy(knownWorkIds = foundIds, lastCheckedMs = now)
+                        creator.copy(knownWorkIds = foundIds.take(400).toSet(), lastCheckedMs = now)
                 } else {
-                    val fresh = found.filter { it.first !in creator.knownWorkIds }
-                    for ((rjId, title) in fresh) {
+                    val (fresh, idsToRecord) =
+                        if (creator.kind != CreatorKind.SERIES) {
+                            // CV/CIRCLE 通道：对疑似新作做官方 API 多语言版本核验（网络查询由回调注入）。
+                            resolveFreshCreatorWorks(found, creator.knownWorkIds) { rjId ->
+                                queryCreatorWorkEditions(rjId)
+                            }
+                        } else {
+                            found.filter { work ->
+                                val allIds = listOf(work.productId) + work.editionIds
+                                allIds.none { it in creator.knownWorkIds }
+                            } to foundIds
+                        }
+                    for (work in fresh) {
                         discovered +=
                             NewReleaseItem(
-                                productId = rjId,
-                                title = title,
+                                productId = work.productId,
+                                title = work.title,
                                 creatorName = creator.name,
                                 creatorKind = creator.kind,
-                                url = "https://www.dlsite.com/maniax/work/=/product_id/$rjId.html",
+                                url = "https://www.dlsite.com/maniax/work/=/product_id/${work.productId}.html",
                                 discoveredAtMs = now,
                                 read = false,
                             )
                     }
                     updatedCreators +=
                         creator.copy(
-                            knownWorkIds = (creator.knownWorkIds + foundIds).take(200).toSet(),
+                            knownWorkIds = (creator.knownWorkIds + idsToRecord).take(400).toSet(),
                             lastCheckedMs = now,
                         )
                 }
@@ -277,7 +417,7 @@ constructor(
         }
 
     /** 追更系列：复用 [SeriesRosterCache] 按 `series_id` 精确查最新作品，同时更新共享缓存。 */
-    private suspend fun fetchSeriesWorks(creator: TrackedCreator): List<Pair<String, String>>? {
+    private suspend fun fetchSeriesWorks(creator: TrackedCreator): List<TrackedWorkEntry>? {
         return when (
             val res =
                 seriesRosterCache.refreshSeries(
@@ -286,19 +426,21 @@ constructor(
                     force = true,
                 )
         ) {
-            is SeriesRosterCache.RefreshResult.Updated -> res.works.map { it.productId to it.title }
-            is SeriesRosterCache.RefreshResult.UpToDate -> res.works.map { it.productId to it.title }
+            is SeriesRosterCache.RefreshResult.Updated ->
+                res.works.map { TrackedWorkEntry(it.productId, it.title, it.editionIds) }
+            is SeriesRosterCache.RefreshResult.UpToDate ->
+                res.works.map { TrackedWorkEntry(it.productId, it.title, it.editionIds) }
             SeriesRosterCache.RefreshResult.Cooldown ->
                 seriesRosterCache
                     .mergeWorks(creator.seriesId, emptyList())
-                    .map { it.productId to it.title }
+                    .map { TrackedWorkEntry(it.productId, it.title, it.editionIds) }
                     .takeIf { it.isNotEmpty() }
             SeriesRosterCache.RefreshResult.Failed -> null
         }
     }
 
     /** Fetches recent RJ work IDs and titles for [creator] from DLsite's public search page. */
-    private fun fetchCreatorWorks(creator: TrackedCreator): List<Pair<String, String>> {
+    private fun fetchCreatorWorks(creator: TrackedCreator): List<TrackedWorkEntry> {
         val encoded = URLEncoder.encode(creator.name, "UTF-8")
         val urls =
             listOf(
@@ -337,7 +479,53 @@ constructor(
             }
             if (out.size >= 30) break
         }
-        return out.entries.map { it.key to it.value }
+        return filterCreatorCandidates(out.entries.map { TrackedWorkEntry(it.key, it.value) })
+    }
+
+    /**
+     * 礼貌串行查询 DLsite 官方 API，拿到疑似新作的跨语言版本归一结果。
+     * girls / maniax / home 依次尝试，相邻请求间隔 >= [CREATOR_API_INTERVAL_MS]；
+     * 失败或全分区无结果时返回 null，交由 [resolveFreshCreatorWorks] 保守降级。
+     */
+    private fun queryCreatorWorkEditions(rjId: String): SeriesRosterCache.CollapsedSeriesRoster? {
+        val id = SeriesRosterCache.normalizeWorkId(rjId) ?: return null
+        val rawItems = mutableListOf<SeriesRosterCache.RawApiWork>()
+        var anySuccess = false
+        for (site in CREATOR_API_SITES) {
+            val wait = CREATOR_API_INTERVAL_MS - (System.currentTimeMillis() - lastCreatorApiAtMs)
+            if (wait > 0) Thread.sleep(wait)
+            lastCreatorApiAtMs = System.currentTimeMillis()
+            val url = "https://www.dlsite.com/$site/api/=/product.json?workno=$id"
+            val req =
+                Request.Builder()
+                    .url(url)
+                    .header("User-Agent", USER_AGENT)
+                    .header("Accept", "application/json")
+                    .header("Accept-Language", "zh-CN,zh;q=0.9,ja;q=0.8")
+                    .header("Cookie", "adultchecked=1")
+                    .build()
+            val body =
+                runCatching {
+                        http.newCall(req).execute().use { resp ->
+                            if (resp.isSuccessful) {
+                                anySuccess = true
+                                resp.body?.string().orEmpty()
+                            } else {
+                                ""
+                            }
+                        }
+                    }
+                    .getOrDefault("")
+            if (body.isBlank()) continue
+            val parsed = SeriesRosterCache.parseRawItemsFromApiJson(body)
+            rawItems += parsed
+            // 已拿到该作品（或其语言版本）即可停止，避免同一作品重复请求三个分区
+            if (parsed.any { id in it.editionIds }) break
+        }
+        if (rawItems.isEmpty()) {
+            return if (anySuccess) SeriesRosterCache.CollapsedSeriesRoster(emptyList(), emptySet()) else null
+        }
+        return SeriesRosterCache.collapseRawApiWorksWithExclusions(rawItems)
     }
 
     private fun shouldNotifyNow(allowLateNight: Boolean): Boolean {
@@ -536,6 +724,8 @@ constructor(
         private const val JOB_ID = 0x5952_02
         private const val MAX_STORED_RELEASES = 60
         private const val POLITE_INTERVAL_MS = 3_000L
+        private const val CREATOR_API_INTERVAL_MS = 1_200L
+        private val CREATOR_API_SITES = listOf("girls", "maniax", "home")
         const val CHANNEL_ID = "yorune_new_releases"
         const val NOTIFICATION_ID = 0x5952_20
         private const val USER_AGENT =

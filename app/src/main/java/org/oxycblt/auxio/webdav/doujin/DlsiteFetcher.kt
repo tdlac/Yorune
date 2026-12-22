@@ -560,12 +560,15 @@ internal class DlsiteFetcher(private val client: DlsiteClient = DlsiteClient()) 
             val own = jsonText(product["product_id"]).uppercase()
             val translation = product["translation_info"] as? Map<*, *>
             val declared = jsonText(translation?.get("original_workno")).uppercase()
-            if (declared.isNotEmpty() && declared != own) {
+            if (declared.isNotEmpty() && declared != own && !declared.equals("NULL", ignoreCase = true)) {
                 return declared
             }
             val jpn =
                 editionList(product["language_editions"]).firstOrNull {
-                    jsonText(it["lang"]).uppercase() == "JPN"
+                    SeriesRosterCache.isJapaneseLanguageEdition(
+                        label = jsonText(it["label"]),
+                        lang = jsonText(it["lang"]),
+                    )
                 }
             val workno = jsonText(jpn?.get("workno")).uppercase()
             return if (workno.isEmpty() || workno == own) "" else workno
