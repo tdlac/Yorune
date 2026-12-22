@@ -427,7 +427,7 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
         get() =
             sharedPreferences.getBoolean(
                 getString(R.string.set_key_notification_statusbar_lyrics),
-                true,
+                false,
             )
         set(value) {
             sharedPreferences.edit {

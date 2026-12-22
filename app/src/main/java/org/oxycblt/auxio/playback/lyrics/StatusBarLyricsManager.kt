@@ -21,25 +21,23 @@ package org.oxycblt.auxio.playback.lyrics
 import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.content.BroadcastReceiver
+import android.content.ComponentCallbacks
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.text.TextUtils
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.FrameLayout
-import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
@@ -50,20 +48,20 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.playback.PlaybackSettings
 import org.oxycblt.auxio.playback.state.PlaybackStateManager
 import org.oxycblt.auxio.playback.state.Progression
 import org.oxycblt.auxio.privacy.PrivacyStore
 import timber.log.Timber as L
 
 /**
- * 真正的状态栏歌词（仿网易云音乐状态栏歌词实现）。
+ * 真正的状态栏歌词（顶层穿透悬浮窗实现）。
  *
- * 基于系统级顶层穿透悬浮窗（`TYPE_APPLICATION_OVERLAY` + `FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCHABLE |
- * FLAG_LAYOUT_IN_SCREEN | FLAG_LAYOUT_NO_LIMITS` + `LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS`），
- * 无需 Root/Xposed 或厂商白名单，在 HyperOS/MIUI、ColorOS、OriginOS、原生 Android 上均可稳定贴合状态栏实时滚动显示，
- * 且触摸完全穿透，不阻挡下拉通知栏与状态栏交互。
+ * 支持横竖屏独立位置记忆、自动跟随系统深浅色文字、VTT/SRT `endTimeMs` 精准自适应滚速、
+ * 中途 Seek/恢复按进度续滚，以及播放倍速实时联动。
  */
 @Singleton
 class StatusBarLyricsManager
@@ -72,21 +70,23 @@ constructor(
     @ApplicationContext private val context: Context,
     private val lyricRepository: LyricRepository,
     private val settings: StatusBarLyricsSettings,
+    private val playbackSettings: PlaybackSettings,
     private val playbackStateManager: PlaybackStateManager,
     private val privacyStore: PrivacyStore,
-) : PlaybackStateManager.Listener {
+) : PlaybackStateManager.Listener, PlaybackSettings.Listener {
 
     private val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val keyguardManager =
         context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
     private var containerView: FrameLayout? = null
-    private var lyricTextView: TextView? = null
+    private var lyricTextView: StatusBarMarqueeTextView? = null
     private var windowParams: WindowManager.LayoutParams? = null
 
     private var scope: CoroutineScope? = null
     private var lyricsJob: Job? = null
     private var privacyJob: Job? = null
     private var lockReceiverRegistered = false
+    private var configCallbackRegistered = false
     private var attached = false
 
     private val lockStateReceiver =
@@ -96,9 +96,21 @@ constructor(
             }
         }
 
+    private val configCallbacks =
+        object : ComponentCallbacks {
+            override fun onConfigurationChanged(newConfig: Configuration) {
+                syncVisibilityAndStyle()
+            }
+
+            override fun onLowMemory() = Unit
+        }
+
     private var previewStyle: StatusBarLyricsStyle? = null
     private var isPreviewing = false
     private var lastDisplayedText: String = ""
+    private var lastDisplayedDurationMs: Long? = null
+    private var lastLineTimeMs: Long? = null
+    private var lastNextLineTimeMs: Long? = null
 
     private val prefListener =
         SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -141,8 +153,10 @@ constructor(
             scope = CoroutineScope(Dispatchers.Main.immediate + Job())
         }
         settings.registerListener(prefListener)
+        playbackSettings.registerListener(this)
         playbackStateManager.addListener(this)
         registerLockStateReceiver()
+        registerConfigCallbacks()
         startObservingPrivacy()
         syncVisibilityAndStyle()
     }
@@ -150,8 +164,10 @@ constructor(
     fun release() {
         attached = false
         settings.unregisterListener(prefListener)
+        playbackSettings.unregisterListener(this)
         playbackStateManager.removeListener(this)
         unregisterLockStateReceiver()
+        unregisterConfigCallbacks()
         privacyJob?.cancel()
         privacyJob = null
         lyricsJob?.cancel()
@@ -187,6 +203,21 @@ constructor(
         runCatching { context.unregisterReceiver(lockStateReceiver) }
     }
 
+    private fun registerConfigCallbacks() {
+        if (configCallbackRegistered) return
+        runCatching {
+                context.registerComponentCallbacks(configCallbacks)
+                configCallbackRegistered = true
+            }
+            .onFailure { L.w(it, "Failed to register configuration callbacks") }
+    }
+
+    private fun unregisterConfigCallbacks() {
+        if (!configCallbackRegistered) return
+        configCallbackRegistered = false
+        runCatching { context.unregisterComponentCallbacks(configCallbacks) }
+    }
+
     private fun startObservingPrivacy() {
         if (privacyJob?.isActive == true) return
         val s = scope ?: CoroutineScope(Dispatchers.Main.immediate + Job()).also { scope = it }
@@ -215,10 +246,14 @@ constructor(
     }
 
     override fun onProgressionChanged(progression: Progression) {
-        syncVisibilityAndStyle()
+        syncVisibilityAndStyle(recalculateDuration = true)
     }
 
-    fun syncVisibilityAndStyle() {
+    override fun onPlaybackSpeedChanged() {
+        syncVisibilityAndStyle(recalculateDuration = true)
+    }
+
+    fun syncVisibilityAndStyle(recalculateDuration: Boolean = false) {
         val shouldShow =
             canDrawOverlays() &&
                 !isBlockedByLockscreenPrivacy() &&
@@ -233,7 +268,11 @@ constructor(
         ensureOverlayCreated()
         applyStyleToOverlay()
         startObservingLyrics()
-        updateDisplayedText(lyricRepository.currentLyricLine.value)
+        updateDisplayedText(
+            lyricRepository.currentLyricLine.value,
+            lyricRepository.nextLyricLine.value,
+            recalculateDuration = recalculateDuration,
+        )
     }
 
     private fun startObservingLyrics() {
@@ -241,15 +280,63 @@ constructor(
         val s = scope ?: CoroutineScope(Dispatchers.Main.immediate + Job()).also { scope = it }
         lyricsJob =
             s.launch {
-                lyricRepository.currentLyricLine.collect { line ->
-                    updateDisplayedText(line)
-                }
+                combine(lyricRepository.currentLyricLine, lyricRepository.nextLyricLine) { cur, next ->
+                        cur to next
+                    }
+                    .collect { (line, nextLine) ->
+                        updateDisplayedText(line, nextLine)
+                    }
             }
     }
 
-    private fun updateDisplayedText(line: LyricLine?) {
+    /**
+     * 估算当前句的真实墙钟展示时长（毫秒）与中途切入时的起始滚动进度（0f..0.92f）。
+     *
+     * 优先采纳 VTT/SRT 字幕自带的 `endTimeMs`，避免台词念完后长时间静音把滚速拉慢；
+     * 若用户中途拖动进度条或暂停后恢复，则按已播比例直接从对应位置平滑续滚至句尾。
+     */
+    private fun estimateLineTiming(line: LyricLine?, nextLine: LyricLine?): Pair<Long?, Float> {
+        if (line == null) {
+            return (if (isPreviewing) PREVIEW_ADAPTIVE_DURATION_MS else null) to 0f
+        }
+        val playbackSpeed = playbackSettings.playbackSpeed.coerceIn(0.5f, 3.0f)
+        val elapsedMs = playbackStateManager.progression.calculateElapsedPositionMs()
+
+        val nextStartMs = nextLine?.timeMs?.takeIf { it > line.timeMs }
+        val explicitEndMs = line.endTimeMs?.takeIf { it > line.timeMs }
+        val songDurationMs = playbackStateManager.currentSong?.durationMs
+
+        val effectiveEndMs =
+            when {
+                explicitEndMs != null && nextStartMs != null -> minOf(explicitEndMs, nextStartMs)
+                explicitEndMs != null -> explicitEndMs
+                nextStartMs != null -> nextStartMs
+                songDurationMs != null && songDurationMs > line.timeMs ->
+                    minOf(songDurationMs, line.timeMs + 8_000L)
+                else -> null
+            } ?: return null to 0f
+
+        val fullMediaMs = (effectiveEndMs - line.timeMs).coerceAtLeast(900L)
+        val fullWallMs = (fullMediaMs / playbackSpeed).toLong().coerceAtLeast(900L)
+
+        // 中途 Seek 或暂停后恢复：若当前播放点已落入本句中后段，按进度比例续滚而非重头飞闪
+        val progress =
+            if (elapsedMs > line.timeMs + 350L && fullMediaMs > 1_200L) {
+                ((elapsedMs - line.timeMs).toFloat() / fullMediaMs.toFloat()).coerceIn(0f, 0.92f)
+            } else {
+                0f
+            }
+        return fullWallMs to progress
+    }
+
+    private fun updateDisplayedText(
+        line: LyricLine?,
+        nextLine: LyricLine?,
+        recalculateDuration: Boolean = false,
+    ) {
         val tv = lyricTextView ?: return
         val container = containerView ?: return
+        val style = activeStyle
 
         val rawLine =
             line?.translation?.trim()?.takeIf { it.isNotEmpty() }
@@ -257,25 +344,63 @@ constructor(
         val text =
             when {
                 rawLine.isNotEmpty() -> rawLine.replace('\n', ' ')
-                isPreviewing -> "状态栏歌词实时预览 · Yorune"
+                isPreviewing -> PREVIEW_LYRIC_TEXT
                 else -> ""
             }
 
         if (text.isEmpty()) {
+            tv.stopScrolling()
             container.visibility = View.INVISIBLE
             lastDisplayedText = ""
+            lastDisplayedDurationMs = null
+            lastLineTimeMs = null
+            lastNextLineTimeMs = null
             return
         }
 
+        val activeLine = if (rawLine.isNotEmpty()) line else null
+        val activeLineTimeMs = activeLine?.timeMs
+        val activeNextTimeMs = if (rawLine.isNotEmpty()) nextLine?.timeMs else null
+        val shouldLoopPreview = rawLine.isEmpty() && isPreviewing
         container.visibility = View.VISIBLE
         if (text != lastDisplayedText) {
+            val (durationMs, initialProgress) = estimateLineTiming(activeLine, nextLine)
             lastDisplayedText = text
+            lastDisplayedDurationMs = durationMs
+            lastLineTimeMs = activeLineTimeMs
+            lastNextLineTimeMs = activeNextTimeMs
             tv.animate().cancel()
             tv.alpha = 0.25f
-            tv.text = text
-            tv.isSelected = false
-            tv.isSelected = true
+            tv.setLyricContent(
+                newText = text,
+                durationMs = durationMs,
+                adaptive = style.adaptiveSpeed,
+                speedPercent = style.scrollSpeedPercent,
+                loopOnEnd = shouldLoopPreview,
+                initialProgress = initialProgress,
+                forceRestart = true,
+            )
             tv.animate().alpha(1f).setDuration(180L).start()
+        } else if (
+            recalculateDuration ||
+                activeLineTimeMs != lastLineTimeMs ||
+                activeNextTimeMs != lastNextLineTimeMs
+        ) {
+            val (durationMs, initialProgress) = estimateLineTiming(activeLine, nextLine)
+            lastLineTimeMs = activeLineTimeMs
+            lastNextLineTimeMs = activeNextTimeMs
+            if (recalculateDuration || durationMs != lastDisplayedDurationMs) {
+                lastDisplayedDurationMs = durationMs
+                tv.setLyricContent(
+                    newText = text,
+                    durationMs = durationMs,
+                    adaptive = style.adaptiveSpeed,
+                    speedPercent = style.scrollSpeedPercent,
+                    loopOnEnd = shouldLoopPreview,
+                    initialProgress = initialProgress,
+                    forceRestart = recalculateDuration,
+                )
+            }
         }
     }
 
@@ -283,23 +408,7 @@ constructor(
     private fun ensureOverlayCreated() {
         if (containerView != null) return
 
-        val density = context.resources.displayMetrics.density
-        val tv =
-            TextView(context).apply {
-                isSingleLine = true
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.MARQUEE
-                marqueeRepeatLimit = -1
-                isSelected = true
-                isFocusable = false
-                isFocusableInTouchMode = false
-                isHorizontalFadingEdgeEnabled = true
-                setFadingEdgeLength((10f * density).toInt())
-                gravity = Gravity.CENTER_VERTICAL or Gravity.START
-                typeface = Typeface.DEFAULT_BOLD
-                includeFontPadding = false
-                setPadding((4f * density).toInt(), 0, (4f * density).toInt(), 0)
-            }
+        val tv = StatusBarMarqueeTextView(context)
 
         val root =
             FrameLayout(context).apply {
@@ -323,25 +432,41 @@ constructor(
         }
     }
 
+    private fun isCurrentLandscape(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = runCatching { windowManager.currentWindowMetrics.bounds }.getOrNull()
+            if (bounds != null && bounds.width() > 0 && bounds.height() > 0) {
+                return bounds.width() > bounds.height()
+            }
+        }
+        return StatusBarLyricsStyle.isLandscape(context)
+    }
+
     private fun applyStyleToOverlay() {
         val root = containerView ?: return
         val tv = lyricTextView ?: return
         val style = activeStyle
+        val isLandscape = isCurrentLandscape()
+        val layout = style.layoutFor(isLandscape)
+        val resolvedTextColor = style.resolveTextColor(StatusBarLyricsStyle.isNightMode(context))
         val density = context.resources.displayMetrics.density
 
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, style.fontSizeSp.toFloat())
-        tv.setTextColor(style.textColor)
-        tv.gravity =
-            when (style.position) {
+        tv.setTextSizeSp(style.fontSizeSp.toFloat())
+        tv.setTextColor(resolvedTextColor)
+        tv.setAlignmentGravity(
+            when (layout.position) {
                 StatusBarLyricPosition.CENTER -> Gravity.CENTER
                 StatusBarLyricPosition.RIGHT -> Gravity.CENTER_VERTICAL or Gravity.END
                 StatusBarLyricPosition.LEFT -> Gravity.CENTER_VERTICAL or Gravity.START
             }
+        )
 
         // 深色字体配淡白影，浅色字体配柔和暗影，保证任意壁纸/应用顶栏清晰可读
-        val isDarkText = ColorUtils.calculateLuminance(style.textColor) < 0.35
-        val shadowColor = if (isDarkText) Color.argb(140, 255, 255, 255) else Color.argb(180, 0, 0, 0)
-        tv.setShadowLayer(2.2f * density, 0f, 0.8f * density, shadowColor)
+        val isDarkText = ColorUtils.calculateLuminance(resolvedTextColor) < 0.35
+        val shadowColor = if (isDarkText) Color.argb(160, 255, 255, 255) else Color.argb(190, 0, 0, 0)
+        tv.setShadow(2.2f * density, 0f, 0.8f * density, shadowColor)
+        tv.setHorizontalInsetDp(if (style.showBackground || isPreviewing) 10f else 4f)
+        tv.updateSpeedConfig(style.adaptiveSpeed, style.scrollSpeedPercent)
 
         root.background =
             when {
@@ -369,7 +494,9 @@ constructor(
     @SuppressLint("RtlHardcoded")
     private fun buildLayoutParams(style: StatusBarLyricsStyle): WindowManager.LayoutParams {
         val density = context.resources.displayMetrics.density
-        val widthPx = (style.widthDp * density).toInt().coerceAtLeast((60 * density).toInt())
+        val isLandscape = isCurrentLandscape()
+        val layout = style.layoutFor(isLandscape)
+        val widthPx = (layout.widthDp * density).toInt().coerceAtLeast((60 * density).toInt())
         val statusBarHeight = getStatusBarHeightPx()
         val heightPx = statusBarHeight.coerceIn((24 * density).toInt(), (44 * density).toInt())
 
@@ -398,13 +525,13 @@ constructor(
             )
 
         params.gravity =
-            when (style.position) {
+            when (layout.position) {
                 StatusBarLyricPosition.LEFT -> Gravity.TOP or Gravity.START
                 StatusBarLyricPosition.CENTER -> Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 StatusBarLyricPosition.RIGHT -> Gravity.TOP or Gravity.END
             }
-        params.x = (style.offsetXdp * density).toInt()
-        params.y = (style.offsetYdp * density).toInt()
+        params.x = (layout.offsetXdp * density).toInt()
+        params.y = (layout.offsetYdp * density).toInt()
         params.alpha = (style.alphaPercent / 100f).coerceIn(0.4f, 1.0f)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -444,10 +571,20 @@ constructor(
 
     private fun dismissOverlay() {
         val view = containerView ?: return
+        lyricTextView?.stopScrolling()
         containerView = null
         lyricTextView = null
         windowParams = null
         lastDisplayedText = ""
+        lastDisplayedDurationMs = null
+        lastLineTimeMs = null
+        lastNextLineTimeMs = null
         runCatching { windowManager.removeViewImmediate(view) }
+    }
+
+    companion object {
+        private const val PREVIEW_LYRIC_TEXT =
+            "状态栏歌词实时预览 · 滚动速度会贴合每句歌词时长自适应调整 · Yorune"
+        private const val PREVIEW_ADAPTIVE_DURATION_MS = 4_200L
     }
 }

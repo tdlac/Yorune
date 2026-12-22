@@ -139,13 +139,15 @@ internal class LyricDiskCache(
                 out.writeLong(line.timeMs)
                 writeString(out, line.text)
                 writeNullableString(out, line.translation)
+                out.writeLong(line.endTimeMs ?: -1L)
             }
         }
     }
 
     private fun deserialize(inp: DataInputStream): LyricBundle? {
         if (inp.readInt() != MAGIC) return null
-        if (inp.readInt() != FORMAT_VERSION) return null
+        val version = inp.readInt()
+        if (version != 1 && version != FORMAT_VERSION) return null
         val trackCount = inp.readInt()
         if (trackCount !in 1..MAX_TRACKS) return null
         val tracks = ArrayList<LyricTrack>(trackCount)
@@ -164,7 +166,21 @@ internal class LyricDiskCache(
                 val timeMs = inp.readLong()
                 val text = readString(inp)
                 val translation = readNullableString(inp)
-                lines.add(LyricLine(timeMs = timeMs, text = text, translation = translation))
+                val endTimeMs =
+                    if (version >= 2) {
+                        val rawEnd = inp.readLong()
+                        rawEnd.takeIf { it > timeMs }
+                    } else {
+                        null
+                    }
+                lines.add(
+                    LyricLine(
+                        timeMs = timeMs,
+                        text = text,
+                        translation = translation,
+                        endTimeMs = endTimeMs,
+                    )
+                )
             }
             if (lines.isNotEmpty()) {
                 tracks.add(
@@ -219,7 +235,7 @@ internal class LyricDiskCache(
 
     companion object {
         private const val MAGIC = 0x59524C43 // "YRLC"
-        private const val FORMAT_VERSION = 1
+        private const val FORMAT_VERSION = 2
         private const val CACHE_EXT = ".bin"
         private const val MAX_TRACKS = 32
         private const val MAX_LINES = 50_000

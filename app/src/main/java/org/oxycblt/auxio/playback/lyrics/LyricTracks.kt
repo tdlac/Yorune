@@ -549,7 +549,14 @@ object LyricMerger {
                     bucket.add(secText)
                 }
             } else {
-                orphanSecondaryLines.add(LyricLine(timeMs = tSec, text = secText, translation = null))
+                orphanSecondaryLines.add(
+                    LyricLine(
+                        timeMs = tSec,
+                        text = secText,
+                        translation = null,
+                        endTimeMs = secLine.endTimeMs,
+                    )
+                )
             }
         }
 

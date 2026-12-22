@@ -64,6 +64,7 @@
                 android:paddingVertical="@dimen/token_space_md">
 
                 <TextView
+                    android:id="@+id/txt_statusbar_preview_hint"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/desc_statusbar_style_preview_hint"
@@ -249,15 +250,84 @@
                     android:valueTo="18"
                     app:labelBehavior="gone" />
 
-                <!-- 文字颜色 -->
-                <TextView
+                <!-- 按句时长自适应滚速 -->
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switch_statusbar_adaptive_speed"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/token_space_sm"
-                    android:fontFamily="@font/misans_semibold"
-                    android:text="@string/lbl_statusbar_text_color"
+                    android:text="@string/lbl_statusbar_adaptive_speed"
                     android:textColor="?attr/colorOnSurface"
-                    android:textSize="@dimen/token_text_body_sm" />
+                    android:textSize="@dimen/token_text_body" />
+
+                <TextView
+                    android:id="@+id/desc_statusbar_adaptive_speed"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/desc_statusbar_adaptive_speed_on"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="@dimen/token_text_caption" />
+
+                <!-- 滚动速度 / 倍率 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/token_space_sm"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/lbl_statusbar_scroll_speed"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="@dimen/token_text_body_sm" />
+
+                    <TextView
+                        android:id="@+id/val_scroll_speed"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/maple_mono_semibold"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="@dimen/token_text_caption"
+                        tools:text="1.0x" />
+                </LinearLayout>
+
+                <com.google.android.material.slider.Slider
+                    android:id="@+id/slider_scroll_speed"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:stepSize="10"
+                    android:valueFrom="50"
+                    android:valueTo="200"
+                    app:labelBehavior="gone" />
+
+                <!-- 文字颜色 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/token_space_sm"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFamily="@font/misans_semibold"
+                        android:text="@string/lbl_statusbar_text_color"
+                        android:textColor="?attr/colorOnSurface"
+                        android:textSize="@dimen/token_text_body_sm" />
+
+                    <TextView
+                        android:id="@+id/val_text_color_mode"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="@font/maple_mono_semibold"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="@dimen/token_text_caption"
+                        tools:text="自动" />
+                </LinearLayout>
 
                 <LinearLayout
                     android:id="@+id/statusbar_color_row"

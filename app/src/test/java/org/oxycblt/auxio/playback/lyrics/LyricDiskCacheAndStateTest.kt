@@ -12,8 +12,12 @@ package org.oxycblt.auxio.playback.lyrics
 
 import io.mockk.every
 import io.mockk.mockk
+import java.io.DataOutputStream
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.charset.StandardCharsets
 import java.nio.file.Files
+import java.security.MessageDigest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -180,5 +184,128 @@ class LyricDiskCacheAndStateTest {
         repo.clearCurrentLyric()
         assertFalse(repo.isLoading.value)
         assertNull(repo.currentLyric.value)
+    }
+
+    @Test
+    fun `subtitle parser preserves endTimeMs for vtt and srt`() {
+        val vtt =
+            SubtitleParser.parse(
+                """
+                WEBVTT
+
+                00:00:01.000 --> 00:00:02.500
+                こんにちは
+
+                00:00:03.000 --> 00:00:03.000
+                 simultaneously
+
+                00:00:04.000 --> 00:00:03.500
+                 inverted
+
+                00:00:05.000 -->
+                 no end
+                """
+                    .trimIndent()
+            )
+        assertEquals(4, vtt.lines.size)
+        assertEquals(1000L, vtt.lines[0].timeMs)
+        assertEquals("こんにちは", vtt.lines[0].text)
+        assertEquals(2500L, vtt.lines[0].endTimeMs)
+        assertNull(vtt.lines[1].endTimeMs)
+        assertNull(vtt.lines[2].endTimeMs)
+        assertNull(vtt.lines[3].endTimeMs)
+
+        val srt =
+            SubtitleParser.parse(
+                """
+                1
+                00:00:01,000 --> 00:00:02,500
+                你好
+
+                2
+                00:00:03,000 --> 00:00:02,000
+                倒挂
+
+                3
+                00:00:04,000 -->
+                无结束时间
+                """
+                    .trimIndent()
+            )
+        assertEquals(3, srt.lines.size)
+        assertEquals(1000L, srt.lines[0].timeMs)
+        assertEquals(2500L, srt.lines[0].endTimeMs)
+        assertNull(srt.lines[1].endTimeMs)
+        assertNull(srt.lines[2].endTimeMs)
+
+        assertTrue(lyricToSrtText(vtt).contains("00:00:01,000 --> 00:00:02,500"))
+        assertEquals(2500L, SubtitleCueCodec.fromLyric(vtt)[0].endMs)
+    }
+
+    @Test
+    fun `disk cache round-trip preserves endTimeMs for mixed null and non-null lines`() {
+        val cache = LyricDiskCache(tempDir)
+        val uri = "https://cmcloud139.internal/f/endtime/Track.vtt"
+        val bundle =
+            LyricBundle(
+                listOf(
+                    LyricTrack(
+                        id = "track.vtt",
+                        fileName = "track.vtt",
+                        ext = "vtt",
+                        language = LyricLanguage.JAPANESE,
+                        lyric =
+                            Lyric(
+                                listOf(
+                                    LyricLine(1000L, "台词一", null, 2500L),
+                                    LyricLine(3000L, "台词二", "译文", null),
+                                    LyricLine(5000L, "台词三", null, 6200L),
+                                )
+                            ),
+                    )
+                )
+            )
+
+        cache.write(uri, bundle)
+        val loaded = cache.read(uri)
+        assertNotNull(loaded)
+        assertEquals(bundle, loaded)
+        assertEquals(2500L, loaded!!.tracks[0].lyric.lines[0].endTimeMs)
+        assertNull(loaded.tracks[0].lyric.lines[1].endTimeMs)
+        assertEquals(6200L, loaded.tracks[0].lyric.lines[2].endTimeMs)
+    }
+
+    @Test
+    fun `disk cache reads legacy version 1 entries`() {
+        val uri = "https://cmcloud139.internal/f/legacy/Track.lrc"
+        val hash =
+            MessageDigest.getInstance("SHA-256")
+                .digest(uri.toByteArray(StandardCharsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+        val cacheFile = File(tempDir, "$hash.bin")
+        DataOutputStream(FileOutputStream(cacheFile)).use { out ->
+            out.writeInt(0x59524C43)
+            out.writeInt(1)
+            out.writeInt(1)
+            writeLegacyString(out, "a.lrc")
+            writeLegacyString(out, "a.lrc")
+            writeLegacyString(out, "lrc")
+            writeLegacyString(out, "CHINESE")
+            out.writeInt(1)
+            out.writeLong(1000L)
+            writeLegacyString(out, "你好")
+            out.writeInt(-1)
+        }
+
+        val loaded = LyricDiskCache(tempDir).read(uri)
+        assertNotNull(loaded)
+        assertEquals(1, loaded!!.tracks.size)
+        assertEquals(Lyric(listOf(LyricLine(1000L, "你好"))), loaded.tracks[0].lyric)
+    }
+
+    private fun writeLegacyString(out: DataOutputStream, value: String) {
+        val bytes = value.toByteArray(StandardCharsets.UTF_8)
+        out.writeInt(bytes.size)
+        out.write(bytes)
     }
 }

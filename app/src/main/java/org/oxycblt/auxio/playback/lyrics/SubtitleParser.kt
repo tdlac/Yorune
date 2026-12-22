@@ -41,12 +41,15 @@ object SubtitleParser {
             val blockLines = block.lines().map { it.trim() }.filter { it.isNotEmpty() }
             val tsIndex = blockLines.indexOfFirst { it.contains("-->") }
             if (tsIndex < 0) continue
-            val match = TIMESTAMP.find(blockLines[tsIndex]) ?: continue
-            val timeMs = toMs(match)
+            val matches = TIMESTAMP.findAll(blockLines[tsIndex]).toList()
+            if (matches.isEmpty()) continue
+            val timeMs = toMs(matches[0])
+            val rawEndMs = if (matches.size >= 2) toMs(matches[1]) else -1L
+            val endTimeMs = rawEndMs.takeIf { it > timeMs }
             val text =
                 blockLines.drop(tsIndex + 1).joinToString("") { INLINE_TAG.replace(it, "") }.trim()
             if (text.isNotEmpty() && timeMs >= 0) {
-                lines.add(LyricLine(timeMs = timeMs, text = text))
+                lines.add(LyricLine(timeMs = timeMs, text = text, endTimeMs = endTimeMs))
             }
         }
         return Lyric(lines.sortedBy { it.timeMs })
@@ -109,13 +112,16 @@ internal fun lyricToSrtText(lyric: Lyric): String {
     for (i in lines.indices) {
         val cur = lines[i]
         val start = cur.timeMs.coerceAtLeast(0L)
+        val explicitEnd = cur.endTimeMs
         val end =
-            if (i + 1 < lines.size) {
-                val nextStart = lines[i + 1].timeMs
-                if (nextStart > start) (nextStart - 10L).coerceAtLeast(start + 200L)
-                else start + 3_000L
-            } else {
-                start + 4_000L
+            when {
+                explicitEnd != null && explicitEnd > start -> explicitEnd.coerceAtLeast(start + 100L)
+                i + 1 < lines.size -> {
+                    val nextStart = lines[i + 1].timeMs
+                    if (nextStart > start) (nextStart - 10L).coerceAtLeast(start + 200L)
+                    else start + 3_000L
+                }
+                else -> start + 4_000L
             }
         sb.append(i + 1).append('\n')
         sb.append(formatSrtTimeMs(start)).append(" --> ").append(formatSrtTimeMs(end)).append('\n')
@@ -185,14 +191,16 @@ object SubtitleCueCodec {
         val out = ArrayList<EditableSubtitleCue>(lines.size)
         for (i in lines.indices) {
             val start = lines[i].timeMs.coerceAtLeast(0L)
+            val explicitEnd = lines[i].endTimeMs
             val end =
-                if (i + 1 < lines.size) {
-                    val next = lines[i + 1].timeMs
-                    if (next > start + 80L) next - 30L else start + 2_500L
-                } else if (durationMs > start + 200L) {
-                    minOf(durationMs, start + 4_500L)
-                } else {
-                    start + 4_000L
+                when {
+                    explicitEnd != null && explicitEnd > start -> explicitEnd
+                    i + 1 < lines.size -> {
+                        val next = lines[i + 1].timeMs
+                        if (next > start + 80L) next - 30L else start + 2_500L
+                    }
+                    durationMs > start + 200L -> minOf(durationMs, start + 4_500L)
+                    else -> start + 4_000L
                 }
             out.add(
                 EditableSubtitleCue(

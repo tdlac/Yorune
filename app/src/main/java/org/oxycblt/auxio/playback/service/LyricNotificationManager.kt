@@ -185,16 +185,8 @@ class LyricNotificationManager(
         applyLyricToNotification(current, next)
         syncMediaSessionMetadata(current, next)
 
-        if (currentText.isNotBlank() && settings.notificationStatusbarBroadcast) {
-            miuiEmitter.emit(
-                lyric = currentText,
-                isPlaying = isPlaying,
-                title = currentTitle,
-                artist = currentArtist,
-            )
-        } else {
-            miuiEmitter.clear()
-        }
+        // 保留 miuiEmitter 引用以兼容既有构造，但不再发送已废弃且无 UI 入口的 com.miui.player.lyric 广播
+        miuiEmitter.clear()
 
         notifySafely()
     }
@@ -349,16 +341,7 @@ class LyricNotificationManager(
         applyLyricToNotification(appliedCurrent, appliedNext)
         syncMediaSessionMetadata(appliedCurrent, appliedNext)
 
-        if (lastCurrentLyricText.isNotBlank() && settings.notificationStatusbarBroadcast) {
-            miuiEmitter.emit(
-                lyric = lastCurrentLyricText,
-                isPlaying = isPlaying,
-                title = currentTitle,
-                artist = currentArtist,
-            )
-        } else {
-            miuiEmitter.clear()
-        }
+        miuiEmitter.clear()
 
         notifySafely()
     }
@@ -379,16 +362,7 @@ class LyricNotificationManager(
                     .build()
         }
 
-        if (playing) {
-            if (lastCurrentLyricText.isNotBlank() && settings.notificationStatusbarBroadcast) {
-                miuiEmitter.emit(
-                    lyric = lastCurrentLyricText,
-                    isPlaying = true,
-                    title = currentTitle,
-                    artist = currentArtist,
-                )
-            }
-        } else {
+        if (!playing) {
             miuiEmitter.clear()
             if (lastCurrentLyricText.isBlank()) {
                 syncMediaSessionMetadata(null, null)

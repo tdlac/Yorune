@@ -18,7 +18,12 @@
  
 package org.oxycblt.auxio.playback.lyrics
 
-data class LyricLine(val timeMs: Long, val text: String, val translation: String? = null)
+data class LyricLine(
+    val timeMs: Long,
+    val text: String,
+    val translation: String? = null,
+    val endTimeMs: Long? = null,
+)
 
 data class Lyric(val lines: List<LyricLine> = emptyList()) {
     val isEmpty: Boolean
