@@ -331,9 +331,33 @@ data class DoujinMeta(
     val isFree: Boolean
         get() = (paidJpy ?: officialPriceJpy) == 0
 
-    /** Where the album grouping lives; falls back to the seller so works never end up ungrouped. */
+    /** 有效社团名：原社团优先，其次非翻译组且非 Unknown 占位的贩卖社团；否则返回空串，绝不把「大家一起来翻译」当真社团。 */
+    val effectiveCircle: String
+        get() {
+            val orig = origCircle.trim()
+            if (!isPlaceholderCircleName(orig)) return orig
+            val seller = sellerCircle.trim()
+            if (!isPlaceholderCircleName(seller)) return seller
+            return ""
+        }
+
+    /** Where the album grouping lives; skips translation-group sellers and Unknown placeholders. */
     val groupKey: String
-        get() = origCircleNormkey.ifBlank { normalizeCircleKey(sellerCircle) }
+        get() {
+            val orig = origCircle.trim()
+            if (!isPlaceholderCircleName(orig)) {
+                return origCircleNormkey.ifBlank { normalizeCircleKey(orig) }
+            }
+            val origKey = origCircleNormkey.trim()
+            if (origKey.isNotEmpty() && origKey != "unknown" && !isTranslationCircleName(origKey)) {
+                return origKey
+            }
+            val seller = sellerCircle.trim()
+            if (!isPlaceholderCircleName(seller)) {
+                return normalizeCircleKey(seller)
+            }
+            return ""
+        }
 
     /**
      * 用于社团内系列/人物关系推理的归一化社团键：
@@ -341,12 +365,7 @@ data class DoujinMeta(
      * 避免不同原社团的译制版在同一个翻译组桶里互相触发人物/系列推断。
      */
     val relationGroupKey: String
-        get() {
-            if (origCircleNormkey.isNotBlank()) return origCircleNormkey
-            val seller = sellerCircle.trim()
-            if (seller.isEmpty() || TRANSLATION_CIRCLE_MARKERS.any { it in seller }) return ""
-            return normalizeCircleKey(seller)
-        }
+        get() = groupKey
 
     /** 有效系列名：人工覆盖 `series_override` 优先，其次官方 `series_name`。 */
     val effectiveSeriesName: String
@@ -380,7 +399,21 @@ fun splitCvNames(entries: List<String>): List<String> =
         .filter { it.isNotEmpty() }
         .distinctBy { personIdentityKey(it).ifEmpty { it } }
 
-private val TRANSLATION_CIRCLE_MARKERS = listOf("大家一起来翻译", "みんなで翻訳")
+private val TRANSLATION_CIRCLE_MARKERS = listOf("大家一起来翻译", "大家一起來翻譯", "みんなで翻訳")
+
+/** 判断社团名是否属于 DLsite 翻译组卖方（而非真正的制作社团）。 */
+fun isTranslationCircleName(name: String): Boolean {
+    val trimmed = name.trim()
+    return trimmed.isNotEmpty() && TRANSLATION_CIRCLE_MARKERS.any { it in trimmed }
+}
+
+/** 判断社团名是否为无效占位（空串、Unknown 马甲或翻译组卖方），不应据此建出独立社团实体。 */
+fun isPlaceholderCircleName(name: String): Boolean {
+    val trimmed = name.trim()
+    return trimmed.isEmpty() ||
+        isTranslationCircleName(trimmed) ||
+        normalizeCircleKey(trimmed) == "unknown"
+}
 
 /** 社团页的 CV 名册和本地专辑出自同一批抓取，归一化并折叠异体字后相等即可。 */
 fun cvNamesMatch(entry: String, name: String): Boolean {

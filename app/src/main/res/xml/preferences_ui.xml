@@ -4,7 +4,6 @@
 
     <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
         app:icon="@drawable/ic_light_24"
-        app:summary="@string/set_group_theme_desc"
         app:title="@string/set_group_theme">
 
         <org.oxycblt.auxio.settings.ui.IntListPreference
@@ -37,7 +36,6 @@
 
     <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
         app:icon="@drawable/ic_image_24"
-        app:summary="@string/set_group_covers_desc"
         app:title="@string/set_group_covers">
 
         <org.oxycblt.auxio.settings.ui.IntListPreference
@@ -67,17 +65,14 @@
 
     <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
         app:icon="@drawable/ic_grid_view_24"
-        app:summary="@string/set_group_chrome_desc"
         app:title="@string/set_group_chrome">
 
         <org.oxycblt.auxio.settings.ui.WrappedDialogPreference
             app:key="@string/set_key_home_tabs"
-            app:summary="@string/set_lib_tabs_desc"
             app:title="@string/set_lib_tabs" />
 
         <org.oxycblt.auxio.settings.ui.WrappedDialogPreference
             app:key="@string/set_key_home_modules"
-            app:summary="@string/set_home_modules_desc"
             app:title="@string/set_home_modules" />
 
         <Preference
@@ -96,7 +91,6 @@
 
     <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
         app:icon="@drawable/ic_lock_24"
-        app:summary="@string/set_group_privacy_desc"
         app:title="@string/set_group_privacy">
 
         <SwitchPreferenceCompat

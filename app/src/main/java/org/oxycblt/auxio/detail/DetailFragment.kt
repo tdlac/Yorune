@@ -45,6 +45,7 @@ import org.oxycblt.auxio.list.ListViewModel
 import timber.log.Timber as L
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.playback.PlaybackViewModel
+import org.oxycblt.auxio.util.enableLongClickToHome
 import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.systemBarInsetsCompat
 import org.oxycblt.musikr.Music
@@ -152,6 +153,7 @@ abstract class DetailFragment<P : MusicParent, C : Music> :
 
         binding.detailNormalToolbar.apply {
             setNavigationOnClickListener { findNavController().navigateUp() }
+            enableLongClickToHome { findNavController() }
             setOnMenuItemClickListener(this@DetailFragment)
             setOnOverflowMenuClick { onOpenParentMenu() }
         }

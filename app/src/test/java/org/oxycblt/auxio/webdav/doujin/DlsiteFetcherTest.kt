@@ -300,6 +300,15 @@ class DlsiteFetcherTest {
     }
 
     @Test
+    fun emptyDirNameStillResolvesOriginalCircleForTranslationGroup() = runBlocking {
+        val record = DlsiteFetcher(client()).fetch("RJ01742637", dirName = "")!!
+        assertEquals("大家一起来翻译", record["circle"])
+        assertEquals(true, record["circle_is_translation_group"])
+        assertEquals("もらるはざーど", record["orig_circle"])
+        assertEquals("原版反查", record["orig_circle_source"])
+    }
+
+    @Test
     fun apiMissFallsBackToTheLegacyTable() = runBlocking {
         val html =
             """

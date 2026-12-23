@@ -318,18 +318,26 @@ object WebDavLibraryBuilder {
 
             // 社团是单一实体，不能走 CV 切分器：「NO YOU, NO LIFE!」「がるまにオリジナル(乙女)」这类
             // 带逗号/括号/空格的社团名会被切成两半或掉右括号。写法以 DLsite 记录为准，标签只是兜底；
-            // 两者都没有时不建社团条目，宁可让页面回退显示 CV。
+            // 翻译组卖方（如「大家一起来翻译」）与 Unknown 占位绝不当作真实社团，两者都没有时不建社团条目。
             val recordCircle =
                 groupCandidates
                     .firstNotNullOfOrNull { it.file.doujinMeta }
-                    ?.let { it.origCircle.ifBlank { it.sellerCircle } }
+                    ?.effectiveCircle
                     .orEmpty()
                     .trim()
-            val circleName = recordCircle.ifBlank { tagCircle }
-            // "Unknown" 是标签里的占位值（实测 RJ01146981 的 albumartist 就是它），不是社团名：
-            // 认了会在艺术家页造一个叫 Unknown 的幽灵社团并把作品吸进去。PC 侧的社团阶梯同样只认
-            // 归一化后不等于 unknown 的名字。只过滤社团实体，canonicalAlbumArtist 不动——它决定专辑 uid。
-            val circleKey = normalizeCircleKey(circleName).takeUnless { it == "unknown" }.orEmpty()
+            val safeTagCircle =
+                tagCircle.takeUnless {
+                    org.oxycblt.auxio.webdav.doujin.isPlaceholderCircleName(it)
+                }.orEmpty()
+            val circleName = recordCircle.ifBlank { safeTagCircle }
+            // "Unknown" 与「大家一起来翻译」等翻译组卖方不是真实社团名：只过滤社团实体，
+            // canonicalAlbumArtist 不动——它决定专辑 uid。
+            val circleKey =
+                if (org.oxycblt.auxio.webdav.doujin.isPlaceholderCircleName(circleName)) {
+                    ""
+                } else {
+                    normalizeCircleKey(circleName)
+                }
             if (circleKey.isNotEmpty()) {
                 circleKeyByCluster[albumClusterKey] = circleKey
                 if (recordCircle.isNotEmpty() || !circleNameByKey.containsKey(circleKey)) {
@@ -578,8 +586,13 @@ object WebDavLibraryBuilder {
                 val albumName = recordTitle ?: albumNameFromKey(clusterKey)
                 val albumSongs = cList.mapNotNull { it.song }
                 val albumUid = createMusicUid('a', "album:$clusterKey")
-                val albumCoverPairs =
-                    cList.mapNotNull { c -> c.file.coverUrl?.let { it to c.file.coverStamp } }.distinct()
+                val albumCoverCounts = LinkedHashMap<Pair<String, String?>, Int>(4)
+                for (c in cList) {
+                    val u = c.file.coverUrl ?: continue
+                    val pair = u to c.file.coverStamp
+                    albumCoverCounts[pair] = (albumCoverCounts[pair] ?: 0) + 1
+                }
+                val albumCoverPairs = albumCoverCounts.keys.toList()
                 val dlsiteCoverUrl =
                     cList.firstNotNullOfOrNull { c ->
                         c.file.doujinMeta
@@ -602,7 +615,14 @@ object WebDavLibraryBuilder {
                         }
                         listOf(official)
                     } else if (albumCoverPairs.isNotEmpty()) {
-                        albumCoverPairs.map { (url, stamp) ->
+                        val primaryPair =
+                            if (albumCoverPairs.size == 1) {
+                                albumCoverPairs[0]
+                            } else {
+                                selectCanonicalCoverPair(albumCoverCounts)
+                            }
+                        val (url, stamp) = primaryPair
+                        val primaryCover =
                             coverByUrl.getOrPut(url to stamp) {
                                 val effectiveAuth =
                                     if (
@@ -617,7 +637,14 @@ object WebDavLibraryBuilder {
                                     }
                                 WebDavCover(url, effectiveAuth, stamp)
                             }
+                        // 同专辑不同子目录（如正篇与特典）各带封面时，全专辑曲目统一对齐到规范主封面，
+                        // 防止网格/详情页与播放页显示两张不同封面或切轨跳比例（特典图仍保留在特典画册）。
+                        if (albumCoverPairs.size > 1) {
+                            for (song in albumSongs) {
+                                song.cover = primaryCover
+                            }
                         }
+                        listOf(primaryCover)
                     } else {
                         albumSongs.mapNotNull { it.cover }
                     }
@@ -1069,4 +1096,46 @@ object WebDavLibraryBuilder {
     // 匹配开头的碟片标识：Disc/Disk/CD/碟片 + 可选空格 + 数字 + 可选分隔符
     private val DISC_PREFIX_REGEX =
         Regex("""^\s*(?:Disc|Disk|CD|碟片)\s*\d+\s*[\s\-–—,，]*\s*""", RegexOption.IGNORE_CASE)
+
+    private val STANDARD_COVER_STEMS = setOf("cover", "folder", "front", "jacket")
+    private val BONUS_COVER_DIR_KEYWORDS =
+        listOf("特典", "bonus", "extra", "omake", "イラスト", "illustration", "wallpaper", "壁紙")
+
+    /**
+     * 当同一张专辑下存在多个不同目录/曲目封面时（如正篇 7 轨挂 `cover.jpg`、特典 1 轨挂插图），
+     * 按「标准封面名 > 非特典子目录 > 覆盖曲目频次 > 浅路径」选出唯一规范主封面。
+     */
+    private fun selectCanonicalCoverPair(
+        counts: Map<Pair<String, String?>, Int>
+    ): Pair<String, String?> {
+        return counts.entries
+            .minWith(
+                compareBy<Map.Entry<Pair<String, String?>, Int>>(
+                    { if (isStandardCoverFileName(it.key.first)) 0 else 1 },
+                    { if (isBonusCoverSubDir(it.key.first)) 1 else 0 },
+                    { -it.value },
+                    { it.key.first.count { ch -> ch == '/' } },
+                )
+            )
+            .key
+    }
+
+    private fun decodeUrlSegmentSafe(segment: String): String =
+        runCatching { java.net.URLDecoder.decode(segment.replace("+", "%2B"), "UTF-8") }
+            .getOrDefault(segment)
+
+    private fun isStandardCoverFileName(url: String): Boolean {
+        val clean = url.substringBefore('?').substringBefore('#')
+        val fileName = decodeUrlSegmentSafe(clean.substringAfterLast('/'))
+        val stem = fileName.substringBeforeLast('.', fileName).trim().lowercase()
+        return stem in STANDARD_COVER_STEMS
+    }
+
+    private fun isBonusCoverSubDir(url: String): Boolean {
+        val clean = url.substringBefore('?').substringBefore('#')
+        val parentPath = clean.substringBeforeLast('/', "")
+        val parentDir = decodeUrlSegmentSafe(parentPath.substringAfterLast('/')).lowercase()
+        if (parentDir.isEmpty()) return false
+        return BONUS_COVER_DIR_KEYWORDS.any { it in parentDir }
+    }
 }

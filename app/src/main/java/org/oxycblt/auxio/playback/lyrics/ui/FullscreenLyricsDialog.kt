@@ -20,6 +20,8 @@ package org.oxycblt.auxio.playback.lyrics.ui
 
 import android.app.Dialog
 import android.content.Context
+import androidx.activity.ComponentDialog
+import androidx.activity.OnBackPressedCallback
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -161,7 +163,7 @@ class FullscreenLyricsDialog : DialogFragment() {
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val dialog =
-            object : Dialog(requireContext(), theme) {
+            object : ComponentDialog(requireContext(), theme) {
                 override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
                     if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
                         pokeControls()
@@ -171,6 +173,18 @@ class FullscreenLyricsDialog : DialogFragment() {
             }
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setCanceledOnTouchOutside(false)
+        dialog.onBackPressedDispatcher.addCallback(
+            dialog,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (isCoverExpanded) {
+                        collapseCover()
+                    } else {
+                        dismiss()
+                    }
+                }
+            },
+        )
         return dialog
     }
 

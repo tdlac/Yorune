@@ -505,121 +505,521 @@ class DetailProfile(private val context: Context, private val container: LinearL
         val isCoStarWork: Boolean,
     )
 
-    /** 社团资料页常驻合作 CV 横向比例条卡片：点任意行按该 CV 就地筛选本社团作品。 */
+    /** 社团页「本社团的系列」与 CV 页「其他系列」共用的可折叠系列行数据。 */
+    internal data class SeriesCardItem(
+        val name: String,
+        val canonicalWorkCount: Int,
+        val yearSpan: String? = null,
+        val entries: List<GroupEntry>,
+        val onPlay: (() -> Unit)? = null,
+    )
+
+    /** CV 页常驻合作社团行展开后的明细负载。 */
+    internal data class CircleExpandPayload(
+        val openCircleLabel: String,
+        val onOpenCircle: () -> Unit,
+        val seriesBlocks: List<SeriesBlock>,
+        val standaloneEntries: List<GroupEntry>,
+    )
+
+    /** 社团资料页常驻合作 CV 横向比例条卡片：支持 Top 6 默认折叠与原地展开全部，点任意行仅就地筛选本社团作品。 */
     internal fun addCvStatsCard(
         stats: List<CircleCvStat>,
         onSelectCv: (String) -> Unit,
+        initialLimit: Int = DetailProfileAggregator.DEFAULT_FREQUENT_VISIBLE_LIMIT,
     ) {
         if (stats.isEmpty()) return
         val peak = stats.maxOf { it.workCount }.coerceAtLeast(1)
         val primaryColor = context.getAttrColorCompat(AppCompatR.attr.colorPrimary).defaultColor
         val trackColor =
             context.getAttrColorCompat(MaterialR.attr.colorSurfaceContainerHigh).defaultColor
-        val card = semanticCardContainer()
-
-        stats.forEachIndexed { index, stat ->
-            if (index > 0) {
-                card.addView(cardHairlineDivider())
-            }
-            val row =
-                LinearLayout(context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(16), dp(12), dp(16), dp(12))
-                    isClickable = true
-                    background = ripple()
-                    setOnClickListener { onSelectCv(stat.name) }
-                }
-
-            val topLine =
-                LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                }
-            topLine.addView(
-                text(
-                    stat.name,
-                    appearanceRes = R.style.TextAppearance_Auxio_BodyMedium_Emphasized,
-                    colorAttr = MaterialR.attr.colorOnSurface,
-                    maxLines = 1,
-                ),
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
-            )
-            val metricText =
-                context.getString(
-                    if (stat.workCount == 1) R.string.fmt_profile_cv_share_one
-                    else R.string.fmt_profile_cv_share,
-                    stat.workCount,
-                    stat.sharePercent,
-                )
-            topLine.addView(
-                text(
-                    metricText,
-                    appearanceRes = R.style.TextAppearance_Auxio_Mono_Semibold,
-                    colorAttr = AppCompatR.attr.colorPrimary,
-                    maxLines = 1,
-                ),
-                LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.WRAP_CONTENT,
+        val host =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams =
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT,
                     )
-                    .apply { marginStart = dp(12) },
-            )
-            row.addView(topLine)
+            }
+        var showAll = false
 
-            stat.yearSpanLabel?.let { span ->
-                row.addView(
+        fun renderCard() {
+            host.removeAllViews()
+            val card = semanticCardContainer()
+            val visible = if (showAll) stats else stats.take(initialLimit)
+
+            visible.forEachIndexed { index, stat ->
+                if (index > 0) {
+                    card.addView(cardHairlineDivider())
+                }
+                val row =
+                    LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(16), dp(12), dp(16), dp(12))
+                        isClickable = true
+                        background = ripple()
+                        setOnClickListener { onSelectCv(stat.name) }
+                    }
+
+                val topLine =
+                    LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                    }
+                topLine.addView(
                     text(
-                            span,
-                            appearanceRes = R.style.TextAppearance_Auxio_Mono,
-                            colorAttr = MaterialR.attr.colorOutline,
-                            maxLines = 1,
-                        )
-                        .apply { textSize = 11f },
+                        stat.name,
+                        appearanceRes = R.style.TextAppearance_Auxio_BodyMedium_Emphasized,
+                        colorAttr = MaterialR.attr.colorOnSurface,
+                        maxLines = 1,
+                    ),
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                )
+                val metricText =
+                    context.getString(
+                        if (stat.workCount == 1) R.string.fmt_profile_cv_share_one
+                        else R.string.fmt_profile_cv_share,
+                        stat.workCount,
+                        stat.sharePercent,
+                    )
+                topLine.addView(
+                    text(
+                        metricText,
+                        appearanceRes = R.style.TextAppearance_Auxio_Mono_Semibold,
+                        colorAttr = AppCompatR.attr.colorPrimary,
+                        maxLines = 1,
+                    ),
                     LinearLayout.LayoutParams(
                             LinearLayout.LayoutParams.WRAP_CONTENT,
                             LinearLayout.LayoutParams.WRAP_CONTENT,
                         )
-                        .apply { topMargin = dp(2) },
+                        .apply { marginStart = dp(12) },
                 )
+                row.addView(topLine)
+
+                stat.yearSpanLabel?.let { span ->
+                    row.addView(
+                        text(
+                                span,
+                                appearanceRes = R.style.TextAppearance_Auxio_Mono,
+                                colorAttr = MaterialR.attr.colorOutline,
+                                maxLines = 1,
+                            )
+                            .apply { textSize = 11f },
+                        LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                            )
+                            .apply { topMargin = dp(2) },
+                    )
+                }
+
+                row.addView(
+                    buildProportionBar(stat.workCount, peak, primaryColor, trackColor),
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(4)).apply {
+                        topMargin = dp(8)
+                    },
+                )
+                card.addView(row)
             }
 
-            // 极细横向比例进度条：以社团内最高合作次数为基准，一眼分辨头尾分布
-            val ratio = (stat.workCount.toFloat() / peak.toFloat()).coerceIn(0.06f, 1f)
-            val barTrack =
-                LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    background =
-                        GradientDrawable().apply {
-                            setColor(trackColor)
-                            cornerRadius = dp(999).toFloat()
-                        }
+            if (stats.size > initialLimit) {
+                card.addView(cardHairlineDivider())
+                card.addView(
+                    buildCardFooterToggle(
+                        label =
+                            if (showAll) context.getString(R.string.lbl_profile_collapse)
+                            else
+                                context.getString(
+                                    R.string.fmt_profile_show_all_frequent_cvs,
+                                    stats.size,
+                                ),
+                        onClick = {
+                            showAll = !showAll
+                            renderCard()
+                        },
+                    )
+                )
+            }
+            host.addView(card)
+        }
+
+        renderCard()
+        container.addView(host)
+    }
+
+    /** 社团页「本社团的系列」/ CV 页「其他系列」折叠语义卡片：默认每条收起，点行原地展开明细，支持连播按钮与 Top 6 折叠。 */
+    internal fun addSeriesCard(
+        items: List<SeriesCardItem>,
+        initialLimit: Int = DetailProfileAggregator.DEFAULT_FREQUENT_VISIBLE_LIMIT,
+    ) {
+        if (items.isEmpty()) return
+        val host =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams =
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    )
+            }
+        var showAll = false
+
+        fun renderCard() {
+            host.removeAllViews()
+            val card = semanticCardContainer()
+            val visible = if (showAll) items else items.take(initialLimit)
+
+            visible.forEachIndexed { index, item ->
+                if (index > 0) {
+                    card.addView(cardHairlineDivider())
                 }
-            barTrack.addView(
+                val row =
+                    LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(16), dp(12), dp(16), dp(12))
+                        isClickable = true
+                        background = ripple()
+                    }
+                val topLine =
+                    LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                    }
+                val chevron =
+                    text("▸", colorAttr = MaterialR.attr.colorOutline).apply { textSize = 10f }
+                topLine.addView(
+                    chevron,
+                    LinearLayout.LayoutParams(dp(14), LinearLayout.LayoutParams.WRAP_CONTENT),
+                )
+                topLine.addView(
+                    text(
+                        item.name,
+                        appearanceRes = R.style.TextAppearance_Auxio_BodyMedium_Emphasized,
+                        colorAttr = MaterialR.attr.colorOnSurface,
+                        maxLines = 1,
+                    ),
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                )
+                item.onPlay?.let { onPlay ->
+                    topLine.addView(
+                        playSeriesActionChip(onPlay),
+                        LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                            )
+                            .apply { marginStart = dp(8) },
+                    )
+                }
+                row.addView(topLine)
+
+                val metaText =
+                    listOfNotNull(
+                            context.getString(
+                                R.string.fmt_profile_work_count_short,
+                                item.canonicalWorkCount,
+                            ),
+                            item.yearSpan,
+                        )
+                        .joinToString(" · ")
+                row.addView(
+                    text(
+                            metaText,
+                            appearanceRes = R.style.TextAppearance_Auxio_Mono,
+                            colorAttr = MaterialR.attr.colorOutline,
+                            maxLines = 1,
+                        )
+                        .apply {
+                            textSize = 11f
+                            setPadding(dp(14), dp(3), 0, 0)
+                        }
+                )
+
+                val body =
+                    LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        visibility = View.GONE
+                        setPadding(dp(14), dp(8), 0, 0)
+                    }
+                for (entry in item.entries) {
+                    body.addView(compactAlbumLinkRow(entry))
+                }
+                row.addView(body)
+
+                var expanded = false
+                row.setOnClickListener {
+                    expanded = !expanded
+                    chevron.text = if (expanded) "▾" else "▸"
+                    body.visibility = if (expanded) View.VISIBLE else View.GONE
+                }
+                card.addView(row)
+            }
+
+            if (items.size > initialLimit) {
+                card.addView(cardHairlineDivider())
+                card.addView(
+                    buildCardFooterToggle(
+                        label =
+                            if (showAll) context.getString(R.string.lbl_profile_collapse)
+                            else context.getString(R.string.fmt_profile_show_all_series, items.size),
+                        onClick = {
+                            showAll = !showAll
+                            renderCard()
+                        },
+                    )
+                )
+            }
+            host.addView(card)
+        }
+
+        renderCard()
+        container.addView(host)
+    }
+
+    /**
+     * CV 资料页「常驻合作社团」比例条可展开卡片：
+     * - 展示合作 ≥ 2 作的常驻社团，每行含年份跨度、Maple Mono 独立作品占比与横向细进度条；
+     * - 点整行原地展开「查看社团页」+ 系列子块（带顺序连播）+ 独立作品明细；
+     * - 超过 6 个常驻社团时默认收起，点卡片底栏一次展开全部。
+     */
+    internal fun addFrequentCirclesCard(
+        stats: List<ArtistCircleStat<CircleExpandPayload>>,
+        initialLimit: Int = DetailProfileAggregator.DEFAULT_FREQUENT_VISIBLE_LIMIT,
+    ) {
+        if (stats.isEmpty()) return
+        val peak = stats.maxOf { it.canonicalWorkCount }.coerceAtLeast(1)
+        val primaryColor = context.getAttrColorCompat(AppCompatR.attr.colorPrimary).defaultColor
+        val trackColor =
+            context.getAttrColorCompat(MaterialR.attr.colorSurfaceContainerHigh).defaultColor
+        val host =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams =
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    )
+            }
+        var showAll = false
+
+        fun renderCard() {
+            host.removeAllViews()
+            val card = semanticCardContainer()
+            val visible = if (showAll) stats else stats.take(initialLimit)
+
+            visible.forEachIndexed { index, stat ->
+                if (index > 0) {
+                    card.addView(cardHairlineDivider())
+                }
+                val row =
+                    LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(16), dp(12), dp(16), dp(12))
+                        isClickable = true
+                        background = ripple()
+                    }
+                val topLine =
+                    LinearLayout(context).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                    }
+                val chevron =
+                    text("▸", colorAttr = MaterialR.attr.colorOutline).apply { textSize = 10f }
+                topLine.addView(
+                    chevron,
+                    LinearLayout.LayoutParams(dp(14), LinearLayout.LayoutParams.WRAP_CONTENT),
+                )
+                topLine.addView(
+                    text(
+                        stat.name,
+                        appearanceRes = R.style.TextAppearance_Auxio_BodyMedium_Emphasized,
+                        colorAttr = MaterialR.attr.colorOnSurface,
+                        maxLines = 1,
+                    ),
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                )
+                val metricText =
+                    context.getString(
+                        if (stat.canonicalWorkCount == 1) R.string.fmt_profile_cv_share_one
+                        else R.string.fmt_profile_cv_share,
+                        stat.canonicalWorkCount,
+                        stat.sharePercent,
+                    )
+                topLine.addView(
+                    text(
+                        metricText,
+                        appearanceRes = R.style.TextAppearance_Auxio_Mono_Semibold,
+                        colorAttr = AppCompatR.attr.colorPrimary,
+                        maxLines = 1,
+                    ),
+                    LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        )
+                        .apply { marginStart = dp(12) },
+                )
+                row.addView(topLine)
+
+                stat.yearSpanLabel?.let { span ->
+                    row.addView(
+                        text(
+                                span,
+                                appearanceRes = R.style.TextAppearance_Auxio_Mono,
+                                colorAttr = MaterialR.attr.colorOutline,
+                                maxLines = 1,
+                            )
+                            .apply {
+                                textSize = 11f
+                                setPadding(dp(14), dp(2), 0, 0)
+                            }
+                    )
+                }
+
+                row.addView(
+                    buildProportionBar(stat.canonicalWorkCount, peak, primaryColor, trackColor),
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(4)).apply {
+                        marginStart = dp(14)
+                        topMargin = dp(8)
+                    },
+                )
+
+                val body =
+                    LinearLayout(context).apply {
+                        orientation = LinearLayout.VERTICAL
+                        visibility = View.GONE
+                        setPadding(dp(14), dp(10), 0, 0)
+                    }
+                val payload = stat.payload
+                body.addView(
+                    compactAlbumLinkRow(
+                        GroupEntry(payload.openCircleLabel, onClick = payload.onOpenCircle)
+                    )
+                )
+                for (block in payload.seriesBlocks) {
+                    body.addView(seriesBlockView(block))
+                }
+                for (entry in payload.standaloneEntries) {
+                    body.addView(compactAlbumLinkRow(entry))
+                }
+                row.addView(body)
+
+                var expanded = false
+                row.setOnClickListener {
+                    expanded = !expanded
+                    chevron.text = if (expanded) "▾" else "▸"
+                    body.visibility = if (expanded) View.VISIBLE else View.GONE
+                }
+                card.addView(row)
+            }
+
+            if (stats.size > initialLimit) {
+                card.addView(cardHairlineDivider())
+                card.addView(
+                    buildCardFooterToggle(
+                        label =
+                            if (showAll) context.getString(R.string.lbl_profile_collapse)
+                            else
+                                context.getString(
+                                    R.string.fmt_profile_show_all_frequent_circles,
+                                    stats.size,
+                                ),
+                        onClick = {
+                            showAll = !showAll
+                            renderCard()
+                        },
+                    )
+                )
+            }
+            host.addView(card)
+        }
+
+        renderCard()
+        container.addView(host)
+    }
+
+    private fun buildProportionBar(
+        count: Int,
+        peak: Int,
+        primaryColor: Int,
+        trackColor: Int,
+    ): LinearLayout {
+        val ratio = (count.toFloat() / peak.coerceAtLeast(1).toFloat()).coerceIn(0.06f, 1f)
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background =
+                GradientDrawable().apply {
+                    setColor(trackColor)
+                    cornerRadius = dp(999).toFloat()
+                }
+            addView(
                 View(context).apply {
                     background =
                         GradientDrawable().apply {
                             setColor(primaryColor)
                             cornerRadius = dp(999).toFloat()
                         }
-                    alpha = if (stat.workCount == peak) 1f else 0.72f
+                    alpha = if (count == peak) 1f else 0.72f
                 },
                 LinearLayout.LayoutParams(0, dp(4), ratio),
             )
             if (ratio < 1f) {
-                barTrack.addView(
-                    View(context),
-                    LinearLayout.LayoutParams(0, dp(4), 1f - ratio),
-                )
+                addView(View(context), LinearLayout.LayoutParams(0, dp(4), 1f - ratio))
             }
-            row.addView(
-                barTrack,
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(4)).apply {
-                    topMargin = dp(8)
-                },
-            )
-            card.addView(row)
         }
-        container.addView(card)
+    }
+
+    private fun compactAlbumLinkRow(entry: GroupEntry): View {
+        val row =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(6), dp(6), dp(2), dp(6))
+                if (entry.onClick != null) {
+                    isClickable = true
+                    background = ripple()
+                    setOnClickListener { entry.onClick.invoke() }
+                }
+            }
+        val col =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams =
+                    LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            }
+        col.addView(
+            text(
+                entry.primary,
+                colorAttr =
+                    if (entry.onClick != null) AppCompatR.attr.colorPrimary
+                    else MaterialR.attr.colorOnSurface,
+                appearanceRes = R.style.TextAppearance_Auxio_BodySmall,
+                maxLines = 1,
+            )
+        )
+        if (!entry.secondary.isNullOrBlank()) {
+            col.addView(
+                text(
+                        entry.secondary,
+                        appearanceRes = R.style.TextAppearance_Auxio_Mono,
+                        colorAttr = MaterialR.attr.colorOutline,
+                        maxLines = 1,
+                    )
+                    .apply { textSize = 11f }
+            )
+        }
+        row.addView(col)
+        if (entry.onClick != null) {
+            row.addView(
+                text("›", colorAttr = MaterialR.attr.colorOutline).apply { textSize = 14f },
+                LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    )
+                    .apply { marginStart = dp(6) },
+            )
+        }
+        return row
     }
 
     /** 轻量二级小标题（如常驻卡片下方的「其余合作（各 1 作）」）。 */
@@ -706,30 +1106,36 @@ class DetailProfile(private val context: Context, private val container: LinearL
 
     /**
      * CV 资料页「登场人物」双视角目录：
-     * - 默认「按角色」：按身份键跨作品归并、展示 1–2 行人设简介、多作常驻置顶、可展开直达专辑，共演作品诚实标注；
-     * - 可切「按作品」：按专辑分组折叠展示卡司与跳转入口，兼顾两种查找心智。
+     * - 标题人数仅统计可确信归属该 CV 的 [confirmed] 角色，不被多人共演剧里其他声优的角色虚高；
+     * - 默认「按角色」：主卡展示 [confirmed] 角色（前 8 位 + 展开全部），纯多人共演角色 [coStarOnly] 收进下方默认折叠的独立子块；
+     * - 可切「按作品」：按独立作品分组展示卡司与跳转入口，切换状态经 [onModeChanged] 交由宿主页面持久化。
      */
     internal fun <T> addCharacterDirectory(
         title: CharSequence,
-        characters: List<MergedArtistCharacter<T>>,
+        confirmed: List<MergedArtistCharacter<T>>,
+        coStarOnly: List<MergedArtistCharacter<T>>,
         workGroups: List<WorkCharacterGroup<T>>,
         onOpenAlbum: (T) -> Unit,
+        initialByCharacter: Boolean = true,
+        onModeChanged: (Boolean) -> Unit = {},
         initialLimit: Int = 8,
     ) {
-        if (characters.isEmpty() && workGroups.isEmpty()) return
+        if (confirmed.isEmpty() && coStarOnly.isEmpty() && workGroups.isEmpty()) return
 
-        var byCharacter = true
+        var byCharacter = initialByCharacter
         val headerRow = headingRow(title)
-        headerRow.addView(
-            text(characters.size.toString(), colorAttr = MaterialR.attr.colorOutline).apply {
-                layoutParams =
-                    LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                        )
-                        .apply { marginEnd = dp(10) }
-            }
-        )
+        if (confirmed.isNotEmpty()) {
+            headerRow.addView(
+                text(confirmed.size.toString(), colorAttr = MaterialR.attr.colorOutline).apply {
+                    layoutParams =
+                        LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT,
+                            )
+                            .apply { marginEnd = dp(10) }
+                }
+            )
+        }
 
         val toggleContainer =
             LinearLayout(context).apply {
@@ -802,23 +1208,40 @@ class DetailProfile(private val context: Context, private val container: LinearL
         }
 
         var showAllChars = false
+        var showCoStarSection = false
         var showAllWorks = false
 
         fun renderBody() {
             bodyHost.removeAllViews()
             if (byCharacter) {
-                bodyHost.addView(
-                    buildCharactersCard(
-                        characters = characters,
-                        showAll = showAllChars,
-                        initialLimit = initialLimit,
-                        onOpenAlbum = onOpenAlbum,
-                        onToggleShowAll = {
-                            showAllChars = !showAllChars
-                            renderBody()
-                        },
+                if (confirmed.isNotEmpty()) {
+                    bodyHost.addView(
+                        buildCharactersCard(
+                            characters = confirmed,
+                            showAll = showAllChars,
+                            initialLimit = initialLimit,
+                            onOpenAlbum = onOpenAlbum,
+                            onToggleShowAll = {
+                                showAllChars = !showAllChars
+                                renderBody()
+                            },
+                        )
                     )
-                )
+                }
+                if (coStarOnly.isNotEmpty()) {
+                    bodyHost.addView(
+                        buildCoStarDisclosureCard(
+                            coStarOnly = coStarOnly,
+                            expanded = showCoStarSection,
+                            hasMainCardAbove = confirmed.isNotEmpty(),
+                            onOpenAlbum = onOpenAlbum,
+                            onToggleExpand = {
+                                showCoStarSection = !showCoStarSection
+                                renderBody()
+                            },
+                        )
+                    )
+                }
             } else {
                 bodyHost.addView(
                     buildWorkCharactersCard(
@@ -838,6 +1261,7 @@ class DetailProfile(private val context: Context, private val container: LinearL
         tabByChar.setOnClickListener {
             if (!byCharacter) {
                 byCharacter = true
+                onModeChanged(true)
                 styleTabs()
                 renderBody()
             }
@@ -845,12 +1269,68 @@ class DetailProfile(private val context: Context, private val container: LinearL
         tabByWork.setOnClickListener {
             if (byCharacter) {
                 byCharacter = false
+                onModeChanged(false)
                 styleTabs()
                 renderBody()
             }
         }
         styleTabs()
         renderBody()
+    }
+
+    /** 纯多人共演作品登场人物的独立默认折叠子块：与主计数隔离，点一行展开完整列表。 */
+    private fun <T> buildCoStarDisclosureCard(
+        coStarOnly: List<MergedArtistCharacter<T>>,
+        expanded: Boolean,
+        hasMainCardAbove: Boolean,
+        onOpenAlbum: (T) -> Unit,
+        onToggleExpand: () -> Unit,
+    ): View {
+        val card = semanticCardContainer()
+        (card.layoutParams as? LinearLayout.LayoutParams)?.topMargin =
+            if (hasMainCardAbove) dp(10) else dp(4)
+        val header =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+                isClickable = true
+                background = ripple()
+                setOnClickListener { onToggleExpand() }
+            }
+        header.addView(
+            text(if (expanded) "▾" else "▸", colorAttr = MaterialR.attr.colorOutline).apply {
+                textSize = 10f
+            },
+            LinearLayout.LayoutParams(dp(14), LinearLayout.LayoutParams.WRAP_CONTENT),
+        )
+        header.addView(
+            text(
+                context.getString(R.string.fmt_profile_costar_characters_header, coStarOnly.size),
+                appearanceRes = R.style.TextAppearance_Auxio_BodySmall,
+                colorAttr = MaterialR.attr.colorOnSurfaceVariant,
+                maxLines = 1,
+            ),
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+        )
+        card.addView(header)
+
+        if (expanded) {
+            val mutedColor =
+                context.getAttrColorCompat(MaterialR.attr.colorOnSurfaceVariant).defaultColor
+            for (ch in coStarOnly) {
+                card.addView(cardHairlineDivider())
+                card.addView(
+                    buildCharacterRow(
+                        ch = ch,
+                        mutedColor = mutedColor,
+                        showCoStarBadge = false,
+                        onOpenAlbum = onOpenAlbum,
+                    )
+                )
+            }
+        }
+        return card
     }
 
     private fun <T> buildCharactersCard(
@@ -869,211 +1349,14 @@ class DetailProfile(private val context: Context, private val container: LinearL
             if (index > 0) {
                 card.addView(cardHairlineDivider())
             }
-            val canExpand = ch.albums.size > 1 || ch.description.isNotBlank()
-            val row =
-                LinearLayout(context).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(16), dp(12), dp(16), dp(12))
-                    isClickable = true
-                    background = ripple()
-                }
-
-            val topLine =
-                LinearLayout(context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                }
-            val chevronView =
-                if (canExpand) {
-                    text("▸", colorAttr = MaterialR.attr.colorOutline).apply { textSize = 10f }
-                } else null
-            if (chevronView != null) {
-                topLine.addView(
-                    chevronView,
-                    LinearLayout.LayoutParams(dp(14), LinearLayout.LayoutParams.WRAP_CONTENT),
+            card.addView(
+                buildCharacterRow(
+                    ch = ch,
+                    mutedColor = mutedColor,
+                    showCoStarBadge = ch.isCoStarOnly,
+                    onOpenAlbum = onOpenAlbum,
                 )
-            }
-
-            // 角色主名（粗体）+ 别名（浅灰括号附注）
-            val nameSpannable = SpannableStringBuilder(ch.primaryName)
-            val firstAlias = ch.aliases.firstOrNull()
-            if (!firstAlias.isNullOrBlank() && !ch.primaryName.contains('（') && !ch.primaryName.contains('(')) {
-                val start = nameSpannable.length
-                nameSpannable.append("（").append(firstAlias).append("）")
-                nameSpannable.setSpan(
-                    ForegroundColorSpan(mutedColor),
-                    start,
-                    nameSpannable.length,
-                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-                )
-            }
-            val nameView =
-                TextView(context).apply {
-                    setTextAppearance(R.style.TextAppearance_Auxio_BodyMedium_Emphasized)
-                    setTextColor(context.getAttrColorCompat(MaterialR.attr.colorOnSurface))
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                    text = nameSpannable
-                }
-            topLine.addView(
-                nameView,
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
             )
-
-            if (ch.canonicalWorkCount >= 2) {
-                topLine.addView(
-                    badge(
-                        context.getString(R.string.fmt_profile_work_count_short, ch.canonicalWorkCount),
-                        emphasized = true,
-                    ),
-                    LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                        )
-                        .apply { marginStart = dp(6) },
-                )
-            }
-            if (ch.isCoStarOnly) {
-                topLine.addView(
-                    badge(
-                        context.getString(R.string.lbl_profile_badge_costar),
-                        emphasized = false,
-                    ),
-                    LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                        )
-                        .apply { marginStart = dp(6) },
-                )
-            }
-            if (!canExpand) {
-                topLine.addView(
-                    text("›", colorAttr = MaterialR.attr.colorOutline).apply { textSize = 14f },
-                    LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                        )
-                        .apply { marginStart = dp(6) },
-                )
-            }
-            row.addView(topLine)
-
-            val contentIndent = if (canExpand) dp(14) else 0
-            val descView =
-                if (ch.description.isNotBlank()) {
-                    text(
-                            ch.description,
-                            colorAttr = MaterialR.attr.colorOnSurfaceVariant,
-                            appearanceRes = R.style.TextAppearance_Auxio_BodySmall,
-                            maxLines = 2,
-                        )
-                        .apply {
-                            setLineSpacing(dp(2).toFloat(), 1f)
-                            setPadding(contentIndent, dp(4), 0, 0)
-                        }
-                } else null
-            if (descView != null) {
-                row.addView(descView)
-            }
-
-            // 出处摘要行：《系列/作品名》 · 年份
-            val sourceBase =
-                when {
-                    ch.albums.size > 1 -> {
-                        val rawAnchor = ch.seriesLabel ?: ch.albums.first().title
-                        val anchor =
-                            if (rawAnchor.length > 16) rawAnchor.take(16) + "…" else rawAnchor
-                        context.getString(
-                            R.string.fmt_profile_character_from_multi,
-                            anchor,
-                            ch.albums.size,
-                        )
-                    }
-                    else -> "《${ch.albums.first().title}》"
-                }
-            val sourceLine =
-                listOfNotNull(sourceBase, ch.yearSpanLabel).joinToString(" · ")
-            val sourceView =
-                text(sourceLine, colorAttr = MaterialR.attr.colorOutline, maxLines = 1).apply {
-                    textSize = 11f
-                    setPadding(contentIndent, dp(4), 0, 0)
-                }
-            row.addView(sourceView)
-
-            if (canExpand) {
-                val expandedBox =
-                    LinearLayout(context).apply {
-                        orientation = LinearLayout.VERTICAL
-                        visibility = View.GONE
-                        setPadding(contentIndent, dp(8), 0, 0)
-                    }
-                for (ref in ch.albums) {
-                    val albumRow =
-                        LinearLayout(context).apply {
-                            orientation = LinearLayout.HORIZONTAL
-                            gravity = Gravity.CENTER_VERTICAL
-                            setPadding(dp(8), dp(6), dp(4), dp(6))
-                            isClickable = true
-                            background = ripple()
-                            setOnClickListener { onOpenAlbum(ref.album) }
-                        }
-                    val albumTextCol =
-                        LinearLayout(context).apply {
-                            orientation = LinearLayout.VERTICAL
-                            layoutParams =
-                                LinearLayout.LayoutParams(
-                                    0,
-                                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                                    1f,
-                                )
-                        }
-                    albumTextCol.addView(
-                        text(
-                            ref.title,
-                            colorAttr = AppCompatR.attr.colorPrimary,
-                            appearanceRes = R.style.TextAppearance_Auxio_BodySmall,
-                            maxLines = 1,
-                        )
-                    )
-                    if (ref.detailLine.isNotBlank()) {
-                        albumTextCol.addView(
-                            text(
-                                    ref.detailLine,
-                                    appearanceRes = R.style.TextAppearance_Auxio_Mono,
-                                    colorAttr = MaterialR.attr.colorOutline,
-                                    maxLines = 1,
-                                )
-                                .apply { textSize = 11f }
-                        )
-                    }
-                    albumRow.addView(albumTextCol)
-                    albumRow.addView(
-                        text("›", colorAttr = MaterialR.attr.colorOutline).apply { textSize = 14f },
-                        LinearLayout.LayoutParams(
-                                LinearLayout.LayoutParams.WRAP_CONTENT,
-                                LinearLayout.LayoutParams.WRAP_CONTENT,
-                            )
-                            .apply { marginStart = dp(6) },
-                    )
-                    expandedBox.addView(albumRow)
-                }
-                row.addView(expandedBox)
-
-                var isExpanded = false
-                row.setOnClickListener {
-                    isExpanded = !isExpanded
-                    chevronView?.text = if (isExpanded) "▾" else "▸"
-                    descView?.maxLines = if (isExpanded) Int.MAX_VALUE else 2
-                    descView?.ellipsize = if (isExpanded) null else TextUtils.TruncateAt.END
-                    sourceView.visibility = if (isExpanded) View.GONE else View.VISIBLE
-                    expandedBox.visibility = if (isExpanded) View.VISIBLE else View.GONE
-                }
-            } else {
-                val targetAlbum = ch.albums.first().album
-                row.setOnClickListener { onOpenAlbum(targetAlbum) }
-            }
-
-            card.addView(row)
         }
 
         if (characters.size > initialLimit) {
@@ -1088,6 +1371,172 @@ class DetailProfile(private val context: Context, private val container: LinearL
             )
         }
         return card
+    }
+
+    private fun <T> buildCharacterRow(
+        ch: MergedArtistCharacter<T>,
+        mutedColor: Int,
+        showCoStarBadge: Boolean,
+        onOpenAlbum: (T) -> Unit,
+    ): View {
+        val canExpand = ch.albums.size > 1 || ch.description.isNotBlank()
+        val row =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+                isClickable = true
+                background = ripple()
+            }
+
+        val topLine =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+        val chevronView =
+            if (canExpand) {
+                text("▸", colorAttr = MaterialR.attr.colorOutline).apply { textSize = 10f }
+            } else null
+        if (chevronView != null) {
+            topLine.addView(
+                chevronView,
+                LinearLayout.LayoutParams(dp(14), LinearLayout.LayoutParams.WRAP_CONTENT),
+            )
+        }
+
+        val nameSpannable = SpannableStringBuilder(ch.primaryName)
+        val firstAlias = ch.aliases.firstOrNull()
+        if (!firstAlias.isNullOrBlank() && !ch.primaryName.contains('（') && !ch.primaryName.contains('(')) {
+            val start = nameSpannable.length
+            nameSpannable.append("（").append(firstAlias).append("）")
+            nameSpannable.setSpan(
+                ForegroundColorSpan(mutedColor),
+                start,
+                nameSpannable.length,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+        }
+        val nameView =
+            TextView(context).apply {
+                setTextAppearance(R.style.TextAppearance_Auxio_BodyMedium_Emphasized)
+                setTextColor(context.getAttrColorCompat(MaterialR.attr.colorOnSurface))
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                text = nameSpannable
+            }
+        topLine.addView(
+            nameView,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+        )
+
+        if (ch.canonicalWorkCount >= 2) {
+            topLine.addView(
+                badge(
+                    context.getString(R.string.fmt_profile_work_count_short, ch.canonicalWorkCount),
+                    emphasized = true,
+                ),
+                LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    )
+                    .apply { marginStart = dp(6) },
+            )
+        }
+        if (showCoStarBadge) {
+            topLine.addView(
+                badge(
+                    context.getString(R.string.lbl_profile_badge_costar),
+                    emphasized = false,
+                ),
+                LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    )
+                    .apply { marginStart = dp(6) },
+            )
+        }
+        if (!canExpand) {
+            topLine.addView(
+                text("›", colorAttr = MaterialR.attr.colorOutline).apply { textSize = 14f },
+                LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    )
+                    .apply { marginStart = dp(6) },
+            )
+        }
+        row.addView(topLine)
+
+        val contentIndent = if (canExpand) dp(14) else 0
+        val descView =
+            if (ch.description.isNotBlank()) {
+                text(
+                        ch.description,
+                        colorAttr = MaterialR.attr.colorOnSurfaceVariant,
+                        appearanceRes = R.style.TextAppearance_Auxio_BodySmall,
+                        maxLines = 2,
+                    )
+                    .apply {
+                        setLineSpacing(dp(2).toFloat(), 1f)
+                        setPadding(contentIndent, dp(4), 0, 0)
+                    }
+            } else null
+        if (descView != null) {
+            row.addView(descView)
+        }
+
+        val sourceBase =
+            when {
+                ch.albums.size > 1 -> {
+                    val rawAnchor = ch.seriesLabel ?: ch.albums.first().title
+                    val anchor =
+                        if (rawAnchor.length > 16) rawAnchor.take(16) + "…" else rawAnchor
+                    context.getString(
+                        R.string.fmt_profile_character_from_multi,
+                        anchor,
+                        ch.albums.size,
+                    )
+                }
+                else -> "《${ch.albums.first().title}》"
+            }
+        val sourceLine = listOfNotNull(sourceBase, ch.yearSpanLabel).joinToString(" · ")
+        val sourceView =
+            text(sourceLine, colorAttr = MaterialR.attr.colorOutline, maxLines = 1).apply {
+                textSize = 11f
+                setPadding(contentIndent, dp(4), 0, 0)
+            }
+        row.addView(sourceView)
+
+        if (canExpand) {
+            val expandedBox =
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    visibility = View.GONE
+                    setPadding(contentIndent, dp(8), 0, 0)
+                }
+            for (ref in ch.albums) {
+                expandedBox.addView(
+                    compactAlbumLinkRow(
+                        GroupEntry(ref.title, ref.detailLine) { onOpenAlbum(ref.album) }
+                    )
+                )
+            }
+            row.addView(expandedBox)
+
+            var isExpanded = false
+            row.setOnClickListener {
+                isExpanded = !isExpanded
+                chevronView?.text = if (isExpanded) "▾" else "▸"
+                descView?.maxLines = if (isExpanded) Int.MAX_VALUE else 2
+                descView?.ellipsize = if (isExpanded) null else TextUtils.TruncateAt.END
+                sourceView.visibility = if (isExpanded) View.GONE else View.VISIBLE
+                expandedBox.visibility = if (isExpanded) View.VISIBLE else View.GONE
+            }
+        } else {
+            val targetAlbum = ch.albums.first().album
+            row.setOnClickListener { onOpenAlbum(targetAlbum) }
+        }
+        return row
     }
 
     private fun <T> buildWorkCharactersCard(

@@ -152,6 +152,18 @@ object QuarkFolderPickerDialog {
         }
 
         val dialog = MaterialAlertDialogBuilder(context).setView(binding.root).create()
+        dialog.onBackPressedDispatcher.addCallback(
+            dialog,
+            object : androidx.activity.OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (navigator.navigateUp() != null) {
+                        loadCurrentFolder()
+                    } else {
+                        dialog.dismiss()
+                    }
+                }
+            },
+        )
 
         binding.cloud139PickerCloseBtn.setOnClickListener { dialog.dismiss() }
         binding.cloud139PickerCancelBtn.setOnClickListener { dialog.dismiss() }

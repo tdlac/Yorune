@@ -20,7 +20,9 @@
 package org.oxycblt.auxio.util
 
 import android.content.ActivityNotFoundException
+import android.annotation.SuppressLint
 import android.content.Context
+import android.view.HapticFeedbackConstants
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.PointF
@@ -205,6 +207,49 @@ fun NavController.navigateSafe(directions: NavDirections) =
         L.e("Could not navigate from this destination.")
         L.e(e.stackTraceToString())
     }
+
+/**
+ * Navigate to a detail destination while preventing circular stack buildup (e.g. Album -> Artist
+ * -> Album -> Artist). If an entry with the same [targetDestId] and matching [uidArgKey] already
+ * exists in the back stack, pops directly back to that entry instead of pushing a duplicate copy.
+ */
+@SuppressLint("RestrictedApi")
+fun NavController.navigateDetailDeduplicated(
+    directions: NavDirections,
+    targetDestId: Int,
+    uidArgKey: String,
+    targetUid: org.oxycblt.musikr.Music.UID,
+    extraArgsMatch: (android.os.Bundle?) -> Boolean = { true },
+): Boolean {
+    val stack = currentBackStack.value
+    for (i in stack.lastIndex downTo 0) {
+        val entry = stack[i]
+        if (entry.destination.id == targetDestId && extraArgsMatch(entry.arguments)) {
+            @Suppress("DEPRECATION")
+            val existingUid = entry.arguments?.getParcelable<org.oxycblt.musikr.Music.UID>(uidArgKey)
+            if (existingUid == targetUid) {
+                val stepsToPop = stack.lastIndex - i
+                if (stepsToPop == 0) return true
+                repeat(stepsToPop) { if (!popBackStack()) return true }
+                return true
+            }
+        }
+    }
+    navigateSafe(directions)
+    return false
+}
+
+/**
+ * Attach long-press on the toolbar navigation icon to jump straight back to the Home root in the
+ * inner navigation graph, escaping deep Album/Artist browsing chains in one gesture.
+ */
+fun org.oxycblt.auxio.ui.AuxioToolbar.enableLongClickToHome(navController: () -> NavController) {
+    setNavigationOnLongClickListener { v ->
+        v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        navController().popBackStack(org.oxycblt.auxio.R.id.home_fragment, false)
+        true
+    }
+}
 
 /**
  * Get the [CoordinatorLayout.Behavior] of a [View], or null if the [View] is not part of a

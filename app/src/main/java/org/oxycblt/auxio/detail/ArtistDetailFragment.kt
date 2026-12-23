@@ -45,6 +45,7 @@ import org.oxycblt.auxio.playback.PlaybackDecision
 import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.getPlural
+import org.oxycblt.auxio.util.navigateDetailDeduplicated
 import org.oxycblt.auxio.util.navigateSafe
 import org.oxycblt.auxio.util.showToast
 import org.oxycblt.auxio.webdav.WebDavAlbum
@@ -76,6 +77,7 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
     private val artistListAdapter =
         ArtistDetailListAdapter(this, sortMode = { detailModel.artistSongSort.mode })
     private var tabBar: DetailTabBar? = null
+    private var characterViewByCharacter = true
 
     override fun getDetailListAdapter() = artistListAdapter
 
@@ -83,6 +85,8 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
 
     override fun onBindingCreated(binding: FragmentDetailBinding, savedInstanceState: Bundle?) {
         super.onBindingCreated(binding, savedInstanceState)
+        characterViewByCharacter =
+            savedInstanceState?.getBoolean(KEY_CHAR_VIEW_BY_CHARACTER, true) ?: true
 
         setupDetailGrid()
         if (isTabletDualPane) {
@@ -148,6 +152,7 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         tabBar?.let { outState.putInt(KEY_TAB, it.currentTab) }
+        outState.putBoolean(KEY_CHAR_VIEW_BY_CHARACTER, characterViewByCharacter)
     }
 
     override fun onDestroyBinding(binding: FragmentDetailBinding) {
@@ -533,16 +538,16 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
             }
         }
 
-        val mergedCharacters =
-            DetailProfileAggregator.aggregateArtistCharacters(castInputs) { list ->
+        val characterPartition =
+            DetailProfileAggregator.aggregateArtistCharactersPartitioned(castInputs) { list ->
                 seriesIndex.deduplicateCanonicalWorks(list).size
             }
-        if (circles.isEmpty() && series.isEmpty() && mergedCharacters.isEmpty()) {
+        if (circles.isEmpty() && series.isEmpty() && characterPartition.isEmpty) {
             container.showEmpty(R.string.lbl_artist_profile_empty)
             return
         }
 
-        val distinctCharacterCount = mergedCharacters.size
+        val confirmedCharacterCount = characterPartition.confirmed.size
         val breakdown =
             listOfNotNull(
                 context.getPlural(R.plurals.fmt_circle_count, circles.size).takeIf {
@@ -552,8 +557,8 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
                     series.isNotEmpty()
                 },
                 context
-                    .getPlural(R.plurals.fmt_character_count, distinctCharacterCount)
-                    .takeIf { mergedCharacters.isNotEmpty() },
+                    .getPlural(R.plurals.fmt_character_count, confirmedCharacterCount)
+                    .takeIf { confirmedCharacterCount > 0 },
             )
         container.addSummary(
             context.getString(
@@ -578,99 +583,189 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
             container.addHistogram(years.toList())
         }
 
-        if (circles.isNotEmpty() || series.isNotEmpty()) {
-            val groups = mutableListOf<DetailProfile.CollapsibleGroup>()
-            fun workEntry(album: Album) =
-                DetailProfile.GroupEntry(album.name.resolve(context), album.profileDetailLine()) {
-                    detailModel.showAlbum(album)
-                }
-            fun sortSeriesAlbums(items: List<Album>): List<Album> =
-                items.sortedWith(
-                    compareBy<Album> {
-                            val title =
-                                DoujinAggregator.metaOf(it)?.title?.ifBlank { null }
-                                    ?: it.name.resolve(context)
-                            val jpDate = seriesIndex.japaneseReleaseDateOf(it).orEmpty()
-                            SeriesResolver.seriesOrderKey(title, jpDate)
-                        }
-                        .thenBy { seriesIndex.japaneseReleaseDateOf(it).orEmpty().ifBlank { "9999" } }
-                )
-            for ((name, stat) in circles) {
-                val entries = mutableListOf<DetailProfile.GroupEntry>()
-                // 组头只管展开/收起，社团页入口放在第一条明细，保住原标签云承担的跳转
-                entries +=
-                    DetailProfile.GroupEntry(getString(R.string.lbl_profile_open_circle)) {
-                        findNavController()
-                            .navigateSafe(ArtistDetailFragmentDirections.showAlbumArtist(stat.uid))
+        fun workEntry(album: Album) =
+            DetailProfile.GroupEntry(album.name.resolve(context), album.profileDetailLine()) {
+                detailModel.showAlbum(album)
+            }
+        fun sortSeriesAlbums(items: List<Album>): List<Album> =
+            items.sortedWith(
+                compareBy<Album> {
+                        val title =
+                            DoujinAggregator.metaOf(it)?.title?.ifBlank { null }
+                                ?: it.name.resolve(context)
+                        val jpDate = seriesIndex.japaneseReleaseDateOf(it).orEmpty()
+                        SeriesResolver.seriesOrderKey(title, jpDate)
                     }
-                val blocks =
-                    stat.seriesWorks.values
-                        .sortedWith(
-                            compareByDescending<ArtistSeriesStat> { it.works.size }
-                                .thenByDescending { it.latestJapaneseDate }
-                                .thenBy { it.name }
-                        )
-                        .map { sStat ->
-                            val orderedWorks = sortSeriesAlbums(sStat.works)
-                            val playable = seriesIndex.deduplicateCanonicalWorks(orderedWorks)
-                            DetailProfile.SeriesBlock(
-                                sStat.name,
-                                orderedWorks.map(::workEntry),
-                                onPlay =
-                                    if (playable.size >= 2) {
-                                        {
-                                            val songs = playable.flatMap { it.songs }
-                                            if (songs.isNotEmpty()) {
-                                                playbackModel.play(songs)
-                                            }
-                                        }
-                                    } else null,
+                    .thenBy { seriesIndex.japaneseReleaseDateOf(it).orEmpty().ifBlank { "9999" } }
+            )
+
+        if (circles.isNotEmpty()) {
+            // 全资料页统一按规范独立作品去重口径统计合作社团次数与占比
+            val totalCanonicalWorks =
+                seriesIndex.deduplicateCanonicalWorks(albums).size.coerceAtLeast(1)
+            val circleInputs =
+                circles.map { (name, stat) ->
+                    val canonicalCount =
+                        seriesIndex.deduplicateCanonicalWorks(stat.works).size.coerceAtLeast(1)
+                    ArtistCircleInput(
+                        name = name,
+                        canonicalWorkCount = canonicalCount,
+                        years = stat.years.keys.toList(),
+                        payload = stat,
+                    )
+                }
+            val circleBreakdown =
+                DetailProfileAggregator.aggregateArtistCircleStats(circleInputs, totalCanonicalWorks)
+            if (!circleBreakdown.isEmpty) {
+                container.addHeading(
+                    getString(
+                        if (circleBreakdown.frequent.isNotEmpty()) R.string.lbl_profile_circles_frequent
+                        else R.string.lbl_artist_profile_groups
+                    ),
+                    circleBreakdown.totalUniqueCircles.toString(),
+                )
+                if (circleBreakdown.frequent.isNotEmpty()) {
+                    val frequentCards =
+                        circleBreakdown.frequent.map { cStat ->
+                            val stat = cStat.payload
+                            val blocks =
+                                stat.seriesWorks.values
+                                    .sortedWith(
+                                        compareByDescending<ArtistSeriesStat> { it.works.size }
+                                            .thenByDescending { it.latestJapaneseDate }
+                                            .thenBy { it.name }
+                                    )
+                                    .map { sStat ->
+                                        val orderedWorks = sortSeriesAlbums(sStat.works)
+                                        val playable =
+                                            seriesIndex.deduplicateCanonicalWorks(orderedWorks)
+                                        DetailProfile.SeriesBlock(
+                                            sStat.name,
+                                            orderedWorks.map(::workEntry),
+                                            onPlay =
+                                                if (playable.size >= 2) {
+                                                    {
+                                                        val songs = playable.flatMap { it.songs }
+                                                        if (songs.isNotEmpty()) {
+                                                            playbackModel.play(songs)
+                                                        }
+                                                    }
+                                                } else null,
+                                        )
+                                    }
+                            val standaloneEntries =
+                                stat.works.filter { it.uid !in inSeriesBlock }.map(::workEntry)
+                            ArtistCircleStat(
+                                name = cStat.name,
+                                canonicalWorkCount = cStat.canonicalWorkCount,
+                                sharePercent = cStat.sharePercent,
+                                firstYear = cStat.firstYear,
+                                lastYear = cStat.lastYear,
+                                payload =
+                                    DetailProfile.CircleExpandPayload(
+                                        openCircleLabel = getString(R.string.lbl_profile_open_circle),
+                                        onOpenCircle = {
+                                            findNavController()
+                                                .navigateDetailDeduplicated(
+                                                    ArtistDetailFragmentDirections.showAlbumArtist(
+                                                        stat.uid
+                                                    ),
+                                                    R.id.album_artist_detail_fragment,
+                                                    "albumArtistUid",
+                                                    stat.uid,
+                                                )
+                                        },
+                                        seriesBlocks = blocks,
+                                        standaloneEntries = standaloneEntries,
+                                    ),
                             )
                         }
-                entries += stat.works.filter { it.uid !in inSeriesBlock }.map(::workEntry)
-                groups +=
-                    DetailProfile.CollapsibleGroup(
-                        name,
-                        getString(R.string.lbl_profile_badge_circle),
-                        stat.years.yearSpan(context),
-                        stat.total,
-                        badgeEmphasized = true,
-                        entries,
-                        blocks,
-                    )
-            }
-            for (sStat in series.values) {
-                // 系列正常都挂在社团组内；只有没社团归属的作品才在顶层兜底成组
-                val uncovered = sStat.works.filter { it.uid !in inSeriesBlock }
-                if (uncovered.isEmpty()) {
-                    continue
-                }
-                val seriesYears =
-                    uncovered
-                        .mapNotNull {
-                            it.profileReleaseDay()?.takeIf { day -> day.length >= 4 }?.take(4)
+                    container.addFrequentCirclesCard(frequentCards)
+                    if (circleBreakdown.singleWork.isNotEmpty()) {
+                        container.addSubheading(getString(R.string.lbl_profile_circles_single))
+                        container.addCollapsibleTags(
+                            circleBreakdown.singleWork.map { stat ->
+                                DetailProfile.Tag(stat.name) {
+                                    findNavController()
+                                        .navigateDetailDeduplicated(
+                                            ArtistDetailFragmentDirections.showAlbumArtist(
+                                                stat.payload.uid
+                                            ),
+                                            R.id.album_artist_detail_fragment,
+                                            "albumArtistUid",
+                                            stat.payload.uid,
+                                        )
+                                }
+                            }
+                        )
+                    }
+                } else {
+                    container.addCollapsibleTags(
+                        circleBreakdown.singleWork.map { stat ->
+                            DetailProfile.Tag(stat.name) {
+                                findNavController()
+                                    .navigateDetailDeduplicated(
+                                        ArtistDetailFragmentDirections.showAlbumArtist(
+                                            stat.payload.uid
+                                        ),
+                                        R.id.album_artist_detail_fragment,
+                                        "albumArtistUid",
+                                        stat.payload.uid,
+                                    )
+                            }
                         }
-                        .groupingBy { it }
-                        .eachCount()
-                groups +=
-                    DetailProfile.CollapsibleGroup(
-                        sStat.name,
-                        getString(R.string.lbl_profile_badge_series),
-                        seriesYears.yearSpan(context),
-                        uncovered.size,
-                        entries = sortSeriesAlbums(uncovered).map(::workEntry),
                     )
+                }
             }
-            container.addHeading(
-                getString(R.string.lbl_artist_profile_groups),
-                groups.size.toString(),
-            )
-            container.addCollapsibleGroups(groups.sortedByDescending { it.count })
         }
 
-        if (mergedCharacters.isNotEmpty()) {
+        // 无社团归属的独立系列兜底，同样用折叠语义卡片呈现
+        val standaloneSeries =
+            series.values
+                .mapNotNull { sStat ->
+                    val uncovered = sStat.works.filter { it.uid !in inSeriesBlock }
+                    if (uncovered.isEmpty()) return@mapNotNull null
+                    val ordered = sortSeriesAlbums(uncovered)
+                    val playable = seriesIndex.deduplicateCanonicalWorks(ordered)
+                    val seriesYears =
+                        ordered
+                            .mapNotNull {
+                                it.profileReleaseDay()?.takeIf { day -> day.length >= 4 }?.take(4)
+                            }
+                            .groupingBy { it }
+                            .eachCount()
+                            .toSortedMap()
+                    DetailProfile.SeriesCardItem(
+                        name = sStat.name,
+                        canonicalWorkCount = playable.size.coerceAtLeast(1),
+                        yearSpan = seriesYears.yearSpan(context),
+                        entries = ordered.map(::workEntry),
+                        onPlay =
+                            if (playable.size >= 2) {
+                                {
+                                    val songs = playable.flatMap { it.songs }
+                                    if (songs.isNotEmpty()) {
+                                        playbackModel.play(songs)
+                                    }
+                                }
+                            } else null,
+                    )
+                }
+                .sortedByDescending { it.canonicalWorkCount }
+        if (standaloneSeries.isNotEmpty()) {
+            container.addHeading(
+                getString(R.string.lbl_profile_standalone_series),
+                standaloneSeries.size.toString(),
+            )
+            container.addSeriesCard(standaloneSeries)
+        }
+
+        if (!characterPartition.isEmpty) {
             val canonicalCastUids =
-                seriesIndex.deduplicateCanonicalWorks(castInputs.map { it.album }).map { it.uid }.toSet()
+                seriesIndex
+                    .deduplicateCanonicalWorks(castInputs.map { it.album })
+                    .map { it.uid }
+                    .toSet()
             val workGroups =
                 castInputs
                     .filter { it.album.uid in canonicalCastUids }
@@ -686,9 +781,12 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
                     }
             container.addCharacterDirectory(
                 title = getString(R.string.lbl_artist_profile_characters),
-                characters = mergedCharacters,
+                confirmed = characterPartition.confirmed,
+                coStarOnly = characterPartition.coStarOnly,
                 workGroups = workGroups,
                 onOpenAlbum = { detailModel.showAlbum(it) },
+                initialByCharacter = characterViewByCharacter,
+                onModeChanged = { characterViewByCharacter = it },
             )
         }
     }
@@ -706,7 +804,12 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
             is Show.SongAlbumDetails -> {
                 L.d("Navigating to the album of ${show.song}")
                 findNavController()
-                    .navigateSafe(ArtistDetailFragmentDirections.showAlbum(show.song.album.uid))
+                    .navigateDetailDeduplicated(
+                        ArtistDetailFragmentDirections.showAlbum(show.song.album.uid),
+                        R.id.album_detail_fragment,
+                        "albumUid",
+                        show.song.album.uid,
+                    )
             }
 
             // Launch a new detail view for an album, even if it is part of
@@ -714,7 +817,12 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
             is Show.AlbumDetails -> {
                 L.d("Navigating to ${show.album}")
                 findNavController()
-                    .navigateSafe(ArtistDetailFragmentDirections.showAlbum(show.album.uid))
+                    .navigateDetailDeduplicated(
+                        ArtistDetailFragmentDirections.showAlbum(show.album.uid),
+                        R.id.album_detail_fragment,
+                        "albumUid",
+                        show.album.uid,
+                    )
             }
 
             // If the artist that should be navigated to is this artist, then
@@ -726,8 +834,17 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
                     detailModel.toShow.consume()
                 } else {
                     L.d("Navigating to ${show.artist}")
+                    @Suppress("DEPRECATION")
                     findNavController()
-                        .navigateSafe(ArtistDetailFragmentDirections.showArtist(show.artist.uid))
+                        .navigateDetailDeduplicated(
+                            ArtistDetailFragmentDirections.showArtist(show.artist.uid),
+                            R.id.artist_detail_fragment,
+                            "artistUid",
+                            show.artist.uid,
+                            extraArgsMatch = { args ->
+                                args?.getParcelable<Music.UID>("genreUid") == null
+                            },
+                        )
                 }
             }
             is Show.SongArtistDecision -> {
@@ -833,6 +950,7 @@ class ArtistDetailFragment : DetailFragment<Artist, Music>() {
     private companion object {
         const val MENU_ID_FOLLOW_RELEASES = 0x7F0A9021
         const val KEY_TAB = "artist.tab"
+        const val KEY_CHAR_VIEW_BY_CHARACTER = "artist.char_view_by_character"
         const val TAB_WORKS = 0
         const val TAB_INFO = 1
         const val TAB_SONGS = 2

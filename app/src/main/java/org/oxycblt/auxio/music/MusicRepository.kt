@@ -1173,7 +1173,7 @@ constructor(
         val cvs = LinkedHashMap<String, MutableList<Album>>()
         for (album in library.albums) {
             val meta = localDoujinStore.lookup(album) ?: continue
-            val circleName = meta.origCircle.ifBlank { meta.sellerCircle }.trim()
+            val circleName = meta.effectiveCircle
             if (circleName.isNotEmpty()) {
                 val key = normalizeCircleKey(circleName)
                 val entry = circles.getOrPut(key) { circleName to mutableListOf() }

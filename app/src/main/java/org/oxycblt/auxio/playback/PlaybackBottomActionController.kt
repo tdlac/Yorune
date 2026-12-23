@@ -226,8 +226,12 @@ internal class PlaybackBottomActionController(
             runCatching { Navigation.findNavController(activity, R.id.nav_host) }.getOrNull()
                 ?: return
         if (navController.currentDestination?.id != R.id.equalizer_fragment) {
+            playbackModel.markReturnToPlaybackPanel()
             runCatching { navController.navigate(R.id.equalizer_fragment) }
-                .onFailure { L.w(it, "Unable to navigate to built-in equalizer") }
+                .onFailure {
+                    playbackModel.consumeReturnToPlaybackPanel()
+                    L.w(it, "Unable to navigate to built-in equalizer")
+                }
         }
     }
 

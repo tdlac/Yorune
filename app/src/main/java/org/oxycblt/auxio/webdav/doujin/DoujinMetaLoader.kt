@@ -477,7 +477,13 @@ constructor(
         }
         val dirName =
             if (album is WebDavAlbum) {
-                metadataRootUrl(album, wanted)?.substringAfterLast('/')?.let(::decodeSegment).orEmpty()
+                val firstUri = album.songs.firstOrNull()?.uri?.toString().orEmpty()
+                val rootZipUrl =
+                    if (ZipUrl.isZipUrl(firstUri)) ZipUrl.extractRootArchiveUrl(firstUri) else null
+                val rawSegment =
+                    rootZipUrl?.substringAfterLast('/')
+                        ?: metadataRootUrl(album, wanted)?.substringAfterLast('/')
+                rawSegment?.let(::decodeSegment).orEmpty()
             } else {
                 album.songs.firstOrNull()?.path?.directory?.name.orEmpty()
             }

@@ -69,6 +69,10 @@
     <dimen name="size_review_star">24dp</dimen>
     <dimen name="review_star_gap">2dp</dimen>
 
+    <!-- Discover Horizontal Album Card -->
+    <dimen name="discover_card_width">118dp</dimen>
+    <dimen name="discover_card_cover_size">110dp</dimen>
+
     <!-- Settings | Each PreferenceCategory is a labelled tonal card. -->
     <dimen name="settings_card_inset">@dimen/token_space_lg</dimen>
     <dimen name="settings_card_radius">24dp</dimen>

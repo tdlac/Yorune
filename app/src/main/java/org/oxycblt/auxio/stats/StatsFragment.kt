@@ -417,18 +417,6 @@ class StatsFragment : ViewBindingFragment<FragmentStatsBinding>() {
                 rows.size.coerceAtMost(ListenStatsSnapshot.TOP_COUNT),
                 getString(board.labelRes),
             )
-        binding.statsBoardNote.setText(
-            if (metric == StatsMetric.SECONDS) R.string.stats_metric_seconds_note
-            else R.string.stats_metric_plays_note
-        )
-        binding.statsBoardNote.setTextColor(
-            requireContext()
-                .getAttrColorCompat(
-                    if (metric == StatsMetric.SECONDS) MaterialR.attr.colorOutline
-                    else AppCompatR.attr.colorError
-                )
-        )
-
         val container = binding.statsBoardRows
         container.removeAllViews()
         if (rows.isEmpty()) {

@@ -465,7 +465,8 @@
             android:alpha="0.7"
             android:text="@string/lbl_cover_swipe_down"
             android:textColor="@color/playback_on_surface"
-            android:textSize="12sp" />
+            android:textSize="12sp"
+            android:visibility="gone" />
 
     </FrameLayout>
 

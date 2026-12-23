@@ -195,7 +195,14 @@ constructor(
                             (song.artists + album.artists).mapNotNull {
                                 (it.name as? Name.Known)?.raw
                             },
-                        circle = meta?.origCircle?.ifBlank { meta.sellerCircle },
+                        circle =
+                            meta?.effectiveCircle?.ifBlank { null }
+                                ?: (album as? org.oxycblt.auxio.webdav.WebDavAlbum)
+                                    ?.albumArtist
+                                    ?.let { (it.name as? Name.Known)?.raw }
+                                    ?.takeUnless {
+                                        org.oxycblt.auxio.webdav.doujin.isPlaceholderCircleName(it)
+                                    },
                         cvs = splitCvNames(meta?.cv.orEmpty()),
                         series = seriesIndex.seriesOf(album)?.name ?: meta?.effectiveSeriesName,
                         durationMs = song.durationMs,

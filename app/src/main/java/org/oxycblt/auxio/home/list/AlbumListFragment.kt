@@ -45,9 +45,11 @@ import org.oxycblt.auxio.list.recycler.GroupedAlbumAdapter
 import org.oxycblt.auxio.list.sort.Sort
 import org.oxycblt.auxio.list.sort.SortBasis
 import org.oxycblt.auxio.music.IndexingState
+import org.oxycblt.auxio.music.MusicType
 import org.oxycblt.auxio.music.MusicViewModel
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.playback.formatDurationMsPopup
+import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.webdav.doujin.DoujinAggregator
 import org.oxycblt.musikr.Album
@@ -142,6 +144,16 @@ class AlbumListFragment :
             playbackModel.isPlaying,
             ::updatePlayback,
         )
+        collect(homeModel.scrollToTop.flow) { target ->
+            if (target != MusicType.ALBUMS) return@collect
+            homeModel.scrollToTop.consume()
+            val recycler = requireBinding().homeRecycler
+            val lm = recycler.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager
+            if (lm != null && lm.findFirstVisibleItemPosition() > 12) {
+                recycler.scrollToPosition(12)
+            }
+            recycler.smoothScrollToPosition(0)
+        }
     }
 
     override fun onDestroyBinding(binding: FragmentHomeListBinding) {

@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="118dp"
+    android:layout_width="@dimen/discover_card_width"
     android:layout_height="wrap_content"
     android:layout_marginHorizontal="@dimen/token_space_xs"
     android:background="@drawable/bg_grid_card_item"
@@ -12,8 +12,8 @@
     android:padding="@dimen/token_space_xs">
 
     <org.oxycblt.auxio.ui.RoundModeMaterialCardView
-        android:layout_width="110dp"
-        android:layout_height="110dp"
+        android:layout_width="@dimen/discover_card_cover_size"
+        android:layout_height="@dimen/discover_card_cover_size"
         app:cardBackgroundColor="@android:color/transparent"
         app:cardCornerRadius="@dimen/token_radius_sm"
         app:cardElevation="0dp"
@@ -23,6 +23,7 @@
             android:id="@+id/card_cover"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:scaleType="fitEnd"
             app:enablePlaybackIndicator="false"
             app:enableSelectionBadge="false"
             tools:background="#CCCCCC" />
@@ -35,8 +36,9 @@
             android:layout_marginStart="6dp"
             android:layout_marginBottom="6dp"
             android:background="@drawable/bg_album_badge"
-            android:paddingHorizontal="4dp"
-            android:paddingVertical="1dp"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="2dp"
+            android:letterSpacing="0.02"
             android:fontFeatureSettings="tnum"
             android:textColor="#FFFFFF"
             android:textSize="@dimen/token_text_overline"

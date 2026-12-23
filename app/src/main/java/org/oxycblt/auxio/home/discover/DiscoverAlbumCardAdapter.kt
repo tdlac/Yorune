@@ -32,6 +32,7 @@ import org.oxycblt.auxio.music.resolveNames
 import org.oxycblt.auxio.review.ReviewKeys
 import org.oxycblt.auxio.review.ReviewStore
 import org.oxycblt.auxio.review.ratingBadgeText
+import org.oxycblt.auxio.ui.attachPressScale
 import org.oxycblt.auxio.webdav.WebDavAlbum
 import org.oxycblt.auxio.webdav.WebDavSong
 import org.oxycblt.auxio.webdav.doujin.DoujinAggregator
@@ -82,6 +83,16 @@ class DiscoverAlbumCardAdapter(
         private val interactive: Boolean,
         private val onClick: (Album) -> Unit,
     ) : RecyclerView.ViewHolder(binding.root) {
+
+        init {
+            if (interactive) {
+                binding.root.attachPressScale(0.97f)
+            }
+            binding.cardCover.setOnArtworkBoundsChanged { bounds, _, viewH ->
+                binding.cardRatingBadge.translationX = bounds.left
+                binding.cardRatingBadge.translationY = -(viewH - bounds.bottom).coerceAtLeast(0f)
+            }
+        }
 
         fun bind(album: Album, ratings: Map<String, Float>) {
             val context = binding.root.context

@@ -19,6 +19,7 @@
  
 package com.google.android.material.slider
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.ColorStateList
@@ -539,12 +540,15 @@ constructor(
 
     @SuppressLint("PrivateResource")
     private fun transitionToAmplitudeFraction(target: Float, onFinished: (() -> Unit)? = null) {
-        val clampedTarget = target
-        if (abs(currentAmplitudeFraction - clampedTarget) < EPSILON) {
-            // Too little work, nothing to do
+        val clampedTarget = if (ValueAnimator.areAnimatorsEnabled()) target else 0f
+        if (!ValueAnimator.areAnimatorsEnabled() || abs(currentAmplitudeFraction - clampedTarget) < EPSILON) {
+            // Reduced-motion or too little work: snap cleanly without spring animation
+            waveTransitionAnimation?.cancel()
+            waveTransitionAnimation = null
             currentAmplitudeFraction = clampedTarget
             updateActiveTrackSuppression()
             ensurePhaseTickerState()
+            invalidate()
             onFinished?.invoke()
             return
         }
@@ -607,7 +611,8 @@ constructor(
     }
 
     private fun shouldTickPhase(): Boolean =
-        shouldDrawWave() &&
+        ValueAnimator.areAnimatorsEnabled() &&
+            shouldDrawWave() &&
             waveSpeed != 0 &&
             isVisible &&
             windowVisibility == VISIBLE &&

@@ -458,7 +458,7 @@ object Backup {
             appendLine("设置: ${allSettings.size} 项（密码类已打码）")
             appendLine("音轨/碟号纠偏: 碟号 $discOverrides 条 · 音轨号 $trackOverrides 条")
             appendLine(if (covers.isEmpty()) "封面: 未包含" else "封面: ${covers.size} 张（$coverBytes 字节）")
-            append("歌单: 未包含")
+            append("播放列表: 未包含")
         }
     }
 

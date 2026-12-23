@@ -31,6 +31,8 @@ import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.findNavController
 import androidx.navigation.fragment.findNavController
@@ -84,6 +86,22 @@ import org.oxycblt.musikr.Song
 import timber.log.Timber as L
 
 /**
+ * In-page back hook for child destinations inside [R.id.explore_nav_host]
+ * (e.g. AlbumDetailFragment subfolder navigation, WebDavBrowserFragment search/folder up).
+ * Guaranteed to sit strictly below Playback/Queue sheet, Playlist Edit, Selection, and
+ * SpeedDial, and strictly above NavController popBackStack and Home tab return.
+ */
+interface ChildBackHost {
+    fun setChildBackHandler(
+        owner: LifecycleOwner,
+        enabled: () -> Boolean,
+        onBack: () -> Unit,
+    )
+
+    fun invalidateChildBack()
+}
+
+/**
  * A wrapper around the home fragment that shows the playback fragment and high-level navigation.
  *
  * @author Alexander Capehart (OxygenCobalt)
@@ -92,16 +110,29 @@ import timber.log.Timber as L
 class MainFragment :
     ViewBindingFragment<FragmentMainBinding>(),
     ViewTreeObserver.OnPreDrawListener,
-    SpeedDialView.OnActionSelectedListener {
+    SpeedDialView.OnActionSelectedListener,
+    ChildBackHost {
+
+    private data class ChildBackRegistration(
+        val owner: LifecycleOwner,
+        val enabled: () -> Boolean,
+        val onBack: () -> Unit,
+    )
+
     private val musicModel: MusicViewModel by activityViewModels()
     private val detailModel: DetailViewModel by activityViewModels()
     private val homeModel: HomeViewModel by activityViewModels()
     private val listModel: ListViewModel by activityViewModels()
     private val playbackModel: PlaybackViewModel by activityViewModels()
-    private var sheetBackCallback: SheetBackPressedCallback? = null
+    private var queueSheetBackCallback: QueueSheetBackPressedCallback? = null
+    private var inlineLyricsBackCallback: InlineLyricsBackPressedCallback? = null
+    private var playbackSheetBackCallback: PlaybackSheetBackPressedCallback? = null
     private var detailBackCallback: DetailBackPressedCallback? = null
     private var selectionBackCallback: SelectionBackPressedCallback? = null
     private var speedDialBackCallback: SpeedDialBackPressedCallback? = null
+    private var childInPageBackCallback: ChildInPageBackPressedCallback? = null
+    private var homeTabBackCallback: HomeTabBackPressedCallback? = null
+    private var childBackRegistration: ChildBackRegistration? = null
     private var navigationListener: DialogAwareNavigationListener? = null
     private var lastInsets: WindowInsets? = null
     private var elevationNormal = 0f
@@ -140,31 +171,55 @@ class MainFragment :
             if (isLight) {
                 10f * density
             } else {
-                binding.context.getDimen(MR.dimen.m3_sys_elevation_level1)
+                8f * density
             }
-        if (isLight) {
-            binding.queueSheet.elevation = 4f * density
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (isLight) {
+                binding.queueSheet.elevation = 4f * density
                 binding.playbackSheet.outlineAmbientShadowColor = 0x26000000
                 binding.playbackSheet.outlineSpotShadowColor = 0x38000000
                 binding.queueSheet.outlineAmbientShadowColor = 0x20000000
                 binding.queueSheet.outlineSpotShadowColor = 0x2E000000
+            } else {
+                binding.playbackSheet.outlineAmbientShadowColor = 0x44000000
+                binding.playbackSheet.outlineSpotShadowColor = 0x6E000000
             }
         }
 
-        // Currently all back press callbacks are handled in MainFragment, as it's not guaranteed
-        // that instantiating these callbacks in their respective fragments would result in the
-        // correct order.
-        sheetBackCallback =
-            SheetBackPressedCallback(
-                playbackSheetBehavior = playbackSheetBehavior,
-                queueSheetBehavior = queueSheetBehavior,
-            )
-        val detailBackCallback =
-            DetailBackPressedCallback(detailModel).also { detailBackCallback = it }
-        val selectionBackCallback =
+        // Register all back press callbacks once per view lifecycle in strict bottom-to-top
+        // Z-order (OnBackPressedDispatcher dispatches LIFO, so last registered has highest
+        // priority):
+        //   QueueSheet > InlineLyrics > PlaybackSheet > PlaylistEdit > Selection > SpeedDial
+        //   > ChildInPage (Album subfolder / File browser) > inner NavController > HomeTab -> Tab 0
+        //   > Root native Predictive Back-to-Home.
+        val homeTabCallback = HomeTabBackPressedCallback().also { homeTabBackCallback = it }
+        val childCallback = ChildInPageBackPressedCallback().also { childInPageBackCallback = it }
+        val speedDialCallback = SpeedDialBackPressedCallback().also { speedDialBackCallback = it }
+        val selectionCallback =
             SelectionBackPressedCallback(listModel).also { selectionBackCallback = it }
-        speedDialBackCallback = SpeedDialBackPressedCallback()
+        val detailCallback = DetailBackPressedCallback(detailModel).also { detailBackCallback = it }
+        val playbackCallback =
+            PlaybackSheetBackPressedCallback(playbackSheetBehavior).also {
+                playbackSheetBackCallback = it
+            }
+        val inlineLyricsCallback =
+            InlineLyricsBackPressedCallback(playbackSheetBehavior, queueSheetBehavior).also {
+                inlineLyricsBackCallback = it
+            }
+        val queueCallback =
+            QueueSheetBackPressedCallback(playbackSheetBehavior, queueSheetBehavior).also {
+                queueSheetBackCallback = it
+            }
+        requireActivity().onBackPressedDispatcher.apply {
+            addCallback(viewLifecycleOwner, homeTabCallback)
+            addCallback(viewLifecycleOwner, childCallback)
+            addCallback(viewLifecycleOwner, speedDialCallback)
+            addCallback(viewLifecycleOwner, selectionCallback)
+            addCallback(viewLifecycleOwner, detailCallback)
+            addCallback(viewLifecycleOwner, playbackCallback)
+            addCallback(viewLifecycleOwner, inlineLyricsCallback)
+            addCallback(viewLifecycleOwner, queueCallback)
+        }
 
         navigationListener = DialogAwareNavigationListener(::onExploreNavigate)
 
@@ -247,14 +302,24 @@ class MainFragment :
         // FIXME: This is a consequence of sharing events across several consumers. There has to be
         //  a better way of doing this.
         collect(detailModel.toShow.flow, ::handleShow)
-        collectImmediately(detailModel.editedPlaylist, detailBackCallback::invalidateEnabled)
+        collectImmediately(detailModel.editedPlaylist, detailCallback::invalidateEnabled)
         collectImmediately(homeModel.showOuter.flow, ::handleShowOuter)
         collectImmediately(homeModel.currentTabType, ::updateCurrentTab)
+        collectImmediately(homeModel.currentTabPosition) { homeTabCallback.invalidateEnabled() }
         collectImmediately(homeModel.songList, homeModel.isFastScrolling, ::updateFab)
         collectImmediately(musicModel.indexingState, ::updateIndexerState)
-        collectImmediately(listModel.selected, selectionBackCallback::invalidateEnabled)
+        collectImmediately(listModel.selected, selectionCallback::invalidateEnabled)
         collectImmediately(playbackModel.song, ::updateSong)
+        collectImmediately(playbackModel.isInlineLyricsOpen) { invalidateSheetBackCallbacks() }
         collectImmediately(playbackModel.openPanel.flow, ::handlePanel)
+
+        if (playbackModel.consumeReturnToPlaybackPanel() && playbackModel.song.value != null) {
+            ensurePlaybackPanelAttached()
+            queueSheetBehavior?.isDraggable = true
+            playbackSheetBehavior.isDraggable = true
+            playbackSheetBehavior.state = BackportBottomSheetBehavior.STATE_EXPANDED
+            invalidateSheetBackCallbacks()
+        }
 
         // 冷启动时播放面板与队列抽屉默认处于折叠隐藏态，延迟至首帧与曲库落屏后再静默挂载，
         // 避免在 MainActivity.onStart 中同步 inflate 两套重量级 Fragment；若用户提前点开或配置变更恢复则立即挂载。
@@ -314,19 +379,6 @@ class MainFragment :
         binding.playbackSheet.viewTreeObserver.addOnPreDrawListener(this@MainFragment)
     }
 
-    override fun onResume() {
-        super.onResume()
-        // Override the back pressed listener so we can map back navigation to collapsing
-        // navigation, navigation out of detail views, etc. We have to do this here in
-        // onResume or otherwise the FragmentManager will have precedence.
-        requireActivity().onBackPressedDispatcher.apply {
-            addCallback(viewLifecycleOwner, requireNotNull(speedDialBackCallback))
-            addCallback(viewLifecycleOwner, requireNotNull(selectionBackCallback))
-            addCallback(viewLifecycleOwner, requireNotNull(detailBackCallback))
-            addCallback(viewLifecycleOwner, requireNotNull(sheetBackCallback))
-        }
-    }
-
     override fun onStop() {
         super.onStop()
         val binding = requireBinding()
@@ -337,13 +389,48 @@ class MainFragment :
 
     override fun onDestroyBinding(binding: FragmentMainBinding) {
         super.onDestroyBinding(binding)
+        childBackRegistration = null
+        homeTabBackCallback = null
+        childInPageBackCallback = null
         speedDialBackCallback = null
-        sheetBackCallback = null
+        queueSheetBackCallback = null
+        inlineLyricsBackCallback = null
+        playbackSheetBackCallback = null
         detailBackCallback = null
         selectionBackCallback = null
         navigationListener = null
         binding.homeNewPlaylistFab.setChangeListener(null)
         binding.homeNewPlaylistFab.setOnActionSelectedListener(null)
+    }
+
+    override fun setChildBackHandler(
+        owner: LifecycleOwner,
+        enabled: () -> Boolean,
+        onBack: () -> Unit,
+    ) {
+        val reg = ChildBackRegistration(owner, enabled, onBack)
+        childBackRegistration = reg
+        owner.lifecycle.addObserver(
+            object : DefaultLifecycleObserver {
+                override fun onDestroy(owner: LifecycleOwner) {
+                    if (childBackRegistration?.owner === owner) {
+                        childBackRegistration = null
+                        invalidateChildBack()
+                    }
+                }
+            }
+        )
+        invalidateChildBack()
+    }
+
+    override fun invalidateChildBack() {
+        childInPageBackCallback?.invalidateEnabled()
+    }
+
+    private fun invalidateSheetBackCallbacks() {
+        queueSheetBackCallback?.invalidateEnabled()
+        inlineLyricsBackCallback?.invalidateEnabled()
+        playbackSheetBackCallback?.invalidateEnabled()
     }
 
     override fun onPreDraw(): Boolean {
@@ -435,6 +522,11 @@ class MainFragment :
             // No queue sheet, fade normally based on the playback sheet
             binding.playbackBarFragment.alpha = playbackOutRatio
             binding.playbackPanelFragment.alpha = playbackInRatio
+            binding.queueSheet.alpha = playbackInRatio
+            binding.playbackQueueDivider?.let { divider ->
+                divider.alpha = playbackInRatio
+                divider.isInvisible = playbackInRatio <= 0.01f
+            }
             if (playbackInRatio > 0f && !playbackPanelAttached) {
                 ensurePlaybackPanelAttached()
             }
@@ -474,8 +566,7 @@ class MainFragment :
 
         // Since the navigation listener is also reliant on the bottom sheets, we must also update
         // it every frame.
-        requireNotNull(sheetBackCallback) { "SheetBackPressedCallback was not available" }
-            .invalidateEnabled()
+        invalidateSheetBackCallbacks()
 
         // Stop the FrameLayout containing the fabs from eating touch events elsewhere
         binding.mainFabContainer.isVisible =
@@ -504,6 +595,8 @@ class MainFragment :
 
     private fun onExploreNavigate() {
         listModel.dropSelection()
+        homeTabBackCallback?.invalidateEnabled()
+        childInPageBackCallback?.invalidateEnabled()
         updateFabVisibility(
             requireBinding(),
             homeModel.songList.value,
@@ -791,77 +884,137 @@ class MainFragment :
         }
     }
 
-    private class SheetBackPressedCallback(
+    private class QueueSheetBackPressedCallback(
         private val playbackSheetBehavior: PlaybackBottomSheetBehavior<*>,
         private val queueSheetBehavior: QueueBottomSheetBehavior<*>?,
     ) : OnBackPressedCallback(false) {
         override fun handleOnBackStarted(backEvent: BackEventCompat) {
             if (queueSheetShown()) {
                 unlikelyToBeNull(queueSheetBehavior).startBackProgress(backEvent)
-                return
-            }
-
-            if (playbackSheetShown()) {
-                playbackSheetBehavior.startBackProgress(backEvent)
-                return
             }
         }
 
         override fun handleOnBackProgressed(backEvent: BackEventCompat) {
             if (queueSheetShown()) {
                 unlikelyToBeNull(queueSheetBehavior).updateBackProgress(backEvent)
-                return
-            }
-
-            if (playbackSheetShown()) {
-                playbackSheetBehavior.updateBackProgress(backEvent)
-                return
             }
         }
 
         override fun handleOnBackPressed() {
             if (queueSheetShown()) {
                 unlikelyToBeNull(queueSheetBehavior).handleBackInvoked()
-                return
-            }
-
-            if (playbackSheetShown()) {
-                playbackSheetBehavior.handleBackInvoked()
-                return
             }
         }
 
         override fun handleOnBackCancelled() {
             if (queueSheetShown()) {
                 unlikelyToBeNull(queueSheetBehavior).cancelBackProgress()
-                return
-            }
-
-            if (playbackSheetShown()) {
-                playbackSheetBehavior.cancelBackProgress()
-                return
             }
         }
 
         fun invalidateEnabled() {
-            isEnabled = queueSheetShown() || playbackSheetShown()
+            isEnabled = queueSheetShown()
+        }
+
+        private fun queueSheetShown() =
+            queueSheetBehavior != null &&
+                playbackSheetBehavior.targetState == BackportBottomSheetBehavior.STATE_EXPANDED &&
+                queueSheetBehavior.targetState != BackportBottomSheetBehavior.STATE_COLLAPSED
+    }
+
+    private inner class InlineLyricsBackPressedCallback(
+        private val playbackSheetBehavior: PlaybackBottomSheetBehavior<*>,
+        private val queueSheetBehavior: QueueBottomSheetBehavior<*>?,
+    ) : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            playbackModel.closeInlineLyrics()
+        }
+
+        fun invalidateEnabled() {
+            val playbackShown =
+                playbackSheetBehavior.targetState != BackportBottomSheetBehavior.STATE_COLLAPSED &&
+                    playbackSheetBehavior.targetState != BackportBottomSheetBehavior.STATE_HIDDEN
+            val queueShown =
+                queueSheetBehavior != null &&
+                    playbackSheetBehavior.targetState ==
+                        BackportBottomSheetBehavior.STATE_EXPANDED &&
+                    queueSheetBehavior.targetState != BackportBottomSheetBehavior.STATE_COLLAPSED
+            isEnabled = playbackShown && !queueShown && playbackModel.isInlineLyricsOpen.value
+        }
+    }
+
+    private class PlaybackSheetBackPressedCallback(
+        private val playbackSheetBehavior: PlaybackBottomSheetBehavior<*>
+    ) : OnBackPressedCallback(false) {
+        override fun handleOnBackStarted(backEvent: BackEventCompat) {
+            if (playbackSheetShown()) {
+                playbackSheetBehavior.startBackProgress(backEvent)
+            }
+        }
+
+        override fun handleOnBackProgressed(backEvent: BackEventCompat) {
+            if (playbackSheetShown()) {
+                playbackSheetBehavior.updateBackProgress(backEvent)
+            }
+        }
+
+        override fun handleOnBackPressed() {
+            if (playbackSheetShown()) {
+                playbackSheetBehavior.handleBackInvoked()
+            }
+        }
+
+        override fun handleOnBackCancelled() {
+            if (playbackSheetShown()) {
+                playbackSheetBehavior.cancelBackProgress()
+            }
+        }
+
+        fun invalidateEnabled() {
+            isEnabled = playbackSheetShown()
         }
 
         private fun playbackSheetShown() =
             playbackSheetBehavior.targetState != BackportBottomSheetBehavior.STATE_COLLAPSED &&
                 playbackSheetBehavior.targetState != BackportBottomSheetBehavior.STATE_HIDDEN
+    }
 
-        private fun queueSheetShown() =
-            queueSheetBehavior != null &&
-                playbackSheetBehavior.state == BackportBottomSheetBehavior.STATE_EXPANDED &&
-                queueSheetBehavior.targetState != BackportBottomSheetBehavior.STATE_COLLAPSED
+    private inner class ChildInPageBackPressedCallback : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            childBackRegistration?.let { reg ->
+                if (reg.enabled()) {
+                    reg.onBack()
+                }
+            }
+            invalidateEnabled()
+        }
+
+        fun invalidateEnabled() {
+            val reg = childBackRegistration
+            isEnabled = reg != null && reg.enabled()
+        }
+    }
+
+    private inner class HomeTabBackPressedCallback : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            homeModel.returnToStartTab()
+        }
+
+        fun invalidateEnabled() {
+            val b = binding
+            val atHome =
+                b != null &&
+                    runCatching { b.exploreNavHost.findNavController().currentDestination?.id }
+                        .getOrNull() == R.id.home_fragment
+            isEnabled = atHome && homeModel.currentTabPosition.value > 0
+        }
     }
 
     private class DetailBackPressedCallback(private val detailModel: DetailViewModel) :
         OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
-            if (detailModel.dropPlaylistEdit()) {
-                L.d("Dropped playlist edits")
+            if (detailModel.requestDropPlaylistEdit()) {
+                L.d("Handled playlist edit back")
             }
         }
 

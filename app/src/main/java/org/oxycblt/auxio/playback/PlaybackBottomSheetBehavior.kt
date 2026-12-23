@@ -20,6 +20,7 @@
 package org.oxycblt.auxio.playback
 
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ColorFilter
@@ -35,6 +36,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import androidx.coordinatorlayout.widget.CoordinatorLayout
+import androidx.core.graphics.ColorUtils
 import com.google.android.material.R as MR
 import com.google.android.material.shape.CornerFamily
 import com.google.android.material.shape.MaterialShapeDrawable
@@ -45,6 +47,7 @@ import org.oxycblt.auxio.ui.CornerScale
 import org.oxycblt.auxio.ui.UISettings
 import org.oxycblt.auxio.util.getAttrColorCompat
 import org.oxycblt.auxio.util.getDimenPixels
+import org.oxycblt.auxio.util.isNight
 import org.oxycblt.auxio.util.replaceSystemBarInsetsCompat
 import org.oxycblt.auxio.util.systemBarInsetsCompat
 
@@ -145,19 +148,26 @@ class PlaybackBottomSheetBehavior<V : View>(context: Context, attributeSet: Attr
             if (cardRatio > 0.01f && bottomInset > 0) {
                 val maskAlpha = (cardRatio * 255f).toInt().coerceIn(0, 255)
                 val cardBottom = (bounds.bottom - bottomInset).toFloat()
+                val isCenteredWide =
+                    maxFloatingWidthPx > 0 &&
+                        (bounds.width() - safeLeft - safeRight - sideInset * 2) > maxFloatingWidthPx
+                val maskLeft =
+                    if (isCenteredWide) shaped.bounds.left.toFloat() else bounds.left.toFloat()
+                val maskRight =
+                    if (isCenteredWide) shaped.bounds.right.toFloat() else bounds.right.toFloat()
                 backdropPaint.alpha = maskAlpha
                 solidBackdropPaint.alpha = maskAlpha
                 canvas.drawRect(
-                    bounds.left.toFloat(),
+                    maskLeft,
                     bounds.top.toFloat(),
-                    bounds.right.toFloat(),
+                    maskRight,
                     cardBottom,
                     backdropPaint,
                 )
                 canvas.drawRect(
-                    bounds.left.toFloat(),
+                    maskLeft,
                     cardBottom,
-                    bounds.right.toFloat(),
+                    maskRight,
                     bounds.bottom.toFloat(),
                     solidBackdropPaint,
                 )
@@ -199,7 +209,7 @@ class PlaybackBottomSheetBehavior<V : View>(context: Context, attributeSet: Attr
     private var sheetCardLayers: CardLayers? = null
     private val cardSideInset = context.getDimenPixels(R.dimen.spacing_small)
     private val cardFloatInset = context.getDimenPixels(R.dimen.spacing_medium)
-    private val cardStrokeWidth = 1f * context.resources.displayMetrics.density
+    private val cardStrokeWidth = 0.85f * context.resources.displayMetrics.density
     private val maxFloatingWidthPx = (640f * context.resources.displayMetrics.density).toInt()
     private var safeInsetLeft = 0
     private var safeInsetRight = 0
@@ -230,7 +240,11 @@ class PlaybackBottomSheetBehavior<V : View>(context: Context, attributeSet: Attr
                     } else {
                         ShapeAppearanceModel.Builder().build()
                     }
-                setStrokeColor(context.getAttrColorCompat(MR.attr.colorOutline))
+                val hairlineAlpha = if (context.isNight) 32 else 24
+                val onSurface = context.getAttrColorCompat(MR.attr.colorOnSurface).defaultColor
+                setStrokeColor(
+                    ColorStateList.valueOf(ColorUtils.setAlphaComponent(onSurface, hairlineAlpha))
+                )
             }
     }
 

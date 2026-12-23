@@ -211,7 +211,8 @@
             android:gravity="center"
             android:text="@string/lng_search_empty_desc"
             android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="@dimen/token_text_body_sm" />
+            android:textSize="@dimen/token_text_body_sm"
+            android:visibility="gone" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/search_empty_reset"

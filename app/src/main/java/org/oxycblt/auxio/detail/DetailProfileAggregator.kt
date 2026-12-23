@@ -46,15 +46,53 @@ internal data class CircleCvStat(
             }
 }
 
-/** 社团 CV 两段分层结果：常驻合作（频次 ≥ 2，最多前 6 位）+ 其余长尾合作。 */
+/** 社团 CV 两段分层结果：常驻合作（频次 ≥ 2）+ 仅单作合作（频次 = 1）。 */
 internal data class CircleCvBreakdown(
-    val featured: List<CircleCvStat>,
-    val remaining: List<CircleCvStat>,
+    val frequent: List<CircleCvStat>,
+    val singleWork: List<CircleCvStat>,
     val totalCanonicalWorks: Int,
     val totalUniqueCvs: Int,
 ) {
     val isEmpty: Boolean
-        get() = featured.isEmpty() && remaining.isEmpty()
+        get() = frequent.isEmpty() && singleWork.isEmpty()
+}
+
+/** CV 资料页单部规范作品所属社团的输入。 */
+internal data class ArtistCircleInput<T>(
+    val name: String,
+    val canonicalWorkCount: Int,
+    val years: List<String>,
+    val payload: T,
+)
+
+/** CV 资料页单个合作社团的聚合统计结果。 */
+internal data class ArtistCircleStat<T>(
+    val name: String,
+    val canonicalWorkCount: Int,
+    val sharePercent: Int,
+    val firstYear: String? = null,
+    val lastYear: String? = null,
+    val payload: T,
+) {
+    /** 仅当存在年份时返回单年或起止年份区间。 */
+    val yearSpanLabel: String?
+        get() =
+            when {
+                firstYear.isNullOrBlank() -> null
+                lastYear.isNullOrBlank() || firstYear == lastYear -> firstYear
+                else -> "$firstYear–$lastYear"
+            }
+}
+
+/** CV 资料页合作社团两段分层结果：常驻合作（作品数 ≥ 2）+ 仅单作合作（作品数 = 1）。 */
+internal data class ArtistCircleBreakdown<T>(
+    val frequent: List<ArtistCircleStat<T>>,
+    val singleWork: List<ArtistCircleStat<T>>,
+    val totalCanonicalWorks: Int,
+    val totalUniqueCircles: Int,
+) {
+    val isEmpty: Boolean
+        get() = frequent.isEmpty() && singleWork.isEmpty()
 }
 
 /** 声优资料页单张专辑贡献给登场人物聚合的输入。 */
@@ -102,8 +140,20 @@ internal data class MergedArtistCharacter<T>(
             }
 }
 
+/** 登场人物分区结果：独演或至少一部独演作确认的角色 vs 纯多人共演作品角色。 */
+internal data class ArtistCharacterPartition<T>(
+    val confirmed: List<MergedArtistCharacter<T>>,
+    val coStarOnly: List<MergedArtistCharacter<T>>,
+) {
+    val isEmpty: Boolean
+        get() = confirmed.isEmpty() && coStarOnly.isEmpty()
+    val totalCount: Int
+        get() = confirmed.size + coStarOnly.size
+}
+
 internal object DetailProfileAggregator {
-    const val FEATURED_CV_LIMIT = 6
+    /** UI 层默认折叠时常驻 CV 的可见数量上限。 */
+    const val DEFAULT_FREQUENT_VISIBLE_LIMIT = 6
     const val FEATURED_CV_MIN_WORKS = 2
 
     /**
@@ -114,7 +164,6 @@ internal object DetailProfileAggregator {
      */
     fun aggregateCircleCvStats(
         canonicalWorks: List<CircleCvWorkInput>,
-        featuredLimit: Int = FEATURED_CV_LIMIT,
     ): CircleCvBreakdown {
         if (canonicalWorks.isEmpty()) {
             return CircleCvBreakdown(emptyList(), emptyList(), 0, 0)
@@ -181,14 +230,58 @@ internal object DetailProfileAggregator {
                 )
 
         val frequent = sorted.filter { it.workCount >= FEATURED_CV_MIN_WORKS }
-        val featured = frequent.take(featuredLimit)
-        val featuredNames = featured.map { it.name }.toSet()
-        val remaining = sorted.filterNot { it.name in featuredNames }
+        val singleWork = sorted.filter { it.workCount == 1 }
         return CircleCvBreakdown(
-            featured = featured,
-            remaining = remaining,
+            frequent = frequent,
+            singleWork = singleWork,
             totalCanonicalWorks = canonicalWorks.size,
             totalUniqueCvs = sorted.size,
+        )
+    }
+
+    /**
+     * 按 CV 资料页的合作社团输入统计独立作品占比、年份跨度与两段分层。
+     *
+     * 排序规则为作品数降序、最新年份降序、名称小写升序；仅按作品数是否 ≥ 2 拆分，
+     * 不做数量截断，由 UI 层决定默认折叠范围。
+     */
+    fun <T> aggregateArtistCircleStats(
+        circles: List<ArtistCircleInput<T>>,
+        totalCanonicalWorks: Int,
+    ): ArtistCircleBreakdown<T> {
+        val valid = circles.filter { it.canonicalWorkCount > 0 && it.name.isNotBlank() }
+        if (valid.isEmpty()) {
+            return ArtistCircleBreakdown(emptyList(), emptyList(), totalCanonicalWorks, 0)
+        }
+        val denom = totalCanonicalWorks.coerceAtLeast(1)
+        val sorted =
+            valid
+                .map { c ->
+                    val sortedYears =
+                        c.years
+                            .mapNotNull { it.takeIf { year -> year.length >= 4 }?.take(4) }
+                            .sorted()
+                    val share =
+                        ((c.canonicalWorkCount * 100.0) / denom).roundToInt().coerceIn(1, 100)
+                    ArtistCircleStat(
+                        name = c.name,
+                        canonicalWorkCount = c.canonicalWorkCount,
+                        sharePercent = share,
+                        firstYear = sortedYears.firstOrNull(),
+                        lastYear = sortedYears.lastOrNull(),
+                        payload = c.payload,
+                    )
+                }
+                .sortedWith(
+                    compareByDescending<ArtistCircleStat<T>> { it.canonicalWorkCount }
+                        .thenByDescending { it.lastYear.orEmpty() }
+                        .thenBy { it.name.lowercase() }
+                )
+        return ArtistCircleBreakdown(
+            frequent = sorted.filter { it.canonicalWorkCount >= FEATURED_CV_MIN_WORKS },
+            singleWork = sorted.filter { it.canonicalWorkCount == 1 },
+            totalCanonicalWorks = totalCanonicalWorks,
+            totalUniqueCircles = sorted.size,
         )
     }
 
@@ -369,5 +462,15 @@ internal object DetailProfileAggregator {
                 .thenByDescending { it.latestReleaseDay }
                 .thenBy { it.primaryName.lowercase() }
         )
+    }
+
+    /** 将归并后的登场人物拆分为确认角色与纯多人共演作品角色两个分区。 */
+    fun <T> aggregateArtistCharactersPartitioned(
+        albumInputs: List<ArtistCharacterAlbumInput<T>>,
+        countCanonicalWorks: (List<T>) -> Int = { it.size },
+    ): ArtistCharacterPartition<T> {
+        val (confirmed, coStarOnly) =
+            aggregateArtistCharacters(albumInputs, countCanonicalWorks).partition { !it.isCoStarOnly }
+        return ArtistCharacterPartition(confirmed, coStarOnly)
     }
 }

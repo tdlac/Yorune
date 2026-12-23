@@ -18,7 +18,7 @@
         android:paddingTop="@dimen/token_space_xl"
         android:paddingBottom="@dimen/token_space_lg">
 
-        <!-- 顶部标题栏：标题 + 88VIP/SVIP 胶囊徽章 + 副标题 + 关闭 -->
+        <!-- 顶部标题栏：标题 + 88VIP/SVIP 胶囊徽章 + 关闭 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -72,13 +72,6 @@
                     </com.google.android.material.card.MaterialCardView>
                 </LinearLayout>
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="@string/lbl_quark_modal_subtitle"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="@dimen/token_text_caption" />
             </LinearLayout>
 
             <com.google.android.material.button.MaterialButton
@@ -91,6 +84,7 @@
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:padding="0dp"
+                android:visibility="gone"
                 app:icon="@drawable/ic_close_24"
                 app:iconGravity="textStart"
                 app:iconPadding="0dp"

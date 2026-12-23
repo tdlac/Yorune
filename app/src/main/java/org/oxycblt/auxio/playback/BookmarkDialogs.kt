@@ -115,8 +115,22 @@ class BookmarkListDialogFragment : DialogFragment() {
 
     private fun delete(entry: Row.Entry) {
         val album = album ?: return
-        bookmarkStore.remove(album.uid.toString(), entry.bookmark.id)
+        val albumUid = album.uid.toString()
+        val deleted = entry.bookmark
+        bookmarkStore.remove(albumUid, deleted.id)
         refresh()
+        binding?.root?.let { root ->
+            com.google.android.material.snackbar.Snackbar.make(
+                    root,
+                    R.string.msg_bookmark_deleted,
+                    com.google.android.material.snackbar.Snackbar.LENGTH_SHORT,
+                )
+                .setAction(R.string.lbl_undo) {
+                    bookmarkStore.restore(albumUid, deleted)
+                    refresh()
+                }
+                .show()
+        }
     }
 
     companion object {

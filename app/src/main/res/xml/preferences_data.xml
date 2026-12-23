@@ -4,7 +4,6 @@
 
     <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
         app:icon="@drawable/ic_import_24"
-        app:summary="@string/set_group_backup_desc"
         app:title="@string/set_group_backup">
 
         <Preference
@@ -21,12 +20,10 @@
 
     <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
         app:icon="@drawable/ic_delete_24"
-        app:summary="@string/set_group_storage_desc"
         app:title="@string/set_group_storage">
 
         <Preference
             app:key="@string/set_key_manage_downloads"
-            app:summary="@string/set_manage_downloads_desc"
             app:title="@string/set_manage_downloads" />
 
         <Preference
@@ -59,7 +56,6 @@
 
     <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
         app:icon="@drawable/ic_details_24"
-        app:summary="@string/set_group_listen_desc"
         app:title="@string/set_group_listen">
 
         <SwitchPreferenceCompat

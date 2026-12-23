@@ -346,7 +346,7 @@ constructor(
         val meta = runCatching { localDoujinStore.lookup(album) }.getOrNull() ?: return null
         val parts = ArrayList<String>()
         meta.title.takeIf { it.isNotBlank() }?.let { parts.add("作品名：$it") }
-        meta.origCircle.ifBlank { meta.sellerCircle }.takeIf { it.isNotBlank() }?.let {
+        meta.effectiveCircle.takeIf { it.isNotBlank() }?.let {
             parts.add("社团：$it")
         }
         if (meta.cv.isNotEmpty()) {

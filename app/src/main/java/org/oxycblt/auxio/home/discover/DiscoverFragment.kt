@@ -33,8 +33,10 @@ import org.oxycblt.auxio.home.HomeViewModel
 import org.oxycblt.auxio.home.modules.HomeModuleAdapter
 import org.oxycblt.auxio.home.modules.HomeModuleMoreAction
 import org.oxycblt.auxio.home.modules.HomeModuleUiModel
+import org.oxycblt.auxio.music.MusicType
 import org.oxycblt.auxio.review.ReviewStore
 import org.oxycblt.auxio.ui.ViewBindingFragment
+import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.navigateSafe
 
@@ -65,6 +67,16 @@ class DiscoverFragment : ViewBindingFragment<FragmentDiscoverBinding>() {
         binding.homeModuleRecycler.adapter = moduleAdapter
         collectImmediately(homeModel.homeModules, ::updateModules)
         collectImmediately(homeModel.albumGridSpan, moduleAdapter::setGridSpan)
+        collect(homeModel.scrollToTop.flow) { target ->
+            if (target != MusicType.DISCOVER) return@collect
+            homeModel.scrollToTop.consume()
+            val recycler = requireBinding().homeModuleRecycler
+            val lm = recycler.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager
+            if (lm != null && lm.findFirstVisibleItemPosition() > 12) {
+                recycler.scrollToPosition(12)
+            }
+            recycler.smoothScrollToPosition(0)
+        }
     }
 
     override fun onResume() {

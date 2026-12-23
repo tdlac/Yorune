@@ -85,7 +85,8 @@
                             android:maxLines="1"
                             android:text="@string/accent_preview_subtitle"
                             android:textColor="?attr/colorOnSurfaceVariant"
-                            android:textSize="@dimen/token_text_overline" />
+                            android:textSize="@dimen/token_text_overline"
+                            android:visibility="gone" />
                     </LinearLayout>
 
                     <TextView

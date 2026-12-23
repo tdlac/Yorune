@@ -55,6 +55,7 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleRes: Int = 0)
     private val loadingContainer: View
     private val emptyView: TextView
     private val closeButton: View
+    private val expandButton: View
     private val languageButton: com.google.android.material.button.MaterialButton
     private val layoutManager: LinearLayoutManager
     private val adapter: LyricAdapter
@@ -70,14 +71,18 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleRes: Int = 0)
     var showCloseButton: Boolean = true
         set(value) {
             field = value
-            closeButton.isVisible = value && onBackgroundClicked != null
+            updateCornerButtons()
         }
     var onBackgroundClicked: (() -> Unit)? = null
         set(value) {
             field = value
-            closeButton.isVisible = showCloseButton && value != null
+            updateCornerButtons()
         }
     var onLyricsLongClicked: (() -> Unit)? = null
+        set(value) {
+            field = value
+            updateCornerButtons()
+        }
 
     init {
         LayoutInflater.from(context).inflate(R.layout.view_playback_lyrics, this, true)
@@ -87,8 +92,10 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleRes: Int = 0)
         loadingContainer = findViewById(R.id.lyrics_loading_container)
         emptyView = findViewById(R.id.lyrics_empty_view)
         closeButton = findViewById(R.id.lyrics_close_button)
+        expandButton = findViewById(R.id.lyrics_expand_button)
         languageButton = findViewById(R.id.lyrics_language_button)
         languageButton.setOnClickListener { onLanguageButtonClicked?.invoke() }
+        expandButton.setOnClickListener { onLyricsLongClicked?.invoke() }
 
         layoutManager = LinearLayoutManager(context, RecyclerView.VERTICAL, false)
         recyclerView.layoutManager = layoutManager
@@ -246,11 +253,29 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleRes: Int = 0)
         updateContentState()
     }
 
+    private fun updateCornerButtons() {
+        val showClose = showCloseButton && onBackgroundClicked != null
+        closeButton.isVisible = showClose
+        val hasLines = !currentLyric?.lines.isNullOrEmpty()
+        expandButton.isVisible = onLyricsLongClicked != null && hasLines && !isLoading
+        val lp = expandButton.layoutParams as? FrameLayout.LayoutParams
+        if (lp != null) {
+            val baseMargin = (10 * resources.displayMetrics.density).toInt()
+            val offsetMargin = (54 * resources.displayMetrics.density).toInt()
+            val targetEnd = if (showClose) offsetMargin else baseMargin
+            if (lp.marginEnd != targetEnd) {
+                lp.marginEnd = targetEnd
+                expandButton.layoutParams = lp
+            }
+        }
+    }
+
     private fun updateContentState() {
         val hasLines = !currentLyric?.lines.isNullOrEmpty()
         recyclerView.isVisible = hasLines
         loadingContainer.isVisible = !hasLines && isLoading
         emptyView.isVisible = !hasLines && !isLoading
+        updateCornerButtons()
     }
 
     fun setLyric(lyric: Lyric?, currentLine: LyricLine? = lastCurrentLine) {

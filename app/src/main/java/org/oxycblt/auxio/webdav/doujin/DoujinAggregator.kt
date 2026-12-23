@@ -158,10 +158,32 @@ object DoujinAggregator {
     fun displayName(album: Album, context: Context): String =
         metaOf(album)?.title.orEmpty().trim().ifEmpty { album.name.resolve(context) }
 
-    /** 官方社团名（原社团优先、贩卖社团兜底）；无 dlsite 记录返回 null，交由调用方回退。 */
+    /** 官方社团名（原社团优先、非翻译组贩卖社团兜底）；无有效社团返回 null，交由调用方回退。 */
     fun circleOf(album: Album?): String? {
         val meta = metaOf(album) ?: return null
-        return meta.origCircle.ifBlank { meta.sellerCircle }.trim().takeIf { it.isNotEmpty() }
+        return meta.effectiveCircle.takeIf { it.isNotEmpty() }
+    }
+
+    /**
+     * 聚合与统计口径的有效社团名：优先取 [DoujinMeta.effectiveCircle]，若历史本地记录未反查出原社团
+     * （如旧压缩包记录 `orig_circle=""` 且卖方为翻译组），则回退至曲库已识别的非占位 `albumArtist`。
+     */
+    fun effectiveCircleOf(album: Album?, context: Context): String {
+        if (album == null) return ""
+        val fromMeta = metaOf(album)?.effectiveCircle.orEmpty()
+        if (fromMeta.isNotEmpty()) return fromMeta
+        val fromArtist =
+            (album as? WebDavAlbum)?.albumArtist?.name?.resolve(context)?.trim().orEmpty()
+        return if (isPlaceholderCircleName(fromArtist)) "" else fromArtist
+    }
+
+    /** 与 [effectiveCircleOf] 同口径的归一化社团分组键。 */
+    fun effectiveCircleKeyOf(album: Album?, context: Context): String {
+        if (album == null) return ""
+        val metaKey = metaOf(album)?.groupKey.orEmpty()
+        if (metaKey.isNotEmpty()) return metaKey
+        val fallback = effectiveCircleOf(album, context)
+        return if (fallback.isEmpty()) "" else normalizeCircleKey(fallback)
     }
 
     /** 官方 CV 名单（DLsite voice_by），按仓库既有分隔符拆成一人一条；无记录返回空表。 */
@@ -184,7 +206,7 @@ object DoujinAggregator {
         val meta = metaOf(song.album) ?: return fallback
         val cv = meta.cv.joinToString(" / ").trim()
         val characters = meta.albumCharacterNames.joinToString("・").trim()
-        val circle = meta.origCircle.ifBlank { meta.sellerCircle }.trim()
+        val circle = meta.effectiveCircle
         val parts = linkedMapOf<String, String>()
         if (cv.isNotEmpty()) parts["cv"] = cv
         if (characters.isNotEmpty()) parts["characters"] = characters

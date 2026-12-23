@@ -53,6 +53,7 @@ import org.oxycblt.auxio.music.areNamesTheSame
 import org.oxycblt.auxio.music.formatArtistCounts
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
+import org.oxycblt.auxio.ui.attachPressScale
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.getPlural
 import org.oxycblt.auxio.util.inflater
@@ -514,6 +515,10 @@ class GenreViewHolder private constructor(private val binding: ItemParentBinding
  */
 class GenreGridViewHolder private constructor(private val binding: ItemGenreGridBinding) :
     SelectionIndicatorAdapter.ViewHolder(binding.root) {
+    init {
+        binding.root.attachPressScale(0.97f)
+    }
+
     private val defaultPaddingStart = binding.root.paddingStart
     private val defaultPaddingTop = binding.root.paddingTop
     private val defaultPaddingEnd = binding.root.paddingEnd
@@ -540,6 +545,13 @@ class GenreGridViewHolder private constructor(private val binding: ItemGenreGrid
             true
         }
 
+        binding.genreCover.setOnArtworkBoundsChanged { bounds, viewW, viewH ->
+            val bottomInset = -(viewH - bounds.bottom).coerceAtLeast(0f)
+            binding.genreBadgePrimary.translationX = bounds.left
+            binding.genreBadgePrimary.translationY = bottomInset
+            binding.genreTrackCountBadge.translationX = -(viewW - bounds.right).coerceAtLeast(0f)
+            binding.genreTrackCountBadge.translationY = bottomInset
+        }
         binding.genreCover.bind(genre)
         binding.genreName.text = genre.name.resolve(binding.context)
 

@@ -19,7 +19,7 @@
         android:paddingTop="20dp"
         android:paddingBottom="18dp">
 
-        <!-- 顶部标题栏：主标题 + 协议徽章 + 副标题 + 右上角关闭 -->
+        <!-- 顶部标题栏：主标题 + 协议徽章 + 右上角关闭 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -74,14 +74,6 @@
                             android:textStyle="bold" />
                     </com.google.android.material.card.MaterialCardView>
                 </LinearLayout>
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
-                    android:text="@string/lbl_webdav_modal_subtitle"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="12sp" />
             </LinearLayout>
 
             <com.google.android.material.button.MaterialButton
@@ -94,6 +86,7 @@
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:padding="0dp"
+                android:visibility="gone"
                 app:icon="@drawable/ic_close_24"
                 app:iconGravity="textStart"
                 app:iconPadding="0dp"
@@ -460,15 +453,6 @@
                                 app:iconSize="18dp" />
                         </LinearLayout>
                     </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="5dp"
-                        android:paddingHorizontal="2dp"
-                        android:text="@string/lbl_cloud139_root_helper"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        android:textSize="11sp" />
                 </LinearLayout>
 
                 <!-- 3. 实时同步进度与状态面板 -->

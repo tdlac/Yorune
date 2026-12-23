@@ -46,6 +46,7 @@
                     android:layout_width="40dp"
                     android:layout_height="40dp"
                     android:contentDescription="@string/lbl_close"
+                    android:visibility="gone"
                     app:icon="@drawable/ic_close_24"
                     app:iconTint="?attr/colorOnSurfaceVariant" />
 

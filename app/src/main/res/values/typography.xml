@@ -11,42 +11,42 @@
         <item name="fontFamily">@font/misans</item>
         <item name="android:fontFamily">@font/misans</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:letterSpacing">-0.02</item>
     </style>
 
     <style name="TextAppearance.Auxio.DisplayLarge.Emphasized" parent="TextAppearance.Material3.DisplayLarge.Emphasized">
         <item name="fontFamily">@font/misans</item>
         <item name="android:fontFamily">@font/misans</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:letterSpacing">-0.02</item>
     </style>
 
     <style name="TextAppearance.Auxio.DisplayMedium" parent="TextAppearance.Material3.DisplayMedium">
         <item name="fontFamily">@font/misans</item>
         <item name="android:fontFamily">@font/misans</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:letterSpacing">-0.02</item>
     </style>
 
     <style name="TextAppearance.Auxio.DisplayMedium.Emphasized" parent="TextAppearance.Material3.DisplayMedium.Emphasized">
         <item name="fontFamily">@font/misans</item>
         <item name="android:fontFamily">@font/misans</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:letterSpacing">-0.02</item>
     </style>
 
     <style name="TextAppearance.Auxio.DisplaySmall" parent="TextAppearance.Material3.DisplaySmall">
         <item name="fontFamily">@font/misans</item>
         <item name="android:fontFamily">@font/misans</item>
         <item name="android:textStyle">normal</item>
-        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:letterSpacing">-0.02</item>
     </style>
 
     <style name="TextAppearance.Auxio.DisplaySmall.Emphasized" parent="TextAppearance.Material3.DisplaySmall.Emphasized">
         <item name="fontFamily">@font/misans</item>
         <item name="android:fontFamily">@font/misans</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:letterSpacing">-0.02</item>
     </style>
 
     <!--
@@ -56,42 +56,42 @@
         <item name="fontFamily">@font/misans</item>
         <item name="android:fontFamily">@font/misans</item>
         <item name="android:textStyle">normal</item>
-        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:letterSpacing">-0.02</item>
     </style>
 
     <style name="TextAppearance.Auxio.HeadlineLarge.Emphasized" parent="TextAppearance.Material3.HeadlineLarge.Emphasized">
         <item name="fontFamily">@font/misans</item>
         <item name="android:fontFamily">@font/misans</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:letterSpacing">-0.02</item>
     </style>
 
     <style name="TextAppearance.Auxio.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
         <item name="fontFamily">@font/misans</item>
         <item name="android:fontFamily">@font/misans</item>
         <item name="android:textStyle">normal</item>
-        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:letterSpacing">-0.02</item>
     </style>
 
     <style name="TextAppearance.Auxio.HeadlineMedium.Emphasized" parent="TextAppearance.Material3.HeadlineMedium.Emphasized">
         <item name="fontFamily">@font/misans</item>
         <item name="android:fontFamily">@font/misans</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:letterSpacing">-0.02</item>
     </style>
 
     <style name="TextAppearance.Auxio.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall">
         <item name="fontFamily">@font/misans</item>
         <item name="android:fontFamily">@font/misans</item>
         <item name="android:textStyle">normal</item>
-        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:letterSpacing">-0.02</item>
     </style>
 
     <style name="TextAppearance.Auxio.HeadlineSmall.Emphasized" parent="TextAppearance.Material3.HeadlineSmall.Emphasized">
         <item name="fontFamily">@font/misans</item>
         <item name="android:fontFamily">@font/misans</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:letterSpacing">-0.01</item>
+        <item name="android:letterSpacing">-0.02</item>
     </style>
 
     <!--
@@ -101,14 +101,14 @@
         <item name="fontFamily">@font/misans</item>
         <item name="android:fontFamily">@font/misans</item>
         <item name="android:textStyle">normal</item>
-        <item name="android:letterSpacing">-0.005</item>
+        <item name="android:letterSpacing">-0.01</item>
     </style>
 
     <style name="TextAppearance.Auxio.TitleLarge.Emphasized" parent="TextAppearance.Material3.TitleLarge.Emphasized">
         <item name="fontFamily">@font/misans</item>
         <item name="android:fontFamily">@font/misans</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:letterSpacing">-0.005</item>
+        <item name="android:letterSpacing">-0.01</item>
     </style>
 
     <style name="TextAppearance.Auxio.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
@@ -172,14 +172,14 @@
         <item name="fontFamily">@font/misans</item>
         <item name="android:fontFamily">@font/misans</item>
         <item name="android:textStyle">normal</item>
-        <item name="android:letterSpacing">0</item>
+        <item name="android:letterSpacing">0.02</item>
     </style>
 
     <style name="TextAppearance.Auxio.LabelSmall.Emphasized" parent="TextAppearance.Material3.LabelSmall.Emphasized">
         <item name="fontFamily">@font/misans</item>
         <item name="android:fontFamily">@font/misans</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:letterSpacing">0</item>
+        <item name="android:letterSpacing">0.02</item>
     </style>
 
     <!--

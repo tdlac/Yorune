@@ -57,6 +57,7 @@ import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
+import org.oxycblt.auxio.util.enableLongClickToHome
 import org.oxycblt.auxio.util.navigateSafe
 import org.oxycblt.auxio.util.showToast
 import org.oxycblt.musikr.Song
@@ -96,6 +97,7 @@ class SmartFilterFragment : ViewBindingFragment<FragmentSmartFilterBinding>() {
     ) {
         super.onBindingCreated(binding, savedInstanceState)
         binding.smartFilterToolbar.setNavigationOnClickListener { findNavController().navigateUp() }
+        binding.smartFilterToolbar.enableLongClickToHome { findNavController() }
         binding.smartFilterToolbar.inflateMenu(R.menu.smart_filter)
         binding.smartFilterToolbar.setOnMenuItemClickListener(this::onMenuItemClick)
 

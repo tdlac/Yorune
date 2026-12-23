@@ -28,6 +28,7 @@
             android:id="@+id/album_cover"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:scaleType="fitEnd"
             tools:ignore="ContentDescription" />
 
         <TextView

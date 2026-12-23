@@ -16,9 +16,12 @@
     with us only overlaying the track number (and other elements) onto it.
     -->
 
+    <!-- 编排感纯文字等宽序号列：无灰底盒，播放中原地切为主色动态音柱 -->
     <org.oxycblt.auxio.image.CoverView
         android:id="@+id/song_track_cover"
-        style="@style/Widget.Auxio.Image.Small"
+        android:layout_width="28dp"
+        android:layout_height="32dp"
+        app:iconSize="18dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
@@ -31,29 +34,23 @@
             android:scaleType="center"
             android:src="@drawable/ic_song_24"
             android:visibility="invisible"
-            app:tint="@color/sel_on_cover_bg"
+            app:tint="?attr/colorOnSurfaceVariant"
             tools:ignore="ContentDescription" />
 
         <TextView
             android:id="@+id/song_track_text"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:alpha="0.72"
             android:ellipsize="end"
+            android:fontFamily="@font/maple_mono_semibold"
             android:fontFeatureSettings="tnum"
-            android:gravity="center"
+            android:gravity="end|center_vertical"
             android:maxLines="1"
-            android:textAlignment="center"
-            android:textAppearance="?attr/textAppearanceTitleMedium"
-            android:textColor="@color/sel_on_cover_bg"
-            app:autoSizeMaxTextSize="@dimen/text_size_track_number_max"
-            app:autoSizeMinTextSize="@dimen/text_size_track_number_min"
-            app:autoSizeStepGranularity="@dimen/text_size_track_number_step"
-            app:autoSizeTextType="uniform"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toStartOf="@+id/song_name"
-            app:layout_constraintHorizontal_bias="0.5"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
+            android:paddingEnd="2dp"
+            android:textAlignment="viewEnd"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:textSize="13sp"
             tools:text="16" />
 
     </org.oxycblt.auxio.image.CoverView>

@@ -242,6 +242,10 @@ constructor(
         binding.toolbarNavigationButton.setOnClickListener(listener)
     }
 
+    fun setNavigationOnLongClickListener(listener: OnLongClickListener?) {
+        binding.toolbarNavigationButton.setOnLongClickListener(listener)
+    }
+
     /**
      * Override the overflow button's click behavior. When set, the overflow button will call
      * [block] instead of showing the default popup menu.

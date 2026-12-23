@@ -106,6 +106,13 @@ class BookmarkStore @Inject constructor(@ApplicationContext context: Context) {
         write(albumUid, bookmarksOf(albumUid).filterNot { it.id == id })
     }
 
+    fun restore(albumUid: String, bookmark: Bookmark) {
+        val current = bookmarksOf(albumUid)
+        if (current.any { it.id == bookmark.id }) return
+        val restored = (current + bookmark).sortedBy { it.createdAt }
+        write(albumUid, restored)
+    }
+
     private fun write(albumUid: String, bookmarks: List<Bookmark>) {
         val array = JSONArray()
         bookmarks.forEach { array.put(it.encode()) }

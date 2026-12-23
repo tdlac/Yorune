@@ -79,16 +79,6 @@
                             android:textSize="@dimen/token_text_overline"
                             android:textStyle="bold" />
                     </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/cloud_summary_desc"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/token_space_xs"
-                        android:lineSpacingExtra="2dp"
-                        android:text="@string/desc_cloud_multi_source"
-                        android:textColor="?attr/colorOnSurfaceVariant"
-                        android:textSize="@dimen/token_text_caption" />
                 </LinearLayout>
             </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
 
@@ -124,17 +114,6 @@
                 app:cornerRadius="@dimen/token_radius_pill"
                 app:icon="@drawable/ic_add_24"
                 app:iconGravity="textStart" />
-
-            <!-- 可扩展网盘直连说明 -->
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/token_space_lg"
-                android:lineSpacingExtra="2dp"
-                android:paddingHorizontal="@dimen/token_space_xs"
-                android:text="@string/desc_cloud_extensible_note"
-                android:textColor="?attr/colorOutline"
-                android:textSize="@dimen/token_text_caption" />
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>

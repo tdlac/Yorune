@@ -92,6 +92,7 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
     private var pendingImportTarget: Playlist? = null
     /** Kept so the old mediator can be detached before the pager adapter is replaced. */
     private var tabMediator: TabLayoutMediator? = null
+    private var tabReselectListener: com.google.android.material.tabs.TabLayout.OnTabSelectedListener? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -185,6 +186,7 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
         collect(homeModel.recreateTabs.flow, ::handleRecreate)
         collect(homeModel.chooseMusicLocations.flow, ::handleChooseFolders)
         collect(homeModel.showAlbumsTab.flow, ::handleShowAlbumsTab)
+        collect(homeModel.returnToStartTab.flow, ::handleReturnToStartTab)
         collectImmediately(homeModel.currentTabType, ::updateCurrentTab)
         collect(detailModel.toShow.flow, ::handleShow)
         collect(listModel.menu.flow, ::handleMenu)
@@ -200,6 +202,8 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
         storagePermissionLauncher = null
         tabMediator?.detach()
         tabMediator = null
+        tabReselectListener?.let { binding.homeTabs.removeOnTabSelectedListener(it) }
+        tabReselectListener = null
         binding.homeNormalToolbar.setOnMenuItemClickListener(null)
     }
 
@@ -306,6 +310,23 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
                 )
                 .also { it.attach() }
 
+        tabReselectListener?.let { binding.homeTabs.removeOnTabSelectedListener(it) }
+        tabReselectListener =
+            object : com.google.android.material.tabs.TabLayout.OnTabSelectedListener {
+                override fun onTabSelected(tab: com.google.android.material.tabs.TabLayout.Tab?) {}
+
+                override fun onTabUnselected(
+                    tab: com.google.android.material.tabs.TabLayout.Tab?
+                ) {}
+
+                override fun onTabReselected(tab: com.google.android.material.tabs.TabLayout.Tab?) {
+                    val pos = tab?.position ?: return
+                    val tabType = homeModel.currentTabTypes.getOrNull(pos) ?: return
+                    binding.homeAppbar.setExpanded(true, true)
+                    homeModel.requestScrollToTop(tabType)
+                }
+            }.also { binding.homeTabs.addOnTabSelectedListener(it) }
+
         // 末项（播放列表）被裁切时给出渐隐提示：scrollable TabLayout 的滚动发生在它内部的
         // HorizontalScrollView 上，渐隐必须设在那层才生效（设在 TabLayout 本身常被忽略）。
         binding.homeTabs.post {
@@ -374,6 +395,15 @@ class HomeFragment : SelectionFragment<FragmentHomeBinding>() {
             requireBinding().homePager.setCurrentItem(albumTabIdx, true)
         }
         homeModel.showAlbumsTab.consume()
+    }
+
+    private fun handleReturnToStartTab(unit: Unit?) {
+        if (unit == null) return
+        val pager = requireBinding().homePager
+        if (pager.currentItem != 0) {
+            pager.setCurrentItem(0, true)
+        }
+        homeModel.returnToStartTab.consume()
     }
 
     private fun handleChooseFolders(unit: Unit?) {

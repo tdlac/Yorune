@@ -74,6 +74,8 @@ import org.oxycblt.auxio.playback.ui.stepper.StepperOverlay
 import org.oxycblt.auxio.playback.ui.swiper.CarouselTransformer
 import org.oxycblt.auxio.playback.ui.swiper.CoverPagerAdapter
 import org.oxycblt.auxio.playback.ui.swiper.UserAwarePagerCallback
+import org.oxycblt.auxio.ui.attachPressScale
+import org.oxycblt.auxio.ui.performCausalHaptic
 import org.oxycblt.auxio.ui.UISettings
 import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.ui.accent.AccentThemer
@@ -245,6 +247,16 @@ class PlaybackPanelFragment :
                         }
                     }
                 }
+                launch {
+                    playbackModel.closeInlineLyrics.flow.collect { command ->
+                        if (command != null) {
+                            playbackModel.closeInlineLyrics.consume()
+                            if (activePreset != PlaybackLayoutPreset.LYRICS_FIRST && isLyricsShowing) {
+                                toggleLyrics(show = false)
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -262,6 +274,7 @@ class PlaybackPanelFragment :
 
     override fun onDestroyBinding(binding: FragmentPlaybackPanelHostBinding) {
         musicRepository.removeUpdateListener(this)
+        playbackModel.setInlineLyricsOpen(false)
         teardownViews()
         actionController?.release()
         actionController = null
@@ -408,8 +421,15 @@ class PlaybackPanelFragment :
         }
 
         v.seekBar.listener = this
-        v.skipPrev.setOnClickListener { playbackModel.prev() }
+        v.skipPrev.apply {
+            attachPressScale(0.92f)
+            setOnClickListener {
+                performCausalHaptic(strong = false)
+                playbackModel.prev()
+            }
+        }
         v.playPause.apply {
+            attachPressScale(0.93f)
             @SuppressLint("RestrictedApi")
             setCornerSpringForce(
                 SpringForce().apply {
@@ -417,13 +437,31 @@ class PlaybackPanelFragment :
                     dampingRatio = 0.9f
                 }
             )
-            setOnClickListener { playbackModel.togglePlaying() }
+            setOnClickListener {
+                performCausalHaptic(strong = true)
+                playbackModel.togglePlaying()
+            }
         }
-        v.skipNext.setOnClickListener { playbackModel.next() }
-        v.favorite.setOnClickListener { toggleFavorite() }
+        v.skipNext.apply {
+            attachPressScale(0.92f)
+            setOnClickListener {
+                performCausalHaptic(strong = false)
+                playbackModel.next()
+            }
+        }
+        v.favorite.apply {
+            attachPressScale(0.90f)
+            setOnClickListener {
+                performCausalHaptic(strong = true)
+                toggleFavorite()
+            }
+        }
 
-        v.audioBadge?.setOnClickListener {
-            playbackModel.song.value?.let { detailModel.showSong(it) }
+        v.audioBadge?.apply {
+            attachPressScale(0.96f)
+            setOnClickListener {
+                playbackModel.song.value?.let { detailModel.showSong(it) }
+            }
         }
         (v.audioBadge?.parent as? View)?.addOnLayoutChangeListener(audioSpecLayoutListener)
         v.bottomActions?.addOnLayoutChangeListener(audioSpecLayoutListener)
@@ -453,6 +491,9 @@ class PlaybackPanelFragment :
         } else if (previousPreset != null && previousPreset != preset) {
             isLyricsShowing = false
         }
+        playbackModel.setInlineLyricsOpen(
+            isLyricsShowing && preset != PlaybackLayoutPreset.LYRICS_FIRST
+        )
 
         updateSong(playbackModel.song.value)
         updateDuration(playbackModel.durationMs.value)
@@ -484,9 +525,14 @@ class PlaybackPanelFragment :
     private fun teardownViews() {
         val v = views ?: return
         org.oxycblt.auxio.ui.Effect.cancel(v.lyricsView)
+        org.oxycblt.auxio.ui.Effect.cancel(v.coverGlow)
         org.oxycblt.auxio.ui.Effect.cancel(v.pager)
         org.oxycblt.auxio.ui.Effect.cancel(v.metaCard)
         org.oxycblt.auxio.ui.Effect.cancel(v.playPause)
+        org.oxycblt.auxio.ui.Effect.cancel(v.skipPrev)
+        org.oxycblt.auxio.ui.Effect.cancel(v.skipNext)
+        org.oxycblt.auxio.ui.Effect.cancel(v.favorite)
+        org.oxycblt.auxio.ui.Effect.cancel(v.audioBadge)
         v.topTitle?.let {
             it.isSelected = false
             org.oxycblt.auxio.ui.Effect.cancel(it)
@@ -530,10 +576,47 @@ class PlaybackPanelFragment :
     }
 
     private fun applyAccent(root: View) {
-        val isNight = requireContext().isNight
+        val ctx = requireContext()
+        val isNight = ctx.isNight
         val raw =
             playbackModel.playbackAccent.value ?: AccentThemer.playbackAccent(uiSettings, isNight)
         PlaybackAccent.applyForSurface(root, raw, dark = isNight)
+        updateCoverAmbientGlow(raw, isNight)
+    }
+
+    /** 在大封面背后铺一层极克制的封面主色径向光晕，拉开封面与哑光底面的空间层次。 */
+    private fun updateCoverAmbientGlow(rawAccent: Int, isNight: Boolean) {
+        val glow = views?.coverGlow ?: return
+        val centerAlpha = if (isNight) 38 else 24
+        val midAlpha = if (isNight) 16 else 10
+        val centerColor = androidx.core.graphics.ColorUtils.setAlphaComponent(rawAccent, centerAlpha)
+        val midColor = androidx.core.graphics.ColorUtils.setAlphaComponent(rawAccent, midAlpha)
+        val transparent = androidx.core.graphics.ColorUtils.setAlphaComponent(rawAccent, 0)
+        val drawable =
+            android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(centerColor, midColor, transparent),
+                )
+                .apply {
+                    gradientType = android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT
+                    setGradientCenter(0.5f, 0.5f)
+                    val radiusPx =
+                        (maxOf(glow.width, glow.height).takeIf { it > 0 }
+                            ?: (220f * resources.displayMetrics.density).toInt()) * 0.58f
+                    gradientRadius = radiusPx
+                }
+        glow.background = drawable
+        glow.alpha = if (isLyricsShowing) 0f else 1f
+        if (glow.width == 0 || glow.height == 0) {
+            glow.post {
+                val bg = glow.background as? android.graphics.drawable.GradientDrawable ?: return@post
+                val r = maxOf(glow.width, glow.height) * 0.58f
+                if (r > 0f) {
+                    bg.gradientRadius = r
+                    glow.invalidate()
+                }
+            }
+        }
     }
 
     private fun updateDuration(durationMs: Long) {
@@ -608,13 +691,11 @@ class PlaybackPanelFragment :
                 .accent
 
         if (items.isEmpty()) {
-            val row = inflater.inflate(R.layout.item_compact_meta_row, container, false)
-            row.findViewById<TextView>(R.id.compact_meta_label).text =
-                ctx.getString(R.string.lbl_compact_meta_empty_label)
-            row.findViewById<TextView>(R.id.compact_meta_value).text =
-                ctx.getString(R.string.lbl_compact_meta_empty_value)
-            container.addView(row)
+            v.metaCard?.isVisible = false
             return
+        }
+        if (!isLyricsShowing) {
+            v.metaCard?.isVisible = true
         }
 
         items.forEach { item ->
@@ -734,29 +815,19 @@ class PlaybackPanelFragment :
         val favName = getString(R.string.lbl_favorite_playlist)
         viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             val favPlaylist = getFavoritesPlaylist()
-            val currentContext = context ?: return@launch
             if (favPlaylist != null) {
                 val isFav = favPlaylist.songs.any { it.uid == song.uid }
                 if (isFav) {
                     val remaining = favPlaylist.songs.filter { it.uid != song.uid }
                     musicRepository.rewritePlaylist(favPlaylist, remaining)
-                    withContext(Dispatchers.Main) {
-                        currentContext.showToast(R.string.msg_favorite_removed)
-                        updateFavorite(song)
-                    }
+                    withContext(Dispatchers.Main) { updateFavorite(song) }
                 } else {
                     musicRepository.addToPlaylist(listOf(song), favPlaylist)
-                    withContext(Dispatchers.Main) {
-                        currentContext.showToast(R.string.msg_favorite_added)
-                        updateFavorite(song)
-                    }
+                    withContext(Dispatchers.Main) { updateFavorite(song) }
                 }
             } else {
                 musicRepository.createPlaylist(favName, listOf(song))
-                withContext(Dispatchers.Main) {
-                    currentContext.showToast(R.string.msg_favorite_added)
-                    updateFavorite(song)
-                }
+                withContext(Dispatchers.Main) { updateFavorite(song) }
             }
         }
     }
@@ -1191,6 +1262,7 @@ class PlaybackPanelFragment :
         }
         if (isLyricsShowing == show) return
         isLyricsShowing = show
+        playbackModel.setInlineLyricsOpen(show)
 
         val v = views ?: return
         val lyricsView = v.lyricsView ?: return
@@ -1228,9 +1300,11 @@ class PlaybackPanelFragment :
             lyricsView.onShow()
             org.oxycblt.auxio.ui.Effect.DEFAULT.alphaVisibility(lyricsView, 1f, View.GONE)
             org.oxycblt.auxio.ui.Effect.DEFAULT.alphaVisibility(pager, 0f, View.INVISIBLE)
+            v.coverGlow?.let { org.oxycblt.auxio.ui.Effect.DEFAULT.alpha(it, 0f) }
         } else {
             org.oxycblt.auxio.ui.Effect.DEFAULT.alphaVisibility(pager, 1f, View.INVISIBLE)
             org.oxycblt.auxio.ui.Effect.DEFAULT.alphaVisibility(lyricsView, 0f, View.GONE)
+            v.coverGlow?.let { org.oxycblt.auxio.ui.Effect.DEFAULT.alpha(it, 1f) }
         }
     }
 
@@ -1240,6 +1314,7 @@ class PlaybackPanelFragment :
         val collapse: MaterialButton,
         val more: MaterialButton,
         val topTitle: TextView?,
+        val coverGlow: View?,
         val pager: ViewPager2?,
         val miniCover: CoverView?,
         val lyricsView: PlaybackLyricsView?,
@@ -1275,6 +1350,7 @@ class PlaybackPanelFragment :
                     collapse = root.findViewById(R.id.playback_collapse),
                     more = root.findViewById(R.id.playback_more),
                     topTitle = root.findViewById(R.id.playback_top_title),
+                    coverGlow = root.findViewById(R.id.playback_cover_glow),
                     pager = root.findViewById(R.id.playback_pager),
                     miniCover = root.findViewById(R.id.playback_mini_cover),
                     lyricsView = root.findViewById(R.id.playback_lyrics_view),

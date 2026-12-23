@@ -428,6 +428,7 @@
                         android:paddingEnd="@dimen/spacing_medium"
                         android:textAppearance="@style/TextAppearance.Auxio.LabelSmall"
                         android:textColor="?attr/colorOutline"
+                        android:visibility="gone"
                         tools:text="主指标 = 秒，次数只作副文案" />
 
                     <TextView

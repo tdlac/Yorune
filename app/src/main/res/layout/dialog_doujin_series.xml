@@ -42,6 +42,7 @@
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/lbl_cancel"
                 android:src="@drawable/ic_close_24"
+                android:visibility="gone"
                 app:tint="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
 
@@ -64,13 +65,6 @@
                 android:paddingTop="@dimen/token_space_lg"
                 android:paddingEnd="@dimen/token_space_xl"
                 android:paddingBottom="@dimen/token_space_lg">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/lbl_edit_series_subtitle"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="@dimen/token_text_caption" />
 
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/doujin_series_input_layout"

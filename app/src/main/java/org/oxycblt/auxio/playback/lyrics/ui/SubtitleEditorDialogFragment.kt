@@ -21,6 +21,8 @@ package org.oxycblt.auxio.playback.lyrics.ui
 import android.app.Dialog
 import android.content.Context
 import android.content.res.Configuration
+import androidx.activity.ComponentDialog
+import androidx.activity.OnBackPressedCallback
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
@@ -129,9 +131,17 @@ class SubtitleEditorDialogFragment : DialogFragment() {
     private lateinit var layoutManager: LinearLayoutManager
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        val dialog = Dialog(requireContext(), theme)
+        val dialog = ComponentDialog(requireContext(), theme)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setCanceledOnTouchOutside(false)
+        dialog.onBackPressedDispatcher.addCallback(
+            dialog,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    confirmClose()
+                }
+            },
+        )
         return dialog
     }
 

@@ -121,13 +121,6 @@
                     android:textColor="?attr/colorOnSurface"
                     android:textSize="@dimen/token_text_body" />
 
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="@string/lbl_zip_encrypted_banner_desc"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="@dimen/token_text_caption" />
             </LinearLayout>
 
             <TextView

@@ -33,7 +33,9 @@ import org.oxycblt.auxio.databinding.FragmentHomeListBinding
 import org.oxycblt.auxio.home.HomeFragmentDirections
 import org.oxycblt.auxio.home.HomeViewModel
 import org.oxycblt.auxio.music.MusicRepository
+import org.oxycblt.auxio.music.MusicType
 import org.oxycblt.auxio.ui.ViewBindingFragment
+import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.navigateSafe
 import org.oxycblt.musikr.Artist
@@ -83,6 +85,16 @@ class AlbumArtistListFragment : ViewBindingFragment<FragmentHomeListBinding>() {
         }
         collectImmediately(homeModel.parentMetaSnapshot) {
             albumArtistAdapter.onMetaSnapshotChanged()
+        }
+        collect(homeModel.scrollToTop.flow) { target ->
+            if (target != MusicType.ALBUM_ARTISTS) return@collect
+            homeModel.scrollToTop.consume()
+            val recycler = requireBinding().homeRecycler
+            val lm = recycler.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager
+            if (lm != null && lm.findFirstVisibleItemPosition() > 12) {
+                recycler.scrollToPosition(12)
+            }
+            recycler.smoothScrollToPosition(0)
         }
     }
 

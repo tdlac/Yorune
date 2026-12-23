@@ -34,7 +34,8 @@
             android:layout_marginTop="@dimen/token_space_xs"
             android:text="@string/lbl_lyric_frame_picker_subtitle"
             android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="@dimen/token_text_caption" />
+            android:textSize="@dimen/token_text_caption"
+            android:visibility="gone" />
 
     </LinearLayout>
 

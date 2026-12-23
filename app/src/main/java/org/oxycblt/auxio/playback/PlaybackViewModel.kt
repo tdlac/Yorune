@@ -213,6 +213,17 @@ constructor(
     val inlineLyrics: Event<Unit>
         get() = _inlineLyrics
 
+    private val _isInlineLyricsOpen = MutableStateFlow(false)
+    /** True when inline lyrics overlay is shown in Cover-First or Compact-Info playback panel. */
+    val isInlineLyricsOpen: StateFlow<Boolean> = _isInlineLyricsOpen
+
+    private val _closeInlineLyrics = MutableEvent<Unit>()
+    /** Request to return from inline lyrics back to cover/meta inside the playback panel. */
+    val closeInlineLyrics: Event<Unit>
+        get() = _closeInlineLyrics
+
+    private var pendingReopenPlaybackOnReturn = false
+
     private val _pagerQueue = MutableStateFlow(PagerQueue(listOf(), 0))
     /** The current queue in a special bundled format suitable for the cover ViewPager2. */
     val pagerQueue: StateFlow<PagerQueue> = _pagerQueue
@@ -930,6 +941,26 @@ constructor(
     fun showInlineLyrics() {
         openPlayback()
         _inlineLyrics.put(Unit)
+    }
+
+    fun setInlineLyricsOpen(open: Boolean) {
+        _isInlineLyricsOpen.value = open
+    }
+
+    fun closeInlineLyrics() {
+        _closeInlineLyrics.put(Unit)
+    }
+
+    /** Remember that an outer destination (e.g. Equalizer) was opened from the playback panel. */
+    fun markReturnToPlaybackPanel() {
+        pendingReopenPlaybackOnReturn = true
+    }
+
+    /** Consume and return whether the playback panel should reopen upon returning to MainFragment. */
+    fun consumeReturnToPlaybackPanel(): Boolean {
+        val pending = pendingReopenPlaybackOnReturn
+        pendingReopenPlaybackOnReturn = false
+        return pending
     }
 
     private fun openImpl(panel: OpenPanel) {

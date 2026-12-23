@@ -50,6 +50,7 @@ import org.oxycblt.auxio.music.formatArtistDuration
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.playback.formatDurationMsPopup
+import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.context
 import org.oxycblt.auxio.util.getPlural
@@ -122,6 +123,16 @@ class ArtistListFragment :
             playbackModel.isPlaying,
             ::updatePlayback,
         )
+        collect(homeModel.scrollToTop.flow) { target ->
+            if (target != MusicType.ARTISTS) return@collect
+            homeModel.scrollToTop.consume()
+            val recycler = requireBinding().homeRecycler
+            val lm = recycler.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager
+            if (lm != null && lm.findFirstVisibleItemPosition() > 12) {
+                recycler.scrollToPosition(12)
+            }
+            recycler.smoothScrollToPosition(0)
+        }
     }
 
     private fun updateGridSpan(baseSpan: Int) {
@@ -289,6 +300,13 @@ class ArtistListFragment :
 
             val context = binding.context
             binding.artistName.text = artist.name.resolve(context)
+            binding.artistImage.setOnArtworkBoundsChanged { bounds, viewW, viewH ->
+                val bottomInset = -(viewH - bounds.bottom).coerceAtLeast(0f)
+                binding.artistBadgePrimary.translationX = bounds.left
+                binding.artistBadgePrimary.translationY = bottomInset
+                binding.artistBadgeSecondary.translationX = -(viewW - bounds.right).coerceAtLeast(0f)
+                binding.artistBadgeSecondary.translationY = bottomInset
+            }
             binding.artistImage.bind(artist)
 
             if (viewConfig != null && snapshot != null) {

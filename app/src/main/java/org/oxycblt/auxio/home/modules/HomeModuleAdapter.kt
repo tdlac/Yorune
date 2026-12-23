@@ -18,9 +18,13 @@
  
 package org.oxycblt.auxio.home.modules
 
+import android.graphics.Rect
+import android.os.Build
 import android.os.Parcelable
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
+import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.GridLayoutManager
@@ -102,8 +106,38 @@ class HomeModuleAdapter(
         private var currentId: String? = null
         private var currentPresentation: ModulePresentation? = null
         private var currentGridSpan = 0
+        private var gestureExclusionAttached = false
         private val carouselPadding =
             (CAROUSEL_PADDING_DP * binding.root.resources.displayMetrics.density).toInt()
+        private val exclusionWidthPx =
+            (GESTURE_EXCLUSION_DP * binding.root.resources.displayMetrics.density).toInt()
+
+        private fun updateHorizontalGestureExclusion() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+            val recycler = binding.moduleRecycler
+            val shouldExclude =
+                currentPresentation != ModulePresentation.GRID &&
+                    recycler.isVisible &&
+                    recycler.height > 0 &&
+                    recycler.canScrollHorizontally(-1)
+            ViewCompat.setSystemGestureExclusionRects(
+                recycler,
+                if (shouldExclude) listOf(Rect(0, 0, exclusionWidthPx, recycler.height))
+                else emptyList(),
+            )
+        }
+
+        private val horizontalScrollListener =
+            object : RecyclerView.OnScrollListener() {
+                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                    updateHorizontalGestureExclusion()
+                }
+            }
+
+        private val horizontalLayoutListener =
+            View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                updateHorizontalGestureExclusion()
+            }
 
         fun bind(module: HomeModuleUiModel, gridSpan: Int) {
             currentId = module.id
@@ -164,6 +198,11 @@ class HomeModuleAdapter(
                         currentPresentation = module.presentation
                         currentGridSpan = if (grid) gridSpan else 0
                     }
+                    if (!gestureExclusionAttached) {
+                        gestureExclusionAttached = true
+                        binding.moduleRecycler.addOnScrollListener(horizontalScrollListener)
+                        binding.moduleRecycler.addOnLayoutChangeListener(horizontalLayoutListener)
+                    }
                     // 复用已有 Adapter（仅更新评分快照与列表 diff），避免每次刷新整排销毁重绘 ViewHolder
                     val existingAdapter = binding.moduleRecycler.adapter
                     if (grid) {
@@ -201,6 +240,7 @@ class HomeModuleAdapter(
                             binding.moduleRecycler.scrollToPosition(0)
                         }
                     }
+                    updateHorizontalGestureExclusion()
                 }
                 HomeModuleState.LOADING ->
                     binding.modulePlaceholder.setText(R.string.lbl_module_loading)
@@ -226,6 +266,14 @@ class HomeModuleAdapter(
                 }
             }
             // Do not let a recycled row hold on to an adapter (and its click lambda).
+            if (gestureExclusionAttached) {
+                gestureExclusionAttached = false
+                binding.moduleRecycler.removeOnScrollListener(horizontalScrollListener)
+                binding.moduleRecycler.removeOnLayoutChangeListener(horizontalLayoutListener)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    ViewCompat.setSystemGestureExclusionRects(binding.moduleRecycler, emptyList())
+                }
+            }
             binding.moduleRecycler.adapter = null
             binding.moduleMore.setOnClickListener(null)
             binding.moduleRetry.setOnClickListener(null)
@@ -242,6 +290,7 @@ class HomeModuleAdapter(
 
     companion object {
         private const val CAROUSEL_PADDING_DP = 12
+        private const val GESTURE_EXCLUSION_DP = 28
         private const val MIN_GRID_SPAN = 2
         private const val MAX_GRID_SPAN = 6
 

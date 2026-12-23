@@ -4,7 +4,6 @@
 
     <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
         app:icon="@drawable/ic_song_24"
-        app:summary="@string/set_group_start_desc"
         app:title="@string/set_group_start">
 
         <org.oxycblt.auxio.settings.ui.IntListPreference
@@ -27,13 +26,11 @@
 
     <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
         app:icon="@drawable/ic_skip_prev_24"
-        app:summary="@string/set_group_seek_desc"
         app:title="@string/set_group_seek">
 
         <SwitchPreferenceCompat
             app:defaultValue="true"
             app:key="@string/set_key_rewind_prev"
-            app:summary="@string/set_rewind_prev_desc"
             app:title="@string/set_rewind_prev" />
 
         <org.oxycblt.auxio.settings.ui.IntListPreference
@@ -47,26 +44,22 @@
         <SwitchPreferenceCompat
             app:defaultValue="false"
             app:key="@string/set_key_repeat_pause"
-            app:summary="@string/set_repeat_pause_desc"
             app:title="@string/set_repeat_pause" />
 
         <SwitchPreferenceCompat
             app:defaultValue="true"
             app:key="@string/set_key_keep_shuffle"
-            app:summary="@string/set_keep_shuffle_desc"
             app:title="@string/set_keep_shuffle" />
 
     </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
 
     <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
         app:icon="@drawable/ic_details_24"
-        app:summary="@string/set_group_state_desc"
         app:title="@string/set_group_state">
 
         <SwitchPreferenceCompat
             app:defaultValue="false"
             app:key="@string/set_key_remember_pause"
-            app:summary="@string/set_remember_pause_desc"
             app:title="@string/set_remember_pause" />
 
         <SwitchPreferenceCompat
@@ -78,7 +71,6 @@
         <SwitchPreferenceCompat
             app:defaultValue="false"
             app:key="@string/set_key_task_exit"
-            app:summary="@string/set_task_exit_desc"
             app:title="@string/set_task_exit" />
 
         <SwitchPreferenceCompat

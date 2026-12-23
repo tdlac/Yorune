@@ -20,10 +20,12 @@
 package org.oxycblt.auxio.playback.queue
 
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isInvisible
+import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.fragment.app.activityViewModels
@@ -75,9 +77,10 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
                     resources.configuration.smallestScreenWidthDp >= 600 &&
                     resources.configuration.screenWidthDp >= 720
             val safeLeft = if (isDualPane) 0 else bars.left
+            binding.queueActions.isVisible = !isDualPane
             binding.queueRecycler.updatePadding(left = safeLeft, right = bars.right)
             binding.queueRecycler.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                bottomMargin = baseRecyclerBottomMargin + bars.bottom
+                bottomMargin = if (isDualPane) bars.bottom else baseRecyclerBottomMargin + bars.bottom
             }
             binding.queueActions.updatePadding(
                 left = safeLeft,
@@ -96,7 +99,25 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
         binding.queueRecycler.apply {
             adapter = queueAdapter
             touchHelper =
-                ItemTouchHelper(QueueDragCallback(queueModel)).also {
+                ItemTouchHelper(
+                    QueueDragCallback(queueModel) { removedSong, removedIndex ->
+                        val b = this@QueueFragment.binding ?: return@QueueDragCallback
+                        com.google.android.material.snackbar.Snackbar.make(
+                                b.root,
+                                R.string.msg_queue_removed,
+                                com.google.android.material.snackbar.Snackbar.LENGTH_SHORT,
+                            )
+                            .apply {
+                                if (b.queueActions.isVisible) {
+                                    anchorView = b.queueActions
+                                }
+                            }
+                            .setAction(R.string.lbl_undo) {
+                                queueModel.restoreQueueItem(removedSong, removedIndex)
+                            }
+                            .show()
+                    }
+                ).also {
                     it.attachToRecyclerView(this)
                 }
         }
@@ -142,6 +163,7 @@ class QueueFragment : ViewBindingFragment<FragmentQueueBinding>(), EditClickList
     }
 
     override fun onPickUp(viewHolder: RecyclerView.ViewHolder) {
+        viewHolder.itemView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         requireNotNull(touchHelper) { "ItemTouchHelper was not available" }.startDrag(viewHolder)
     }
 

@@ -48,6 +48,7 @@ import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.review.ReviewKeys
 import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
+import org.oxycblt.auxio.util.enableLongClickToHome
 import org.oxycblt.auxio.util.navigateSafe
 import org.oxycblt.auxio.util.showToast
 import org.oxycblt.musikr.Album
@@ -106,6 +107,7 @@ class HomeModuleResultsFragment : ListFragment<Album, FragmentHomeModuleResultsB
         binding.homeModuleResultsToolbar.setNavigationOnClickListener {
             findNavController().navigateUp()
         }
+        binding.homeModuleResultsToolbar.enableLongClickToHome { findNavController() }
         binding.homeModuleResultsToolbar.setOnMenuItemClickListener(this::onMenuItemClick)
         binding.homeModuleResultsRetry.setOnClickListener { model.retry() }
 

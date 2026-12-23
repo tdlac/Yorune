@@ -46,6 +46,8 @@
         </org.oxycblt.auxio.ui.MultiToolbar>
 
         <com.google.android.material.divider.MaterialDivider
+            android:id="@+id/detail_toolbar_divider"
+            android:alpha="0"
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 

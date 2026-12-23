@@ -99,7 +99,7 @@ class PlaylistDetailFragment :
         // --- UI SETUP ---
 
         binding.detailEditToolbar.apply {
-            setNavigationOnClickListener { detailModel.dropPlaylistEdit() }
+            setNavigationOnClickListener { detailModel.requestDropPlaylistEdit() }
             setOnMenuItemClickListener(this@PlaylistDetailFragment)
         }
 
@@ -118,6 +118,17 @@ class PlaylistDetailFragment :
         )
         collectImmediately(detailModel.playlistSongList, ::updateList)
         collectImmediately(detailModel.editedPlaylist, ::updateEditedList)
+        collect(detailModel.confirmDropPlaylistEdit.flow) { event ->
+            if (event == null) return@collect
+            detailModel.confirmDropPlaylistEdit.consume()
+            com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.lbl_playlist_discard_title)
+                .setMessage(R.string.msg_playlist_discard)
+                .setPositiveButton(R.string.lbl_save) { _, _ -> detailModel.savePlaylistEdit() }
+                .setNeutralButton(R.string.lbl_discard) { _, _ -> detailModel.dropPlaylistEdit() }
+                .setNegativeButton(R.string.lbl_cancel, null)
+                .show()
+        }
         collect(detailModel.toShow.flow, ::handleShow)
         collect(listModel.menu.flow, ::handleMenu)
         collectImmediately(listModel.selected, ::updateSelection)

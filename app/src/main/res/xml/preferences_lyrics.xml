@@ -4,7 +4,6 @@
 
     <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
         app:icon="@drawable/ic_lyrics_24"
-        app:summary="@string/set_group_lyric_display_desc"
         app:title="@string/set_group_lyric_display">
 
         <org.oxycblt.auxio.settings.ui.IntListPreference
@@ -24,20 +23,17 @@
 
     <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
         app:icon="@drawable/ic_lyrics_24"
-        app:summary="@string/set_group_floating_desc"
         app:title="@string/set_group_floating">
 
         <org.oxycblt.auxio.settings.ui.BodyClickSwitchPreference
             app:defaultValue="false"
             app:key="@string/set_key_floating_lyrics"
-            app:summary="@string/set_floating_lyrics_desc"
             app:title="@string/set_floating_lyrics" />
 
     </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
 
     <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
         app:icon="@drawable/ic_playlist_24"
-        app:summary="@string/set_group_notification_desc"
         app:title="@string/set_group_notification">
 
         <org.oxycblt.auxio.settings.ui.BodyClickSwitchPreference
@@ -49,7 +45,6 @@
         <androidx.preference.SwitchPreferenceCompat
             app:defaultValue="true"
             app:key="@string/set_key_notification_lyrics"
-            app:summary="@string/set_notification_lyrics_desc"
             app:title="@string/set_notification_lyrics" />
 
     </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>

@@ -18,9 +18,11 @@
  
 package org.oxycblt.auxio.playback.queue
 
+import android.view.HapticFeedbackConstants
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import org.oxycblt.auxio.list.recycler.MaterialDragCallback
+import org.oxycblt.musikr.Song
 
 /**
  * A highly customized [ItemTouchHelper.Callback] that enables some extra eye candy in the queue UI,
@@ -28,18 +30,31 @@ import org.oxycblt.auxio.list.recycler.MaterialDragCallback
  *
  * @author Alexander Capehart (OxygenCobalt)
  */
-class QueueDragCallback(private val queueModel: QueueViewModel) : MaterialDragCallback() {
+class QueueDragCallback(
+    private val queueModel: QueueViewModel,
+    private val onItemRemoved: ((Song, Int) -> Unit)? = null,
+) : MaterialDragCallback() {
     override fun onMove(
         recyclerView: RecyclerView,
         viewHolder: RecyclerView.ViewHolder,
         target: RecyclerView.ViewHolder,
-    ) =
-        queueModel.moveQueueDataItems(
-            viewHolder.bindingAdapterPosition,
-            target.bindingAdapterPosition,
-        )
+    ): Boolean {
+        val moved =
+            queueModel.moveQueueDataItems(
+                viewHolder.bindingAdapterPosition,
+                target.bindingAdapterPosition,
+            )
+        if (moved) {
+            recyclerView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        }
+        return moved
+    }
 
     override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
-        queueModel.removeQueueDataItem(viewHolder.bindingAdapterPosition)
+        val pos = viewHolder.bindingAdapterPosition
+        val removed = queueModel.removeQueueDataItem(pos)
+        if (removed != null) {
+            onItemRemoved?.invoke(removed, pos)
+        }
     }
 }

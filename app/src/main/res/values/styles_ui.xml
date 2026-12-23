@@ -565,9 +565,9 @@
         <item name="iconGravity">textStart</item>
         <item name="shapeAppearance">@style/ShapeAppearance.Material3.Corner.Full</item>
         <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Material3.Corner.Full</item>
-        <!-- 方向 B 细化稿：主播放键靠尺寸建立层级，不给填充圆底。 -->
+        <!-- 克制静奢主锚点：低饱和柔和圆托 + 高对比前景图标，不抢封面主色 -->
         <item name="iconTint">?attr/colorOnSurface</item>
-        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="backgroundTint">?attr/colorSurfaceContainerHighest</item>
         <item name="elevation">0dp</item>
         <item name="strokeWidth">0dp</item>
         <item name="rippleColor">?attr/colorControlHighlight</item>

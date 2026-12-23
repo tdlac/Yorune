@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Wide-screen / Tablet: give Discover carousel cards breathing room so CJK titles are legible -->
+    <dimen name="discover_card_width">148dp</dimen>
+    <dimen name="discover_card_cover_size">140dp</dimen>
+</resources>

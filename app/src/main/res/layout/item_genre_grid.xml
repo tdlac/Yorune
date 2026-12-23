@@ -30,6 +30,7 @@
             android:id="@+id/genre_cover"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:scaleType="fitEnd"
             tools:ignore="ContentDescription" />
 
         <!-- 右下角曲目数 Badge -->
@@ -41,8 +42,9 @@
             android:layout_marginBottom="6dp"
             android:layout_marginEnd="6dp"
             android:background="@drawable/bg_album_badge"
-            android:paddingHorizontal="4dp"
-            android:paddingVertical="1dp"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="2dp"
+            android:letterSpacing="0.02"
             android:fontFeatureSettings="tnum"
             android:textColor="#FFFFFF"
             android:textSize="@dimen/token_text_overline"
@@ -56,8 +58,9 @@
             android:layout_marginBottom="6dp"
             android:layout_marginStart="6dp"
             android:background="@drawable/bg_album_badge"
-            android:paddingHorizontal="4dp"
-            android:paddingVertical="1dp"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="2dp"
+            android:letterSpacing="0.02"
             android:fontFeatureSettings="tnum"
             android:textColor="#FFFFFF"
             android:textSize="@dimen/token_text_overline"

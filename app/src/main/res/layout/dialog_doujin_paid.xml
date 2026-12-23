@@ -73,6 +73,7 @@
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/lbl_close"
                 android:src="@drawable/ic_close_24"
+                android:visibility="gone"
                 app:tint="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
 
@@ -387,16 +388,6 @@
                         tools:visibility="visible" />
                 </LinearLayout>
 
-                <!-- 底部保护说明 -->
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/token_space_md"
-                    android:lineSpacingExtra="2dp"
-                    android:paddingHorizontal="2dp"
-                    android:text="@string/msg_doujin_paid_keep_note"
-                    android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="@dimen/token_text_caption" />
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
 

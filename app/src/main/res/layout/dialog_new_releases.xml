@@ -124,10 +124,14 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/token_space_xs"
+                        android:drawablePadding="6dp"
+                        android:gravity="center_vertical"
                         android:text="@string/msg_followed_creators_empty"
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="@dimen/token_text_caption"
-                        android:visibility="gone" />
+                        android:visibility="gone"
+                        app:drawableStartCompat="@drawable/ic_notifications_24"
+                        app:drawableTint="?attr/colorOnSurfaceVariant" />
 
                     <com.google.android.material.chip.ChipGroup
                         android:id="@+id/release_creators_chips"

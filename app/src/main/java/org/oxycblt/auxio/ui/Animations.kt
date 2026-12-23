@@ -19,8 +19,13 @@
  
 package org.oxycblt.auxio.ui
 
+import android.animation.ValueAnimator
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.drawable.Drawable
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import androidx.annotation.AttrRes
 import androidx.annotation.StyleRes
@@ -43,6 +48,11 @@ class Spatial private constructor(@AttrRes val attr: Int, val defaultStyle: Int)
 
     fun scale(view: View, to: Float, jumpOnCancellation: Boolean = false): SpringAnimation {
         (view.getTag(R.id.tag_scale_spring) as? SpringAnimation)?.cancel()
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            view.setTag(R.id.tag_scale_spring, null)
+            view.scale = to
+            return SpringAnimation(FloatValueHolder(to))
+        }
         val from = view.scale
         val springForce = resolve(view.context)
         return SpringAnimation(FloatValueHolder(from))
@@ -64,6 +74,11 @@ class Spatial private constructor(@AttrRes val attr: Int, val defaultStyle: Int)
 
     fun translateX(view: View, to: Float, jumpOnCancellation: Boolean = false): SpringAnimation {
         (view.getTag(R.id.tag_translate_x_spring) as? SpringAnimation)?.cancel()
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            view.setTag(R.id.tag_translate_x_spring, null)
+            view.translationX = to
+            return SpringAnimation(FloatValueHolder(to))
+        }
         val from = view.translationX
         val springForce = resolve(view.context)
         return SpringAnimation(FloatValueHolder(from))
@@ -85,6 +100,11 @@ class Spatial private constructor(@AttrRes val attr: Int, val defaultStyle: Int)
 
     fun translateZ(view: View, to: Float, jumpOnCancellation: Boolean = false): SpringAnimation {
         (view.getTag(R.id.tag_translate_z_spring) as? SpringAnimation)?.cancel()
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            view.setTag(R.id.tag_translate_z_spring, null)
+            view.translationZ = to
+            return SpringAnimation(FloatValueHolder(to))
+        }
         val from = view.translationZ
         val springForce = resolve(view.context)
         return SpringAnimation(FloatValueHolder(from))
@@ -106,6 +126,11 @@ class Spatial private constructor(@AttrRes val attr: Int, val defaultStyle: Int)
 
     fun translateY(view: View, to: Float, jumpOnCancellation: Boolean = false): SpringAnimation {
         (view.getTag(R.id.tag_translate_y_spring) as? SpringAnimation)?.cancel()
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            view.setTag(R.id.tag_translate_y_spring, null)
+            view.translationY = to
+            return SpringAnimation(FloatValueHolder(to))
+        }
         val from = view.translationY
         val springForce = resolve(view.context)
         return SpringAnimation(FloatValueHolder(from))
@@ -189,6 +214,12 @@ class Effect private constructor(@AttrRes val attr: Int, @StyleRes val defaultSt
 
     fun alpha(view: View, to: Float, jumpOnCancellation: Boolean = false): SpringAnimation {
         (view.getTag(R.id.tag_alpha_spring) as? SpringAnimation)?.cancel()
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            view.setTag(R.id.tag_alpha_spring, null)
+            view.alpha = to
+            view.isInvisible = to == 0f
+            return SpringAnimation(FloatValueHolder(to))
+        }
         val from = view.alpha
         val springForce = resolve(view.context)
         return SpringAnimation(FloatValueHolder(from))
@@ -220,6 +251,13 @@ class Effect private constructor(@AttrRes val attr: Int, @StyleRes val defaultSt
         onEnd: ((canceled: Boolean) -> Unit)? = null,
     ): SpringAnimation {
         (view.getTag(R.id.tag_alpha_spring) as? SpringAnimation)?.cancel()
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            view.setTag(R.id.tag_alpha_spring, null)
+            view.alpha = to.coerceIn(0f, 1f)
+            view.visibility = if (to <= 0f) hideMode else View.VISIBLE
+            onEnd?.invoke(false)
+            return SpringAnimation(FloatValueHolder(to))
+        }
         if (to > 0f && !view.isVisible) {
             view.alpha = 0f
             view.visibility = View.VISIBLE
@@ -302,4 +340,40 @@ class Effect private constructor(@AttrRes val attr: Int, @StyleRes val defaultSt
                 MR.style.Motion_Material3_Spring_Standard_Fast_Effects,
             )
     }
+}
+
+/**
+ * Emil Kowalski pointer-down tactile feedback: responds immediately on [MotionEvent.ACTION_DOWN]
+ * with a subtle interruptible spring press (`0.94–0.97`) and settles back to `1.0` on release or
+ * scroll cancel, without intercepting clicks, long-clicks, or RecyclerView gestures.
+ */
+@SuppressLint("ClickableViewAccessibility")
+fun View.attachPressScale(pressedScale: Float = 0.97f) {
+    setOnTouchListener { v, event ->
+        if (!v.isEnabled) return@setOnTouchListener false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> Spatial.FAST.scale(v, pressedScale)
+            MotionEvent.ACTION_UP,
+            MotionEvent.ACTION_CANCEL -> Spatial.FAST.scale(v, 1f)
+        }
+        false
+    }
+}
+
+/**
+ * Subtle causal haptic feedback for meaningful state transitions (play/pause, favorite toggle,
+ * queue reorder, sleep timer commit). No-op if the user disabled system haptics.
+ */
+fun View.performCausalHaptic(strong: Boolean = false) {
+    val constant =
+        if (strong) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                HapticFeedbackConstants.CONFIRM
+            } else {
+                HapticFeedbackConstants.CONTEXT_CLICK
+            }
+        } else {
+            HapticFeedbackConstants.CLOCK_TICK
+        }
+    performHapticFeedback(constant)
 }

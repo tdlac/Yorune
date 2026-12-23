@@ -267,6 +267,20 @@ class DlsiteRecordTest {
     }
 
     @Test
+    fun mergeKeepOldDropsDirtyPlaceholderOrigCircle() {
+        val dirtyOld =
+            mapOf(
+                "orig_circle" to "大家一起来翻译",
+                "orig_circle_normkey" to "大家一起来翻译",
+                "orig_circle_source" to "circle",
+            )
+        val merged = DlsiteRecord.mergeKeepOld(dirtyOld, fresh, dirName = "")
+        assertEquals("", merged["orig_circle"])
+        assertEquals("", merged["orig_circle_normkey"])
+        assertFalse(merged.containsKey("orig_circle_source"))
+    }
+
+    @Test
     fun encodeMatchesThePcFileFormat() {
         val record =
             mapOf(

@@ -42,6 +42,7 @@
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@android:string/cancel"
                 android:src="@drawable/ic_close_24"
+                android:visibility="gone"
                 app:tint="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
 

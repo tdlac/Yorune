@@ -20,6 +20,7 @@ package org.oxycblt.auxio.detail
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.oxycblt.auxio.webdav.doujin.DoujinCharacter
@@ -27,7 +28,7 @@ import org.oxycblt.auxio.webdav.doujin.DoujinCharacter
 class DetailProfileAggregatorTest {
 
     @Test
-    fun circleCvStatsSplitsFeaturedAndRemainingWithSharesAndYearSpan() {
+    fun circleCvStatsSplitsFrequentAndSingleWorkWithSharesAndYearSpan() {
         val works =
             listOf(
                 CircleCvWorkInput(listOf("六条銀"), "2022"),
@@ -39,22 +40,22 @@ class DetailProfileAggregatorTest {
         val result = DetailProfileAggregator.aggregateCircleCvStats(works)
         assertEquals(5, result.totalCanonicalWorks)
         assertEquals(3, result.totalUniqueCvs)
-        assertEquals(2, result.featured.size)
-        assertEquals(1, result.remaining.size)
+        assertEquals(2, result.frequent.size)
+        assertEquals(1, result.singleWork.size)
 
-        val top = result.featured[0]
+        val top = result.frequent[0]
         assertEquals("六条銀", top.name)
         assertEquals(3, top.workCount)
         assertEquals(60, top.sharePercent)
         assertEquals("2022–2026", top.yearSpanLabel)
 
-        val second = result.featured[1]
+        val second = result.frequent[1]
         assertEquals("一介", second.name)
         assertEquals(2, second.workCount)
         assertEquals(40, second.sharePercent)
         assertEquals("2024–2025", second.yearSpanLabel)
 
-        val single = result.remaining[0]
+        val single = result.singleWork[0]
         assertEquals("昼海大吉", single.name)
         assertEquals(1, single.workCount)
         assertEquals(20, single.sharePercent)
@@ -62,7 +63,7 @@ class DetailProfileAggregatorTest {
     }
 
     @Test
-    fun circleCvStatsCapsFeaturedAtSixAndKeepsSingleWorksInRemaining() {
+    fun circleCvStatsKeepsAllFrequentWithoutCapAndSingleWorkSeparate() {
         val works =
             buildList {
                 for (i in 1..8) {
@@ -73,10 +74,100 @@ class DetailProfileAggregatorTest {
                 }
             }
         val result = DetailProfileAggregator.aggregateCircleCvStats(works)
-        assertEquals(6, result.featured.size)
-        assertEquals(2, result.remaining.size)
-        assertTrue(result.remaining.any { it.workCount == 2 })
-        assertTrue(result.remaining.any { it.workCount == 1 })
+        assertEquals(15, result.totalCanonicalWorks)
+        assertEquals(8, result.totalUniqueCvs)
+        assertEquals(7, result.frequent.size)
+        assertEquals(1, result.singleWork.size)
+        assertEquals((1..7).map { "CV_$it" }, result.frequent.map { it.name })
+        assertTrue(result.frequent.all { it.workCount >= 2 })
+        assertEquals(listOf("CV_8"), result.singleWork.map { it.name })
+        assertTrue(result.singleWork.all { it.workCount == 1 })
+    }
+
+    @Test
+    fun artistCircleStatsComputesSharesYearSpansAndPureTwoTierSplit() {
+        val circles =
+            listOf(
+                ArtistCircleInput(
+                    name = "紫阳花社",
+                    canonicalWorkCount = 3,
+                    years = listOf("2024-06-01", "2022", "2026-11-02", "20"),
+                    payload = "c1",
+                ),
+                ArtistCircleInput(
+                    name = "苍岚社",
+                    canonicalWorkCount = 2,
+                    years = listOf("2026", "2025"),
+                    payload = "c2",
+                ),
+                ArtistCircleInput(
+                    name = "zeta",
+                    canonicalWorkCount = 1,
+                    years = listOf("2025-03-01"),
+                    payload = "c3",
+                ),
+                ArtistCircleInput(
+                    name = "Alpha",
+                    canonicalWorkCount = 1,
+                    years = listOf("2025-01-01"),
+                    payload = "c4",
+                ),
+                ArtistCircleInput(
+                    name = "beta",
+                    canonicalWorkCount = 1,
+                    years = emptyList(),
+                    payload = "c5",
+                ),
+                ArtistCircleInput(
+                    name = "空社团",
+                    canonicalWorkCount = 0,
+                    years = listOf("2025"),
+                    payload = "c6",
+                ),
+                ArtistCircleInput(
+                    name = "   ",
+                    canonicalWorkCount = 4,
+                    years = listOf("2025"),
+                    payload = "c7",
+                ),
+            )
+        val result = DetailProfileAggregator.aggregateArtistCircleStats(circles, totalCanonicalWorks = 6)
+        assertEquals(6, result.totalCanonicalWorks)
+        assertEquals(5, result.totalUniqueCircles)
+        assertFalse(result.isEmpty)
+
+        // 排序：作品数降序 → 最新年份降序 → 名称小写升序
+        assertEquals(listOf("紫阳花社", "苍岚社"), result.frequent.map { it.name })
+        assertEquals(listOf("c1", "c2"), result.frequent.map { it.payload })
+        assertEquals(listOf("Alpha", "zeta", "beta"), result.singleWork.map { it.name })
+        assertEquals(listOf("c4", "c3", "c5"), result.singleWork.map { it.payload })
+        assertTrue(result.frequent.all { it.canonicalWorkCount >= 2 })
+        assertTrue(result.singleWork.all { it.canonicalWorkCount == 1 })
+
+        val top = result.frequent[0]
+        assertEquals(3, top.canonicalWorkCount)
+        assertEquals(50, top.sharePercent)
+        assertEquals("2022", top.firstYear)
+        assertEquals("2026", top.lastYear)
+        assertEquals("2022–2026", top.yearSpanLabel)
+
+        val second = result.frequent[1]
+        assertEquals(2, second.canonicalWorkCount)
+        assertEquals(33, second.sharePercent)
+        assertEquals("2025–2026", second.yearSpanLabel)
+
+        val alpha = result.singleWork[0]
+        assertEquals(17, alpha.sharePercent)
+        assertEquals("2025", alpha.yearSpanLabel)
+        assertNull(result.singleWork[2].yearSpanLabel)
+
+        val empty =
+            DetailProfileAggregator.aggregateArtistCircleStats(
+                emptyList<ArtistCircleInput<String>>(),
+                totalCanonicalWorks = 0,
+            )
+        assertTrue(empty.isEmpty)
+        assertEquals(0, empty.totalUniqueCircles)
     }
 
     @Test
@@ -165,5 +256,95 @@ class DetailProfileAggregatorTest {
         val third = merged[2]
         assertEquals("桐生莲", third.primaryName)
         assertTrue(third.isCoStarOnly)
+    }
+
+    @Test
+    fun artistCharactersPartitionedSeparatesConfirmedFromCoStarOnly() {
+        val descIndex =
+            DetailProfileAggregator.buildCharacterDescriptionIndex(
+                listOf(DoujinCharacter("KAITO", "傲娇年下偶像"))
+            )
+        val kaitoSolo =
+            ArtistCharacterAlbumInput(
+                album = "w1",
+                title = "系列作 1",
+                detailLine = "RJ001 · 2024-01-01",
+                shortLine = "RJ001 · 2024-01-01",
+                releaseDay = "2024-01-01",
+                seriesName = "偶像系列",
+                cast = listOf(CharacterProfileNames("KAITO", listOf("本郷快斗"))),
+                descriptionsByKey = descIndex,
+                isCoStarWork = false,
+            )
+        val kaitoCoStar =
+            ArtistCharacterAlbumInput(
+                album = "w2",
+                title = "系列作 2",
+                detailLine = "RJ002 · 2026-02-01",
+                shortLine = "RJ002 · 2026-02-01",
+                releaseDay = "2026-02-01",
+                seriesName = "偶像系列",
+                cast = listOf(CharacterProfileNames("本郷快斗")),
+                descriptionsByKey = descIndex,
+                isCoStarWork = true,
+            )
+        val soloSingle =
+            ArtistCharacterAlbumInput(
+                album = "w3",
+                title = "单作新作",
+                detailLine = "RJ003 · 2026-05-01",
+                shortLine = "RJ003 · 2026-05-01",
+                releaseDay = "2026-05-01",
+                seriesName = null,
+                cast = listOf(CharacterProfileNames("希瑞尔")),
+                descriptionsByKey = emptyMap(),
+                isCoStarWork = false,
+            )
+        val coStar1 =
+            ArtistCharacterAlbumInput(
+                album = "w4",
+                title = "群像剧 1",
+                detailLine = "RJ004 · 2026-08-01",
+                shortLine = "RJ004 · 2026-08-01",
+                releaseDay = "2026-08-01",
+                seriesName = null,
+                cast = listOf(CharacterProfileNames("桐生莲")),
+                descriptionsByKey = emptyMap(),
+                isCoStarWork = true,
+            )
+        val coStar2 =
+            ArtistCharacterAlbumInput(
+                album = "w5",
+                title = "群像剧 2",
+                detailLine = "RJ005 · 2026-09-01",
+                shortLine = "RJ005 · 2026-09-01",
+                releaseDay = "2026-09-01",
+                seriesName = null,
+                cast = listOf(CharacterProfileNames("桐生莲")),
+                descriptionsByKey = emptyMap(),
+                isCoStarWork = true,
+            )
+        val albumInputs = listOf(coStar1, coStar2, soloSingle, kaitoSolo, kaitoCoStar)
+
+        val partition = DetailProfileAggregator.aggregateArtistCharactersPartitioned(albumInputs)
+        assertFalse(partition.isEmpty)
+        assertEquals(3, partition.totalCount)
+        assertEquals(3, DetailProfileAggregator.aggregateArtistCharacters(albumInputs).size)
+        assertEquals(2, partition.confirmed.size)
+        assertEquals(1, partition.coStarOnly.size)
+        assertEquals(partition.totalCount, partition.confirmed.size + partition.coStarOnly.size)
+
+        assertTrue(partition.confirmed.none { it.isCoStarOnly })
+        assertTrue(partition.coStarOnly.all { it.isCoStarOnly })
+        val kaito = partition.confirmed.first { it.canonicalWorkCount == 2 }
+        assertTrue(kaito.primaryName == "KAITO" || "KAITO" in kaito.aliases)
+        assertTrue(kaito.albums.any { it.isCoStarWork })
+        assertTrue(partition.confirmed.any { it.primaryName == "希瑞尔" })
+
+        val coStarCharacter = partition.coStarOnly[0]
+        assertEquals("桐生莲", coStarCharacter.primaryName)
+        assertEquals(2, coStarCharacter.canonicalWorkCount)
+
+        assertTrue(DetailProfileAggregator.aggregateArtistCharactersPartitioned<Int>(emptyList()).isEmpty)
     }
 }

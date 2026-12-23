@@ -663,4 +663,94 @@ class WebDavLibraryBuilderTest {
         val withoutMeta = WebDavLibraryBuilder.build(listOf(entry(null, "TagGenre")))
         assertEquals(listOf("TagGenre"), withoutMeta.genres.map { (it.name as Name.Known).raw })
     }
+
+    @Test
+    fun circle_translationGroupSellerNeverCreatesGhostCircle() {
+        val dmOnlyTranslation =
+            doujin(origCircle = "").copy(
+                origCircle = "",
+                origCircleNormkey = "",
+                sellerCircle = "大家一起来翻译",
+            )
+        val zipTrackWithRealTag =
+            WebDavFileInfo(
+                url = "yorune-zip://https%3A%2F%2Fh%2F%5BYou%E2%89%92Tr%C3%A4ncey%5D%5BRJ01687120%5D.zip!/01.mp3",
+                name = "01.mp3",
+                size = 1000L,
+                parentDirName = "",
+                doujinMeta = dmOnlyTranslation,
+            ) to
+                WebDavParsedMetadata(
+                    title = "T1",
+                    artist = "ゆうvoice",
+                    album = "作品A",
+                    albumArtist = "You≒Träncey",
+                )
+        val unknownOrigNoValidTag =
+            WebDavFileInfo(
+                url = "https://h/[UNKNOWN][RJ01335448] 作品B/01.mp3",
+                name = "01.mp3",
+                size = 1000L,
+                parentDirName = "[UNKNOWN][RJ01335448] 作品B",
+                doujinMeta = dmOnlyTranslation,
+            ) to
+                WebDavParsedMetadata(
+                    title = "T2",
+                    artist = "杏くん",
+                    album = "作品B",
+                    albumArtist = "大家一起来翻译",
+                )
+
+        val library = WebDavLibraryBuilder.build(listOf(zipTrackWithRealTag, unknownOrigNoValidTag))
+        val circleNames = library.albumArtists.map { (it.name as Name.Known).raw }
+        assertEquals(listOf("You≒Träncey"), circleNames)
+    }
+
+    @Test
+    fun albumCover_canonicalCoverWinsOverSingleBonusTrackAndUnifiesAllSongs() {
+        val bonusCoverUrl = "https://h/RJ01753389/%E7%89%B9%E5%85%B8/%E9%AB%98%E6%B8%85%E6%8F%92%E5%9C%96.png"
+        val mainCoverUrl = "https://h/RJ01753389/cover.jpg"
+        // 故意把仅 1 首的特典轨排在列表最前，模拟 RJ01753389 原本被 distinct() 抢走主封面的场景
+        val bonusTrack =
+            WebDavFileInfo(
+                url = "https://h/RJ01753389/%E7%89%B9%E5%85%B8/bonus.flac",
+                name = "bonus.flac",
+                size = 1000L,
+                parentDirName = "特典",
+                coverUrl = bonusCoverUrl,
+            ) to
+                WebDavParsedMetadata(
+                    title = "Bonus",
+                    artist = "一介",
+                    album = "惡霸領主",
+                    albumArtist = "繁星祭話",
+                    rjCode = "RJ01753389",
+                )
+        val mainTracks =
+            (1..7).map { i ->
+                WebDavFileInfo(
+                    url = "https://h/RJ01753389/0$i.flac",
+                    name = "0$i.flac",
+                    size = 1000L,
+                    parentDirName = "RJ01753389",
+                    coverUrl = mainCoverUrl,
+                ) to
+                    WebDavParsedMetadata(
+                        title = "Track $i",
+                        artist = "一介",
+                        album = "惡霸領主",
+                        albumArtist = "繁星祭話",
+                        rjCode = "RJ01753389",
+                    )
+            }
+
+        val library = WebDavLibraryBuilder.build(listOf(bonusTrack) + mainTracks)
+        assertEquals(1, library.albums.size)
+        val album = library.albums.single()
+        val albumCoverUrls = album.covers.covers.filterIsInstance<WebDavCover>().map { it.url }
+        assertEquals(listOf(mainCoverUrl), albumCoverUrls)
+        // 所有 8 首曲目（含特典轨）统一使用规范主封面，详情页与播放页不再封面割裂
+        val songCoverUrls = library.songs.mapNotNull { (it.cover as? WebDavCover)?.url }.distinct()
+        assertEquals(listOf(mainCoverUrl), songCoverUrls)
+    }
 }

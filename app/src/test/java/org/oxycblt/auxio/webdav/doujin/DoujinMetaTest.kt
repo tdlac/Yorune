@@ -878,6 +878,50 @@ class DoujinMetaTest {
         assertTrue(blankIntro.hasJapaneseBody)
     }
 
+    @Test
+    fun effectiveCircleAndGroupKey_ignoreTranslationGroupAndUnknownPlaceholders() {
+        val translationSeller =
+            meta(
+                productId = "RJ01335448",
+                origCircle = "",
+                origCircleNormkey = "",
+                sellerCircle = "大家一起来翻译",
+            )
+        assertEquals("", translationSeller.effectiveCircle)
+        assertEquals("", translationSeller.groupKey)
+        assertEquals("", translationSeller.relationGroupKey)
+
+        val jpTranslationSeller =
+            meta(
+                productId = "RJ01335449",
+                origCircle = "",
+                origCircleNormkey = "",
+                sellerCircle = "みんなで翻訳",
+            )
+        assertEquals("", jpTranslationSeller.effectiveCircle)
+        assertEquals("", jpTranslationSeller.groupKey)
+
+        val unknownOrigWithTranslationSeller =
+            meta(
+                productId = "RJ01335450",
+                origCircle = "UNKNOWN",
+                origCircleNormkey = "unknown",
+                sellerCircle = "大家一起来翻译",
+            )
+        assertEquals("", unknownOrigWithTranslationSeller.effectiveCircle)
+        assertEquals("", unknownOrigWithTranslationSeller.groupKey)
+
+        val validOrigWithTranslationSeller =
+            meta(
+                productId = "RJ01542979",
+                origCircle = "Black Prince With Rose",
+                origCircleNormkey = "blackprincewithrose",
+                sellerCircle = "大家一起来翻译",
+            )
+        assertEquals("Black Prince With Rose", validOrigWithTranslationSeller.effectiveCircle)
+        assertEquals("blackprincewithrose", validOrigWithTranslationSeller.groupKey)
+    }
+
     private fun webDavAlbum(doujinMeta: DoujinMeta?): Album {
         val album = mockk<WebDavAlbum>(relaxed = true)
         every { album.doujinMeta } returns doujinMeta

@@ -4,7 +4,6 @@
 
     <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
         app:icon="@drawable/ic_volume_off_24"
-        app:summary="@string/set_group_output_desc"
         app:title="@string/set_group_output">
 
         <SwitchPreferenceCompat
@@ -22,7 +21,6 @@
 
     <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
         app:icon="@drawable/ic_equalizer_24"
-        app:summary="@string/set_group_loudness_desc"
         app:title="@string/set_group_loudness">
 
         <org.oxycblt.auxio.settings.ui.IntListPreference
@@ -35,12 +33,10 @@
 
         <org.oxycblt.auxio.settings.ui.WrappedDialogPreference
             app:key="@string/set_key_pre_amp"
-            app:summary="@string/set_pre_amp_desc"
             app:title="@string/set_pre_amp" />
 
         <Preference
             app:key="@string/set_key_equalizer"
-            app:summary="@string/set_equalizer_desc"
             app:title="@string/set_equalizer" />
 
     </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>

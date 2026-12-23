@@ -254,6 +254,10 @@ constructor(
         load()
     }
 
+    /** True when currently inside a subdirectory or an opened ZIP archive. */
+    val canGoUp: Boolean
+        get() = activeZip != null || _path.value.isNotEmpty()
+
     /** Step out of the current directory. Returns false when already at the root. */
     fun up(): Boolean {
         val zip = activeZip

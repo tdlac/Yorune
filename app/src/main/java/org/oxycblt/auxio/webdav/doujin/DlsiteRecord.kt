@@ -73,9 +73,20 @@ internal object DlsiteRecord {
             merged[key] = existing[key] ?: if (key == "manual_fields") emptyList<Any?>() else ""
         }
         for (key in DERIVED_KEYS) {
-            if (isEmptyValue(merged[key]) && !isEmptyValue(existing[key])) {
-                merged[key] = existing[key]
+            val oldValue = existing[key]
+            val skipPlaceholderCircle =
+                (key == "orig_circle" || key == "orig_circle_normkey") &&
+                    oldValue is String &&
+                    isPlaceholderCircleName(oldValue)
+            if (isEmptyValue(merged[key]) && !isEmptyValue(oldValue) && !skipPlaceholderCircle) {
+                merged[key] = oldValue
             }
+        }
+        // 清理历史脏数据：若合并后 orig_circle 仍是翻译组卖方或 unknown 占位，直接置空
+        if (isPlaceholderCircleName(jsonText(merged["orig_circle"]))) {
+            merged["orig_circle"] = ""
+            merged["orig_circle_normkey"] = ""
+            merged.remove("orig_circle_source")
         }
         for (key in PC_ONLY_BLOCKS) {
             if (!merged.containsKey(key) && existing.containsKey(key)) {

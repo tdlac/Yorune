@@ -38,6 +38,7 @@ import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.DialogSleepTimerBinding
 import org.oxycblt.auxio.playback.state.PlaybackStateManager
 import org.oxycblt.auxio.ui.ViewBindingMaterialDialogFragment
+import org.oxycblt.auxio.ui.performCausalHaptic
 import org.oxycblt.auxio.util.getAttrColorCompat
 import org.oxycblt.auxio.util.showToast
 
@@ -70,10 +71,12 @@ class SleepTimerDialogFragment : ViewBindingMaterialDialogFragment<DialogSleepTi
         binding.sleepTimerCloseBtn.setOnClickListener { dismiss() }
         binding.sleepTimerCancelBtn.setOnClickListener { dismiss() }
         binding.sleepTimerStartBtn.setOnClickListener {
+            it.performCausalHaptic(strong = true)
             onCommit()
             dismiss()
         }
         binding.sleepTimerStopBtn.setOnClickListener {
+            it.performCausalHaptic(strong = false)
             onStopTimer()
             dismiss()
         }

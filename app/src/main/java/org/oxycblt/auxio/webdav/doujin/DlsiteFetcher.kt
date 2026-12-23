@@ -167,7 +167,7 @@ internal class DlsiteFetcher(private val client: DlsiteClient = DlsiteClient()) 
 
         val productId = jsonText(product["product_id"]).ifEmpty { effectiveCode }.uppercase()
         val makersName = jsonText(product["maker_name"])
-        val isTranslationCircle = TRANSLATION_MARKERS.any { it in makersName }
+        val isTranslationCircle = isTranslationCircleName(makersName)
         // 原作号有两个来源，得合起来看：
         // ① translation_info.original_workno —— 只在部分译制版里有（RJ01363633 有）；
         // ② language_editions 里 lang=JPN 的那条 —— 官方翻译版的原作一律在列（RJ335090 只有这条）。
@@ -181,7 +181,6 @@ internal class DlsiteFetcher(private val client: DlsiteClient = DlsiteClient()) 
             mapOf("circle" to makersName, "circle_is_translation_group" to isTranslationCircle)
         val needCircle =
             isTranslationCircle &&
-                dirName.isNotEmpty() &&
                 origCircleOf(dirName, circleNow).first.isEmpty()
 
         var original: Map<String, Any?>? = null
@@ -234,8 +233,7 @@ internal class DlsiteFetcher(private val client: DlsiteClient = DlsiteClient()) 
             // 实测 RJ01298831 的原版 maker_name 是字面 UNKNOWN（匿名上传的马甲）：不建幽灵社团
             if (
                 maker.isNotEmpty() &&
-                    normalizeCircleKey(maker) != "unknown" &&
-                    TRANSLATION_MARKERS.none { it in maker }
+                    !isPlaceholderCircleName(maker)
             ) {
                 origCircle["orig_circle"] = maker
                 origCircle["orig_circle_normkey"] = normalizeCircleKey(maker)
@@ -533,9 +531,6 @@ internal class DlsiteFetcher(private val client: DlsiteClient = DlsiteClient()) 
         /** v2：正文是整页分节，intro 不再是正文第一块。与 PC 的 SCHEMA_VERSION 同步。 */
         const val SCHEMA_VERSION = 2
 
-        /** 实测 61% 的中文 edition 作品，API 的卖方社团是翻译组而非原社团。 */
-        private val TRANSLATION_MARKERS = listOf("大家一起来翻译")
-
         private val CIRCLE_SOURCE_RANK = mapOf("目录名" to 3, "circle" to 2, "原版反查" to 1)
 
         fun circleSourceRank(source: String): Int = CIRCLE_SOURCE_RANK[source] ?: 0
@@ -549,22 +544,21 @@ internal class DlsiteFetcher(private val client: DlsiteClient = DlsiteClient()) 
                 uRegex("^\\s*\\[([^\\]]+)\\]").find(dirName)?.groupValues?.get(1)?.trim().orEmpty()
             if (
                 bracket.isNotEmpty() &&
-                    normalizeCircleKey(bracket) != "unknown" &&
-                    TRANSLATION_MARKERS.none { it in bracket }
+                    !isPlaceholderCircleName(bracket)
             ) {
                 return bracket to "目录名"
             }
             val circle = jsonText(meta["circle"]).trim()
             if (
                 circle.isNotEmpty() &&
-                    normalizeCircleKey(circle) != "unknown" &&
+                    !isPlaceholderCircleName(circle) &&
                     meta["circle_is_translation_group"] != true
             ) {
                 return circle to "circle"
             }
             val prev = jsonText(meta["orig_circle"]).trim()
             val prevSource = jsonText(meta["orig_circle_source"])
-            if (prev.isNotEmpty() && circleSourceRank(prevSource) >= 1) {
+            if (prev.isNotEmpty() && !isPlaceholderCircleName(prev) && circleSourceRank(prevSource) >= 1) {
                 return prev to prevSource
             }
             return "" to ""

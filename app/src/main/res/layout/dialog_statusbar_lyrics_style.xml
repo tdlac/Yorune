@@ -42,6 +42,7 @@
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/lbl_cancel"
                 android:src="@drawable/ic_close_24"
+                android:visibility="gone"
                 app:tint="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
 
@@ -69,7 +70,8 @@
                     android:layout_height="wrap_content"
                     android:text="@string/desc_statusbar_style_preview_hint"
                     android:textColor="?attr/colorOnSurfaceVariant"
-                    android:textSize="@dimen/token_text_caption" />
+                    android:textSize="@dimen/token_text_caption"
+                    android:visibility="gone" />
 
                 <!-- 位置模式 -->
                 <TextView

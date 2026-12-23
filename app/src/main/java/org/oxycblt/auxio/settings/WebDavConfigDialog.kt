@@ -215,13 +215,13 @@ class WebDavConfigDialog : ViewBindingMaterialDialogFragment<DialogWebdavBinding
                     else -> R.string.lbl_cloud139_auth_title_none
                 }
             )
-            binding.webdavAuthStatus.setText(
-                when {
-                    fullAuthorized -> R.string.lbl_cloud139_auth_desc_ok
-                    legacyAiOnly -> R.string.msg_cloud139_status_legacy_upgrade
-                    else -> R.string.msg_cloud139_status_not_authorized
-                }
-            )
+            // 仅旧版 AI 空间升级警告需要额外说明，正常已授权/未授权态由标题和登录按钮表达
+            if (legacyAiOnly) {
+                binding.webdavAuthStatus.setText(R.string.msg_cloud139_status_legacy_upgrade)
+                binding.webdavAuthStatus.isVisible = true
+            } else {
+                binding.webdavAuthStatus.isVisible = false
+            }
             binding.webdavLoginBtn.setText(
                 if (legacyAiOnly) {
                     R.string.lbl_cloud139_upgrade_full_login

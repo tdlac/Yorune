@@ -38,6 +38,9 @@ class ErrorCrossfadeTransitionFactory : Transition.Factory {
             return Transition.Factory.NONE.create(target, result)
         }
 
-        return CrossfadeTransition(target, result, CrossfadeDrawable.DEFAULT_DURATION, false)
+        // preferExactIntrinsicSize = true：即使 placeholder（如 BottomAlignedPlaceholderDrawable）
+        // 返回 -1 固有尺寸，CrossfadeDrawable 也必须保留目标封面的真实宽高比，避免底部对齐视图误回退
+        // 为 FIT_XY 并在首次加载时把原比例封面裁成 1:1 正方形。
+        return CrossfadeTransition(target, result, CrossfadeDrawable.DEFAULT_DURATION, true)
     }
 }

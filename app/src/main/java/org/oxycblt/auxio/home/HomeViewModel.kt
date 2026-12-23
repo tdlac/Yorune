@@ -291,6 +291,16 @@ constructor(
     val showAlbumsTab: Event<Unit>
         get() = _showAlbumsTab
 
+    private val _returnToStartTab = MutableEvent<Unit>()
+    /** Request from root back navigation to return to the first library tab. */
+    val returnToStartTab: Event<Unit>
+        get() = _returnToStartTab
+
+    private val _scrollToTop = MutableEvent<MusicType>()
+    /** Request from re-tapping the active tab to smoothly scroll its list to top. */
+    val scrollToTop: Event<MusicType>
+        get() = _scrollToTop
+
     private val moduleRequests =
         MutableSharedFlow<Unit>(
             replay = 0,
@@ -311,6 +321,10 @@ constructor(
         MutableStateFlow(currentTabTypes.firstOrNull() ?: MusicType.DISCOVER)
     /** The [MusicType] of the currently shown [Tab]. */
     val currentTabType: StateFlow<MusicType> = _currentTabType
+
+    private val _currentTabPosition = MutableStateFlow(0)
+    /** Zero-based ViewPager2 position of the currently shown [Tab]. */
+    val currentTabPosition: StateFlow<Int> = _currentTabPosition
 
     private val _shouldRecreate = MutableEvent<Unit>()
     /**
@@ -468,6 +482,14 @@ constructor(
         _showAlbumsTab.put(Unit)
     }
 
+    fun returnToStartTab() {
+        _returnToStartTab.put(Unit)
+    }
+
+    fun requestScrollToTop(tabType: MusicType) {
+        _scrollToTop.put(tabType)
+    }
+
     override fun onCleared() {
         super.onCleared()
         homeGenerator.release()
@@ -591,6 +613,8 @@ constructor(
 
     override fun invalidateTabs() {
         currentTabTypes = homeGenerator.tabs()
+        _currentTabPosition.value = 0
+        _currentTabType.value = currentTabTypes.firstOrNull() ?: MusicType.DISCOVER
         _shouldRecreate.put(Unit)
         // The album tab may have been hidden, which changes which modules show "More".
         invalidateHomeModules()
@@ -834,6 +858,7 @@ constructor(
     fun synchronizeTabPosition(pagerPos: Int) {
         val tabType = currentTabTypes.getOrNull(pagerPos) ?: return
         L.d("Updating current tab to $tabType")
+        _currentTabPosition.value = pagerPos
         _currentTabType.value = tabType
     }
 

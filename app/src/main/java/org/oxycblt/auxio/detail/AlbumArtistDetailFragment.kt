@@ -20,16 +20,31 @@
 package org.oxycblt.auxio.detail
 
 import android.os.Bundle
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.R as AppCompatR
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.core.widget.NestedScrollView
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.recyclerview.widget.GridLayoutManager
+import com.google.android.material.R as MaterialR
 import com.google.android.material.appbar.AppBarLayout
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.bottomsheet.BottomSheetDragHandleView
+import com.google.android.material.divider.MaterialDivider
 import com.google.android.material.transition.MaterialSharedAxis
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -47,8 +62,11 @@ import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.review.ReviewStore
 import org.oxycblt.auxio.ui.ViewBindingFragment
+import org.oxycblt.auxio.util.getAttrColorCompat
+import org.oxycblt.auxio.util.enableLongClickToHome
 import org.oxycblt.auxio.util.getDimenPixels
 import org.oxycblt.auxio.util.getPlural
+import org.oxycblt.auxio.util.navigateDetailDeduplicated
 import org.oxycblt.auxio.util.navigateSafe
 import org.oxycblt.auxio.util.showToast
 import org.oxycblt.auxio.util.systemBarInsetsCompat
@@ -96,6 +114,7 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
         val isDualPane = binding.appbar == null
 
         binding.toolbar.setNavigationOnClickListener { findNavController().navigateUp() }
+        binding.toolbar.enableLongClickToHome { findNavController() }
 
         // 工具栏锚定在 AppBar 上（不在折叠区内部），不会自动避让状态栏，
         // 需手动补上状态栏高度的上 padding，否则返回键/「更多」键与状态栏图标同行。
@@ -226,7 +245,12 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
         albumAdapter =
             DiscoverAlbumCardAdapter(reviewStore, SecondaryLine.CV) { album ->
                 findNavController()
-                    .navigateSafe(AlbumArtistDetailFragmentDirections.showAlbum(album.uid))
+                    .navigateDetailDeduplicated(
+                        AlbumArtistDetailFragmentDirections.showAlbum(album.uid),
+                        R.id.album_detail_fragment,
+                        "albumUid",
+                        album.uid,
+                    )
             }
 
         val effectiveWidthDp =
@@ -266,6 +290,19 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
             bar.install(savedInstanceState?.getInt(KEY_TAB, TAB_ALBUMS) ?: TAB_ALBUMS)
         }
 
+        binding.circleCvFilterText.apply {
+            isClickable = true
+            val outValue = TypedValue()
+            if (
+                requireContext()
+                    .theme
+                    .resolveAttribute(android.R.attr.selectableItemBackground, outValue, true) &&
+                    outValue.resourceId != 0
+            ) {
+                background = ContextCompat.getDrawable(requireContext(), outValue.resourceId)
+            }
+            setOnClickListener { showCircleCvPicker() }
+        }
         binding.circleCvFilterClear.setOnClickListener { applyCvFilter(null) }
         // 筛选记在页面里，恢复时先按 CV 收窄再决定标签落在哪一页
         applyCvFilter(savedInstanceState?.getString(KEY_CV))
@@ -370,32 +407,46 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
 
         if (series.isNotEmpty()) {
             container.addHeading(getString(R.string.lbl_circle_series), series.size.toString())
-            for (group in series) {
-                val playable = seriesIndex.deduplicateCanonicalWorks(group.albums)
-                container.addGroupHeading(
-                    group.name,
-                    context.getPlural(R.plurals.fmt_album_count, group.albums.size),
-                    onPlay =
-                        if (playable.size >= 2) {
-                            {
-                                val songs = playable.flatMap { it.songs }
-                                if (songs.isNotEmpty()) {
-                                    playbackModel.play(songs)
+            val seriesItems =
+                series.map { group ->
+                    val playable = seriesIndex.deduplicateCanonicalWorks(group.albums)
+                    val groupYears =
+                        group.albums
+                            .mapNotNull { it.profileReleaseDay()?.takeIf { d -> d.length >= 4 }?.take(4) }
+                            .groupingBy { it }
+                            .eachCount()
+                            .toSortedMap()
+                    DetailProfile.SeriesCardItem(
+                        name = group.name,
+                        canonicalWorkCount = playable.size.coerceAtLeast(1),
+                        yearSpan = groupYears.yearSpan(context),
+                        entries =
+                            group.albums.map { album ->
+                                DetailProfile.GroupEntry(
+                                    primary = album.name.resolve(context),
+                                    secondary = album.profileDetailLine(),
+                                ) {
+                                    findNavController()
+                                        .navigateDetailDeduplicated(
+                                            AlbumArtistDetailFragmentDirections.showAlbum(album.uid),
+                                            R.id.album_detail_fragment,
+                                            "albumUid",
+                                            album.uid,
+                                        )
                                 }
-                            }
-                        } else null,
-                )
-                for (album in group.albums) {
-                    container.addEntry(
-                        album.name.resolve(context),
-                        album.profileDetailLine(),
-                        indent = true,
-                    ) {
-                        findNavController()
-                            .navigateSafe(AlbumArtistDetailFragmentDirections.showAlbum(album.uid))
-                    }
+                            },
+                        onPlay =
+                            if (playable.size >= 2) {
+                                {
+                                    val songs = playable.flatMap { it.songs }
+                                    if (songs.isNotEmpty()) {
+                                        playbackModel.play(songs)
+                                    }
+                                }
+                            } else null,
+                    )
                 }
-            }
+            container.addSeriesCard(seriesItems)
         }
 
         if (!cvBreakdown.isEmpty) {
@@ -405,35 +456,24 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
             }
             container.addHeading(
                 getString(
-                    if (cvBreakdown.featured.isNotEmpty()) R.string.lbl_profile_cv_frequent
+                    if (cvBreakdown.frequent.isNotEmpty()) R.string.lbl_profile_cv_frequent
                     else R.string.lbl_circle_cv_roster
                 ),
                 cvBreakdown.totalUniqueCvs.toString(),
             )
-            if (cvBreakdown.featured.isNotEmpty()) {
-                container.addCvStatsCard(cvBreakdown.featured, selectCvInPlace)
-                if (cvBreakdown.remaining.isNotEmpty()) {
-                    val allSingle = cvBreakdown.remaining.all { it.workCount == 1 }
-                    container.addSubheading(
-                        getString(
-                            if (allSingle) R.string.lbl_profile_cv_others_single
-                            else R.string.lbl_profile_cv_others
-                        )
-                    )
+            if (cvBreakdown.frequent.isNotEmpty()) {
+                container.addCvStatsCard(cvBreakdown.frequent, selectCvInPlace)
+                if (cvBreakdown.singleWork.isNotEmpty()) {
+                    container.addSubheading(getString(R.string.lbl_profile_cv_others_single))
                     container.addCollapsibleTags(
-                        cvBreakdown.remaining.map { stat ->
-                            DetailProfile.Tag(
-                                label = stat.name,
-                                count = stat.workCount.takeIf { it > 1 }?.toString(),
-                            ) {
-                                selectCvInPlace(stat.name)
-                            }
+                        cvBreakdown.singleWork.map { stat ->
+                            DetailProfile.Tag(label = stat.name) { selectCvInPlace(stat.name) }
                         }
                     )
                 }
             } else {
                 container.addCollapsibleTags(
-                    cvBreakdown.remaining.map { stat ->
+                    cvBreakdown.singleWork.map { stat ->
                         DetailProfile.Tag(label = stat.name) { selectCvInPlace(stat.name) }
                     }
                 )
@@ -446,11 +486,208 @@ class AlbumArtistDetailFragment : ViewBindingFragment<FragmentAlbumArtistDetailB
         val binding = binding ?: return
         selectedCv = cv
         binding.circleCvFilter.isVisible = cv != null
-        binding.circleCvFilterText.text = cv?.let { getString(R.string.fmt_circle_cv_filter, it) }
+        binding.circleCvFilterText.text =
+            cv?.let { getString(R.string.fmt_circle_cv_filter_dropdown, it) }
         albumAdapter.submitList(
             if (cv == null) albums
             else albums.filter { album -> cvNamesOf(album).any { cvNamesMatch(it, cv) } }
         )
+    }
+
+    /** 点社团筛选条左侧「只看 CV：XXX ▾」弹出的轻量快速切换底抽屉，避免切回资料页再滚到底部。 */
+    private fun showCircleCvPicker() {
+        val ctx = context ?: return
+        val seriesIndex =
+            SeriesResolver.resolveIndex(
+                albums = albums,
+                referenceAlbums = musicRepository.library?.albums ?: albums,
+            )
+        val canonicalAlbums = seriesIndex.deduplicateCanonicalWorks(albums.sortedByProfileRelease())
+        val cvInputs =
+            canonicalAlbums.mapNotNull { album ->
+                metaOf(album) ?: return@mapNotNull null
+                val cvs = cvNamesOf(album)
+                if (cvs.isEmpty()) return@mapNotNull null
+                CircleCvWorkInput(
+                    cvNames = cvs,
+                    releaseYear = album.profileReleaseDay()?.takeIf { it.length >= 4 }?.take(4),
+                )
+            }
+        val breakdown = DetailProfileAggregator.aggregateCircleCvStats(cvInputs)
+        val allCvs = breakdown.frequent + breakdown.singleWork
+        if (allCvs.isEmpty()) return
+
+        val density = ctx.resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+
+        val dialog = BottomSheetDialog(ctx)
+        val root =
+            LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(ctx.getAttrColorCompat(MaterialR.attr.colorSurface).defaultColor)
+            }
+        root.addView(
+            BottomSheetDragHandleView(ctx),
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        root.addView(
+            TextView(ctx).apply {
+                setTextAppearance(R.style.TextAppearance_Auxio_TitleMedium_Emphasized)
+                setTextColor(ctx.getAttrColorCompat(MaterialR.attr.colorOnSurface))
+                text = getString(R.string.lbl_circle_cv_picker_title)
+                setPadding(dp(20), dp(4), dp(20), dp(12))
+            }
+        )
+        root.addView(
+            MaterialDivider(ctx),
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+
+        val listCol =
+            LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(4), 0, dp(8))
+            }
+        val rippleAttr = TypedValue()
+        val rippleRes =
+            if (
+                ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, rippleAttr, true)
+            ) {
+                rippleAttr.resourceId
+            } else 0
+
+        fun addPickerRow(label: String, countLabel: String?, checked: Boolean, onClick: () -> Unit) {
+            val row =
+                LinearLayout(ctx).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(20), dp(12), dp(20), dp(12))
+                    isClickable = true
+                    if (rippleRes != 0) {
+                        background = ContextCompat.getDrawable(ctx, rippleRes)
+                    }
+                    setOnClickListener {
+                        onClick()
+                        dialog.dismiss()
+                    }
+                }
+            row.addView(
+                TextView(ctx).apply {
+                    setTextAppearance(
+                        if (checked) R.style.TextAppearance_Auxio_BodyMedium_Emphasized
+                        else R.style.TextAppearance_Auxio_BodyMedium
+                    )
+                    setTextColor(
+                        ctx.getAttrColorCompat(
+                            if (checked) AppCompatR.attr.colorPrimary
+                            else MaterialR.attr.colorOnSurface
+                        )
+                    )
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    text = label
+                },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+            )
+            if (!countLabel.isNullOrBlank()) {
+                row.addView(
+                    TextView(ctx).apply {
+                        setTextAppearance(R.style.TextAppearance_Auxio_Mono)
+                        setTextColor(
+                            ctx.getAttrColorCompat(
+                                if (checked) AppCompatR.attr.colorPrimary
+                                else MaterialR.attr.colorOutline
+                            )
+                        )
+                        text = countLabel
+                    },
+                    LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        )
+                        .apply { marginStart = dp(12) },
+                )
+            }
+            if (checked) {
+                row.addView(
+                    TextView(ctx).apply {
+                        setTextAppearance(R.style.TextAppearance_Auxio_BodyMedium_Emphasized)
+                        setTextColor(ctx.getAttrColorCompat(AppCompatR.attr.colorPrimary))
+                        text = "✓"
+                    },
+                    LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                        )
+                        .apply { marginStart = dp(10) },
+                )
+            }
+            listCol.addView(row)
+        }
+
+        addPickerRow(
+            label = getString(R.string.lbl_circle_cv_picker_all),
+            countLabel = getString(R.string.fmt_profile_work_count_short, breakdown.totalCanonicalWorks),
+            checked = selectedCv == null,
+        ) {
+            applyCvFilter(null)
+        }
+        for (stat in allCvs) {
+            val active = selectedCv != null && cvNamesMatch(stat.name, selectedCv!!)
+            addPickerRow(
+                label = stat.name,
+                countLabel = getString(R.string.fmt_profile_work_count_short, stat.workCount),
+                checked = active,
+            ) {
+                applyCvFilter(stat.name)
+            }
+        }
+
+        val maxListHeight = (ctx.resources.displayMetrics.heightPixels * 0.56f).toInt()
+        val scrollView =
+            NestedScrollView(ctx).apply {
+                addView(
+                    listCol,
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                    ),
+                )
+            }
+        root.addView(
+            scrollView,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ),
+        )
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            v.updatePadding(bottom = navBottom + dp(8))
+            insets
+        }
+        dialog.setContentView(root)
+        dialog.setOnShowListener {
+            dialog.behavior.skipCollapsed = true
+            dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
+            scrollView.post {
+                if (scrollView.height > maxListHeight) {
+                    scrollView.layoutParams =
+                        LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT,
+                            maxListHeight,
+                        )
+                }
+            }
+            ViewCompat.requestApplyInsets(root)
+        }
+        dialog.show()
     }
 
     private fun metaOf(album: Album): DoujinMeta? = DoujinAggregator.metaOf(album)

@@ -325,6 +325,18 @@ constructor(
     val editedPlaylist: StateFlow<List<Song>?>
         get() = _editedPlaylist
 
+    private val _confirmDropPlaylistEdit = MutableEvent<Unit>()
+    /** Emitted when leaving playlist edit mode with unsaved changes. */
+    val confirmDropPlaylistEdit: Event<Unit>
+        get() = _confirmDropPlaylistEdit
+
+    val isPlaylistEditDirty: Boolean
+        get() {
+            val edited = _editedPlaylist.value ?: return false
+            val original = _currentPlaylist.value?.songs ?: return false
+            return edited != original
+        }
+
     /** The [PlaySong] instructions to use when playing a [Song] from [Genre] details. */
     val playInPlaylistWith
         get() =
@@ -733,6 +745,19 @@ constructor(
             _editedPlaylist.value = null
             refreshPlaylist(playlist.uid)
         }
+    }
+
+    /**
+     * Request leaving playlist edit mode. If edits were made, emits [confirmDropPlaylistEdit] so
+     * the UI can ask the user before discarding; otherwise drops immediately.
+     */
+    fun requestDropPlaylistEdit(): Boolean {
+        if (_editedPlaylist.value == null) return false
+        if (isPlaylistEditDirty) {
+            _confirmDropPlaylistEdit.put(Unit)
+            return true
+        }
+        return dropPlaylistEdit()
     }
 
     /**

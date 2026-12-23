@@ -123,17 +123,31 @@ class QueueViewModel @Inject constructor(private val playbackManager: PlaybackSt
     }
 
     /**
-     * Remove a queue item at the given index.
+     * Remove a queue item at the given index, returning the removed [Song] for undo support.
      *
-     * @param adapterIndex The index of the queue item to play. Does nothing if the index is out of
-     *   range.
+     * @param adapterIndex The index of the queue item to remove. Does nothing if out of range.
      */
-    fun removeQueueDataItem(adapterIndex: Int) {
-        if (adapterIndex !in queue.value.indices) {
-            return
+    fun removeQueueDataItem(adapterIndex: Int): Song? {
+        val current = queue.value
+        if (adapterIndex !in current.indices) {
+            return null
         }
+        val removed = current[adapterIndex]
         L.d("Removing item $adapterIndex in queue")
         playbackManager.removeQueueItem(adapterIndex)
+        return removed
+    }
+
+    /** Restore a previously swiped-out queue item back to its original position. */
+    fun restoreQueueItem(song: Song, at: Int) {
+        playbackManager.addToQueue(song)
+        val lastIdx = playbackManager.queue.lastIndex
+        val target = at.coerceIn(0, lastIdx)
+        // ExoPlaybackStateHolder.move swaps its two endpoints; step adjacently so every other
+        // song keeps its exact relative order in both normal and shuffled queues.
+        for (i in lastIdx downTo target + 1) {
+            playbackManager.moveQueueItem(i, i - 1)
+        }
     }
 
     /**

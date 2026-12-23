@@ -35,6 +35,7 @@ import org.oxycblt.auxio.list.sort.SortBasis
 import org.oxycblt.auxio.music.MusicType
 import org.oxycblt.auxio.music.formatArtistDuration
 import org.oxycblt.auxio.music.resolve
+import org.oxycblt.auxio.ui.attachPressScale
 import org.oxycblt.auxio.util.getPlural
 import org.oxycblt.auxio.util.inflater
 import org.oxycblt.musikr.Artist
@@ -91,6 +92,17 @@ class AlbumArtistAdapter(
         private val binding: ItemArtistGridBinding,
         private val onClick: (Artist) -> Unit,
     ) : RecyclerView.ViewHolder(binding.root) {
+        init {
+            binding.root.attachPressScale(0.97f)
+            binding.artistImage.setOnArtworkBoundsChanged { bounds, viewW, viewH ->
+                val bottomInset = -(viewH - bounds.bottom).coerceAtLeast(0f)
+                binding.artistBadgePrimary.translationX = bounds.left
+                binding.artistBadgePrimary.translationY = bottomInset
+                binding.artistBadgeSecondary.translationX = -(viewW - bounds.right).coerceAtLeast(0f)
+                binding.artistBadgeSecondary.translationY = bottomInset
+            }
+        }
+
         private val defaultPaddingStart = binding.root.paddingStart
         private val defaultPaddingTop = binding.root.paddingTop
         private val defaultPaddingEnd = binding.root.paddingEnd

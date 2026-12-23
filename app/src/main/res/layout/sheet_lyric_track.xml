@@ -34,7 +34,8 @@
             android:layout_marginTop="2dp"
             android:text="@string/lbl_lyric_track_sheet_subtitle"
             android:textColor="?attr/colorOnSurfaceVariant"
-            android:textSize="@dimen/token_text_caption" />
+            android:textSize="@dimen/token_text_caption"
+            android:visibility="gone" />
 
     </LinearLayout>
 
@@ -377,14 +378,6 @@
                                 android:text="@string/lbl_subtitle_resplit_title"
                                 android:textColor="?attr/colorOnSurface"
                                 android:textSize="@dimen/token_text_title_sm" />
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:text="@string/desc_subtitle_resplit_hint"
-                                android:textColor="?attr/colorOnSurfaceVariant"
-                                android:textSize="@dimen/token_text_caption" />
                         </LinearLayout>
 
                         <com.google.android.material.button.MaterialButton

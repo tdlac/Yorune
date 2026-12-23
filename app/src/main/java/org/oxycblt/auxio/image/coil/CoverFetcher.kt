@@ -63,6 +63,6 @@ class CoverFetcher private constructor(private val cover: Cover) : Fetcher {
     }
 
     class Keyer @Inject constructor() : CoilKeyer<Cover> {
-        override fun key(data: Cover, options: Options) = "${data.id}&${options.size}"
+        override fun key(data: Cover, options: Options) = "${data.id}&${options.size}&${options.scale}"
     }
 }

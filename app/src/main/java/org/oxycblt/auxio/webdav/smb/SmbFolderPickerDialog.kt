@@ -63,13 +63,27 @@ object SmbFolderPickerDialog {
         var currentPath = SmbUrl.normalizeRootPath(initialPath)
         var loadJob: Job? = null
 
+        var loadCurrentFolder: (() -> Unit)? = null
+
         val dialog =
             MaterialAlertDialogBuilder(context)
                 .setView(binding.root)
                 .setCancelable(true)
                 .create()
-
-        var loadCurrentFolder: (() -> Unit)? = null
+        dialog.onBackPressedDispatcher.addCallback(
+            dialog,
+            object : androidx.activity.OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    if (currentPath != "/") {
+                        currentPath =
+                            currentPath.trimEnd('/').substringBeforeLast('/', "").ifEmpty { "/" }
+                        loadCurrentFolder?.invoke()
+                    } else {
+                        dialog.dismiss()
+                    }
+                }
+            },
+        )
 
         val adapter =
             PickerAdapter(

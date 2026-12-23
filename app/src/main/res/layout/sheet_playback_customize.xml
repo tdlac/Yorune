@@ -113,14 +113,6 @@
                             android:text="@string/set_playback_layout_cover"
                             android:textSize="@dimen/token_text_body" />
 
-                        <TextView
-                            style="@style/Widget.Auxio.TextView.Secondary.Base"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:text="@string/desc_playback_layout_cover"
-                            android:textSize="13sp" />
-
                     </LinearLayout>
 
                 </LinearLayout>
@@ -179,14 +171,6 @@
                             android:text="@string/set_playback_layout_lyrics"
                             android:textSize="@dimen/token_text_body" />
 
-                        <TextView
-                            style="@style/Widget.Auxio.TextView.Secondary.Base"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:text="@string/desc_playback_layout_lyrics"
-                            android:textSize="13sp" />
-
                     </LinearLayout>
 
                 </LinearLayout>
@@ -242,14 +226,6 @@
                             android:labelFor="@id/playback_cover_accent_switch"
                             android:text="@string/set_playback_cover_accent"
                             android:textSize="@dimen/token_text_body" />
-
-                        <TextView
-                            style="@style/Widget.Auxio.TextView.Secondary.Base"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:text="@string/set_playback_cover_accent_desc"
-                            android:textSize="@dimen/token_text_caption" />
 
                     </LinearLayout>
 

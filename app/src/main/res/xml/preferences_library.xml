@@ -4,12 +4,10 @@
 
     <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
         app:icon="@drawable/ic_folder_special_24"
-        app:summary="@string/set_group_sources_desc"
         app:title="@string/set_group_sources">
 
         <org.oxycblt.auxio.settings.ui.WrappedDialogPreference
             app:key="@string/set_key_music_dirs"
-            app:summary="@string/set_locations_desc"
             app:title="@string/set_locations" />
 
         <org.oxycblt.auxio.settings.ui.WrappedDialogPreference
@@ -32,14 +30,12 @@
         <SwitchPreferenceCompat
             app:defaultValue="true"
             app:key="@string/set_key_exclude_non_music"
-            app:summary="@string/set_exclude_non_music_desc"
             app:title="@string/set_exclude_non_music" />
 
     </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
 
     <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
         app:icon="@drawable/ic_time_24"
-        app:summary="@string/set_group_refresh_desc"
         app:title="@string/set_group_refresh">
 
         <Preference
@@ -68,12 +64,10 @@
 
     <org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory
         app:icon="@drawable/ic_text_snippet_24"
-        app:summary="@string/set_group_tags_desc"
         app:title="@string/set_group_tags">
 
         <org.oxycblt.auxio.settings.ui.WrappedDialogPreference
             app:key="@string/set_key_separators"
-            app:summary="@string/set_separators_desc"
             app:title="@string/set_separators" />
 
         <SwitchPreferenceCompat

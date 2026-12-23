@@ -34,6 +34,7 @@ import androidx.fragment.app.activityViewModels
 import androidx.fragment.app.viewModels
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.transition.MaterialSharedAxis
 import dagger.hilt.android.AndroidEntryPoint
 import org.oxycblt.auxio.R
@@ -56,6 +57,7 @@ import org.oxycblt.auxio.ui.FadingToolbarOffsetListener
 import org.oxycblt.auxio.util.collect
 import org.oxycblt.auxio.util.collectImmediately
 import org.oxycblt.auxio.util.context
+import org.oxycblt.auxio.util.enableLongClickToHome
 import org.oxycblt.auxio.util.getSystemServiceCompat
 import org.oxycblt.auxio.util.imeBottomInsetCompat
 import org.oxycblt.auxio.util.navigateSafe
@@ -134,6 +136,10 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
                 hideKeyboard()
                 findNavController().navigateUp()
             }
+            enableLongClickToHome {
+                hideKeyboard()
+                findNavController()
+            }
 
             setOnMenuItemClickListener(this@SearchFragment)
         }
@@ -202,6 +208,15 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
                 v.updatePadding(bottom = baseBottom + maxOf(bars.bottom, insets.imeBottomInsetCompat))
                 insets
             }
+            addOnScrollListener(
+                object : RecyclerView.OnScrollListener() {
+                    override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                        if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
+                            hideKeyboard()
+                        }
+                    }
+                }
+            )
         }
 
         // --- VIEWMODEL SETUP ---
@@ -267,11 +282,9 @@ class SearchFragment : ListFragment<Music, FragmentSearchBinding>() {
             val hasFilters = searchModel.filters.isNotEmpty()
             if (hasQuery || hasFilters) {
                 binding.searchEmptyTitle.setText(R.string.lbl_search_no_results)
-                binding.searchEmptySubtitle.setText(R.string.lng_search_no_results_desc)
                 binding.searchEmptyReset.isVisible = true
             } else {
                 binding.searchEmptyTitle.setText(R.string.lbl_search_empty_hint)
-                binding.searchEmptySubtitle.setText(R.string.lng_search_empty_desc)
                 binding.searchEmptyReset.isVisible = false
             }
         }

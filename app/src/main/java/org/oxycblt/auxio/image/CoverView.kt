@@ -21,9 +21,12 @@ package org.oxycblt.auxio.image
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.ColorFilter
 import android.graphics.Matrix
+import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.AnimationDrawable
@@ -36,6 +39,7 @@ import android.widget.ImageView
 import androidx.annotation.AttrRes
 import androidx.annotation.DrawableRes
 import androidx.annotation.Px
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.view.children
 import androidx.core.view.doOnLayout
@@ -48,6 +52,7 @@ import coil3.asImage
 import coil3.request.ImageRequest
 import coil3.request.target
 import coil3.request.transformations
+import coil3.size.Scale as CoilScale
 import coil3.util.CoilUtils
 import com.google.android.material.R as MR
 import com.google.android.material.shape.MaterialShapeDrawable
@@ -120,6 +125,15 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     private val squareishShapeAppearance: ShapeAppearanceModel
     private var currentShapeAppearance: ShapeAppearanceModel
     private var imageFillHidden = false
+    private var hasImageChild = false
+    private var onArtworkBoundsChanged: ((RectF, Float, Float) -> Unit)? = null
+    private var lastArtworkBounds: RectF? = null
+    private var lastArtworkViewW: Float = 0f
+    private var lastArtworkViewH: Float = 0f
+
+    /** 当前封面比例与圆角样式指纹，供列表项缓存键感知设置变化并触发重绑。 */
+    val currentStyleKey: String
+        get() = "${imageSettings.coverAspectMode.name}:${uiSettings.cornerScale.name}"
 
     init {
         // Obtain some StyledImageView attributes to use later when theming the custom view.
@@ -149,7 +163,18 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
 
         styledAttrs.recycle()
 
-        image = ImageView(context, attrs)
+        val tempImage = ImageView(context, attrs)
+        image =
+            if (tempImage.scaleType == ImageView.ScaleType.FIT_END) {
+                BottomAlignedImageView(context, attrs) { bounds, vw, vh ->
+                    lastArtworkBounds = RectF(bounds)
+                    lastArtworkViewW = vw
+                    lastArtworkViewH = vh
+                    onArtworkBoundsChanged?.invoke(bounds, vw, vh)
+                }
+            } else {
+                tempImage
+            }
 
         // Initialize the playback indicator if enabled.
         playbackIndicator =
@@ -189,10 +214,21 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
 
         // The image isn't added if other children have populated the body. This is by design.
         if (isEmpty()) {
+            hasImageChild = true
             addView(image)
         }
 
-        playbackIndicator?.run { addView(view) }
+        playbackIndicator?.run {
+            ImageViewCompat.setImageTintList(
+                view,
+                if (hasImageChild) {
+                    ColorStateList.valueOf(0xF2FFFFFF.toInt())
+                } else {
+                    context.getAttrColorCompat(androidx.appcompat.R.attr.colorPrimary)
+                },
+            )
+            addView(view)
+        }
 
         for (child in children) {
             if (child == selectionBadge) {
@@ -202,9 +238,11 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             child.apply {
                 clipToOutline = this != image
                 background =
-                    MaterialShapeDrawable().apply {
-                        fillColor = context.getColorCompat(R.color.sel_cover_bg)
-                        shapeAppearanceModel = squareishShapeAppearance
+                    when {
+                        child == playbackIndicator?.view && hasImageChild ->
+                            scrimFill(squareishShapeAppearance)
+                        !hasImageChild -> null
+                        else -> shapeFill(squareishShapeAppearance)
                     }
             }
         }
@@ -303,20 +341,33 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         }
     }
 
+    /**
+     * 监听封面内容在当前容器内的实际绘制矩形（px）。网格卡片据此让四角落徽章始终严丝合缝贴合
+     * 真实封面边缘（横图跟随顶边下移、竖图跟随左右留白向内收边），不再悬空漂浮。
+     */
+    fun setOnArtworkBoundsChanged(listener: ((bounds: RectF, viewWidth: Float, viewHeight: Float) -> Unit)?) {
+        onArtworkBoundsChanged = listener
+        val cached = lastArtworkBounds
+        if (listener != null && cached != null && lastArtworkViewW > 0f && lastArtworkViewH > 0f) {
+            listener.invoke(cached, lastArtworkViewW, lastArtworkViewH)
+        }
+    }
+
     private fun invalidateRootAlpha() {
         alpha = if (isEnabled || isSelected) 1f else 0.5f
     }
 
     private fun invalidatePlaybackIndicatorAlpha(playbackIndicator: PlaybackIndicator) {
-        // Occasionally content can bleed through the rounded corners and result in a seam
-        // on the playing indicator, prevent that from occurring by disabling the visibility of
-        // all views below the playback indicator.
+        // When displaying a real cover thumbnail, keep the artwork visible underneath a subtle
+        // translucent scrim so the user never loses album visual identity. For track-number-only
+        // slots (no image child), swap cleanly in-place to the primary-tinted equalizer.
         for (child in children) {
             child.alpha =
                 when (child) {
                     // Selection badge is above the playback indicator, do nothing
                     selectionBadge -> child.alpha
                     playbackIndicator.view -> if (isSelected) 1f else 0f
+                    image -> 1f
                     else -> if (isSelected) 0f else 1f
                 }
         }
@@ -523,22 +574,26 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         size: Size,
         shapeAppearanceModel: ShapeAppearanceModel,
     ) {
-        val fallbackImage =
-            StyledDrawable(context, context.getDrawableCompat(errorRes), iconSize).asImage()
-        val data = img(size)
-        val request =
-            ImageRequest.Builder(context)
-                .data(data)
-                .placeholder(fallbackImage)
-                .error(fallbackImage)
-                .target(image)
-
         val bounds = RectF(0f, 0f, size.width.toFloat(), size.height.toFloat())
         val maxCornerRadius = min(size.width, size.height) / 2f
         val cornerRadius =
             shapeAppearanceModel.topLeftCornerSize
                 .getCornerSize(bounds)
                 .coerceAtMost(maxCornerRadius)
+        val useBottomAlignedPlaceholder = image is BottomAlignedImageView
+        val fallbackImage =
+            if (useBottomAlignedPlaceholder) {
+                BottomAlignedPlaceholderDrawable(
+                        context,
+                        context.getDrawableCompat(errorRes),
+                        iconSize,
+                        cornerRadius,
+                    )
+                    .asImage()
+            } else {
+                StyledDrawable(context, context.getDrawableCompat(errorRes), iconSize).asImage()
+            }
+        val data = img(size)
         val cornersTransformation = RoundedRectTransformation(cornerRadius)
         val circular = shapeAppearanceModel.topLeftCornerSize is RelativeCornerSize
         val aspectMode = imageSettings.coverAspectMode
@@ -548,6 +603,17 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
                 image.scaleType == ImageView.ScaleType.CENTER_CROP
         val force43 = !forceSquare && aspectMode == CoverAspectMode.RATIO_4_3
         val cropped = forceSquare || force43
+        // 显式指定目标尺寸与缩放策略：BottomAlignedImageView 使用 MATRIX/FIT_XY，若不显式传
+        // CoilScale.FIT，Coil 会将其误判为 Scale.FILL，导致 CrossfadeDrawable 首次加载时把原比例
+        // 封面裁成 1:1 正方形，直到下次命中内存缓存绕过 Crossfade 才恢复原比例。
+        val request =
+            ImageRequest.Builder(context)
+                .data(data)
+                .size(size.width, size.height)
+                .scale(if (cropped) CoilScale.FILL else CoilScale.FIT)
+                .placeholder(fallbackImage)
+                .error(fallbackImage)
+                .target(image)
         when {
             forceSquare ->
                 request.transformations(SquareCropTransformation.INSTANCE, cornersTransformation)
@@ -560,12 +626,13 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         }
         // A cover that keeps its own aspect ratio is letterboxed inside of this view's sized slot.
         // Drop the container fill for those so the leftover space blends into the page rather
-        // than framing the cover; the fill must remain for the fallback icon to look like a card,
-        // and NullCover (covers disabled) always resolves to that icon.
+        // than framing the cover; for bottom-aligned grid slots the 4:3 placeholder drawable draws
+        // its own subtle hairline card so missing covers never tower over 4:3 artwork.
         val hideContainerFill =
-            !cropped &&
-                ((data is Cover && data !is NullCover) ||
-                    (data is CoverComposition && data.covers.covers.isNotEmpty()))
+            useBottomAlignedPlaceholder ||
+                (!cropped &&
+                    ((data is Cover && data !is NullCover) ||
+                        (data is CoverComposition && data.covers.covers.isNotEmpty())))
         updateImageFill(shapeAppearanceModel, hideContainerFill)
 
         // Dispose of any previous image request and load a new image.
@@ -616,10 +683,11 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
             return
         }
         for (child in children) {
-            if (child == selectionBadge || (child == image && imageFillHidden)) {
+            if (child == selectionBadge || (child == image && imageFillHidden) || !hasImageChild) {
                 continue
             }
-            child.background = shapeFill(to)
+            child.background =
+                if (child == playbackIndicator?.view) scrimFill(to) else shapeFill(to)
         }
         currentShapeAppearance = to
     }
@@ -627,6 +695,12 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
     private fun shapeFill(to: ShapeAppearanceModel) =
         MaterialShapeDrawable().apply {
             fillColor = context.getColorCompat(R.color.sel_cover_bg)
+            shapeAppearanceModel = to
+        }
+
+    private fun scrimFill(to: ShapeAppearanceModel) =
+        MaterialShapeDrawable().apply {
+            fillColor = ColorStateList.valueOf(0x73000000)
             shapeAppearanceModel = to
         }
 
@@ -676,5 +750,146 @@ constructor(context: Context, attrs: AttributeSet? = null, @AttrRes defStyleAttr
         }
 
         @Deprecated("Deprecated in Java") override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+    }
+
+    /**
+     * Quiet 4:3 bottom-aligned editorial placeholder for grid/discover cards so albums without art
+     * align smoothly with neighboring 4:3 covers instead of towering as a stark 1:1 gray slab.
+     */
+    private class BottomAlignedPlaceholderDrawable(
+        context: Context,
+        inner: Drawable,
+        @Px val iconSize: Int?,
+        private val cornerRadius: Float,
+    ) : Drawable() {
+        private val inner: Drawable = (inner.constantState?.newDrawable() ?: inner).mutate()
+        private val strokeWidthPx = 1f * context.resources.displayMetrics.density
+        private val cardRect = RectF()
+        private val fillPaint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = context.getAttrColorCompat(MR.attr.colorSurfaceContainerLow).defaultColor
+            }
+        private val strokePaint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = strokeWidthPx
+                color = context.getAttrColorCompat(MR.attr.colorOutlineVariant).defaultColor
+            }
+
+        init {
+            val mutedOnSurface =
+                ColorUtils.setAlphaComponent(
+                    context.getAttrColorCompat(MR.attr.colorOnSurfaceVariant).defaultColor,
+                    122,
+                )
+            DrawableCompat.setTint(this.inner, mutedOnSurface)
+        }
+
+        override fun draw(canvas: Canvas) {
+            val w = bounds.width().toFloat()
+            val h = bounds.height().toFloat()
+            if (w <= 0f || h <= 0f) return
+            val targetH = min(h, w * 0.75f)
+            val halfStroke = strokeWidthPx / 2f
+            val top = bounds.bottom - targetH
+            cardRect.set(
+                bounds.left + halfStroke,
+                top + halfStroke,
+                bounds.right - halfStroke,
+                bounds.bottom - halfStroke,
+            )
+            val radius = cornerRadius.coerceAtMost(min(cardRect.width(), cardRect.height()) / 2f)
+            canvas.drawRoundRect(cardRect, radius, radius, fillPaint)
+            canvas.drawRoundRect(cardRect, radius, radius, strokePaint)
+
+            val edge = iconSize ?: (min(cardRect.width(), cardRect.height()) * 0.36f).toInt()
+            val iconLeft = (cardRect.centerX() - edge / 2f).toInt()
+            val iconTop = (cardRect.centerY() - edge / 2f).toInt()
+            inner.setBounds(iconLeft, iconTop, iconLeft + edge, iconTop + edge)
+            inner.draw(canvas)
+        }
+
+        override fun setAlpha(alpha: Int) {
+            fillPaint.alpha = alpha
+            strokePaint.alpha = alpha
+            inner.alpha = alpha
+        }
+
+        override fun setColorFilter(colorFilter: ColorFilter?) {
+            fillPaint.colorFilter = colorFilter
+            strokePaint.colorFilter = colorFilter
+            inner.colorFilter = colorFilter
+        }
+
+        @Deprecated("Deprecated in Java") override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+    }
+
+    /**
+     * Centers artwork horizontally while pinning its bottom edge to the card baseline, so 4:3,
+     * 16:9, 1:1, and even tall portrait covers all sit cleanly above grid titles without drifting
+     * to the right edge like raw [ImageView.ScaleType.FIT_END].
+     */
+    private class BottomAlignedImageView(
+        context: Context,
+        attrs: AttributeSet?,
+        private val onBoundsChanged: (RectF, Float, Float) -> Unit,
+    ) : ImageView(context, attrs) {
+        private val fitMatrix = Matrix()
+        private val drawnBounds = RectF()
+
+        init {
+            scaleType = ScaleType.MATRIX
+        }
+
+        override fun setFrame(l: Int, t: Int, r: Int, b: Int): Boolean {
+            val changed = super.setFrame(l, t, r, b)
+            updateFitMatrix()
+            return changed
+        }
+
+        override fun setImageDrawable(drawable: Drawable?) {
+            if (drawable != null && drawable.intrinsicWidth > 0 && drawable.intrinsicHeight > 0) {
+                if (scaleType != ScaleType.MATRIX) {
+                    scaleType = ScaleType.MATRIX
+                }
+            }
+            super.setImageDrawable(drawable)
+            updateFitMatrix()
+        }
+
+        private fun updateFitMatrix() {
+            val d = drawable ?: return
+            val vw = (width - paddingLeft - paddingRight).toFloat()
+            val vh = (height - paddingTop - paddingBottom).toFloat()
+            if (vw <= 0f || vh <= 0f) return
+            val dw = d.intrinsicWidth.toFloat()
+            val dh = d.intrinsicHeight.toFloat()
+            if (dw <= 0f || dh <= 0f) {
+                if (scaleType != ScaleType.FIT_XY) {
+                    scaleType = ScaleType.FIT_XY
+                }
+                val placeholderH = min(vh, vw * 0.75f)
+                val top = (vh - placeholderH).coerceAtLeast(0f)
+                drawnBounds.set(0f, top, vw, vh)
+                onBoundsChanged(drawnBounds, vw, vh)
+                return
+            }
+            if (scaleType != ScaleType.MATRIX) {
+                scaleType = ScaleType.MATRIX
+            }
+            val scale = min(vw / dw, vh / dh)
+            val drawnW = dw * scale
+            val drawnH = dh * scale
+            val dx = ((vw - drawnW) * 0.5f).coerceAtLeast(0f)
+            val dy = (vh - drawnH).coerceAtLeast(0f)
+            fitMatrix.reset()
+            fitMatrix.setScale(scale, scale)
+            fitMatrix.postTranslate(dx, dy)
+            imageMatrix = fitMatrix
+            invalidate()
+            drawnBounds.set(dx, dy, (dx + drawnW).coerceAtMost(vw), (dy + drawnH).coerceAtMost(vh))
+            onBoundsChanged(drawnBounds, vw, vh)
+        }
     }
 }

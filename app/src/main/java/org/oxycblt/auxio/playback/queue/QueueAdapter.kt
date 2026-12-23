@@ -149,7 +149,7 @@ class QueueSongViewHolder private constructor(private val binding: ItemEditableS
 
     override val roundableBackground: Drawable =
         MaterialShapeDrawable.createWithElevationOverlay(binding.context).apply {
-            fillColor = binding.context.getAttrColorCompat(MR.attr.colorSurfaceContainerHigh)
+            fillColor = binding.context.getAttrColorCompat(MR.attr.colorSurfaceContainerLow)
         }
 
     /**

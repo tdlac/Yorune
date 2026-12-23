@@ -29,6 +29,7 @@ import org.oxycblt.auxio.list.sort.SortBasis
 import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
 import org.oxycblt.auxio.review.ratingBadgeText
+import org.oxycblt.auxio.ui.attachPressScale
 import org.oxycblt.auxio.util.effectiveCardDensitySpan
 import org.oxycblt.auxio.webdav.WebDavAlbum
 import org.oxycblt.auxio.webdav.doujin.DoujinAggregator
@@ -45,6 +46,17 @@ internal object AlbumGridCard {
         viewConfig: AlbumViewConfig? = null,
         snapshot: AlbumCardSnapshot? = null,
     ) {
+        binding.root.attachPressScale(0.97f)
+        binding.albumCover.setOnArtworkBoundsChanged { bounds, viewW, viewH ->
+            val endInset = -(viewW - bounds.right).coerceAtLeast(0f)
+            val bottomInset = -(viewH - bounds.bottom).coerceAtLeast(0f)
+            binding.albumYearBadge.translationX = endInset
+            binding.albumYearBadge.translationY = bounds.top
+            binding.albumTrackCountBadge.translationX = endInset
+            binding.albumTrackCountBadge.translationY = bottomInset
+            binding.albumRatingBadge.translationX = bounds.left
+            binding.albumRatingBadge.translationY = bottomInset
+        }
         binding.albumCover.bind(album)
         val context = binding.root.context
         val densitySpan = context.effectiveCardDensitySpan(spanCount)

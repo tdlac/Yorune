@@ -30,7 +30,6 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.MimeTypeMap
-import androidx.activity.addCallback
 import androidx.core.content.FileProvider
 import androidx.core.view.isVisible
 import androidx.core.view.postDelayed
@@ -62,6 +61,7 @@ import org.oxycblt.auxio.playback.PlaybackSettings
 import org.oxycblt.auxio.playback.PlaybackViewModel
 import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.util.collectImmediately
+import org.oxycblt.auxio.util.enableLongClickToHome
 import org.oxycblt.auxio.util.getSystemServiceCompat
 import org.oxycblt.auxio.util.imeBottomInsetCompat
 import org.oxycblt.auxio.util.showToast
@@ -104,6 +104,10 @@ class WebDavBrowserFragment : ViewBindingFragment<FragmentWebdavBrowserBinding>(
         imm = requireContext().getSystemServiceCompat(InputMethodManager::class)
 
         binding.webdavBrowserToolbar.setNavigationOnClickListener { navigateUpOrOut() }
+        binding.webdavBrowserToolbar.enableLongClickToHome {
+            hideKeyboard()
+            findNavController()
+        }
         binding.webdavBrowserToolbar.inflateMenu(R.menu.webdav_browser)
         binding.webdavBrowserToolbar.setOnMenuItemClickListener(this::onMenuItemClick)
 
@@ -162,23 +166,36 @@ class WebDavBrowserFragment : ViewBindingFragment<FragmentWebdavBrowserBinding>(
             }
         }
 
-        // In-page back exits search first, then becomes "one level up"; only root hands back.
-        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner) {
-            if (model.searchActive.value) {
-                exitSearchMode()
-            } else if (!model.up()) {
-                isEnabled = false
-                requireActivity().onBackPressedDispatcher.onBackPressed()
-            }
-        }
+        // In-page back exits search first, then steps up one directory; registered on MainFragment's
+        // ChildBackHost so Playback/Queue sheet always takes priority and root never self-disables.
+        val backHost =
+            generateSequence(parentFragment) { it.parentFragment }
+                .filterIsInstance<org.oxycblt.auxio.ChildBackHost>()
+                .firstOrNull()
+        backHost?.setChildBackHandler(
+            owner = viewLifecycleOwner,
+            enabled = { model.searchActive.value || model.canGoUp },
+            onBack = {
+                if (model.searchActive.value) {
+                    exitSearchMode()
+                } else {
+                    model.up()
+                }
+            },
+        )
 
-        collectImmediately(model.path, ::updatePath)
+        collectImmediately(model.path) { path ->
+            updatePath(path)
+            backHost?.invalidateChildBack()
+        }
         collectImmediately(
             model.searchActive,
             model.searchQuery,
             model.searchScope,
-            ::updateSearchUi,
-        )
+        ) { active, query, scope ->
+            updateSearchUi(active, query, scope)
+            backHost?.invalidateChildBack()
+        }
         collectImmediately(model.deepSearchStatus, ::updateDeepSearchStatus)
         // The status text must be driven by the same snapshot as the list: ListAdapter applies
         // diffs asynchronously, so reading adapter.currentList here would see the previous
