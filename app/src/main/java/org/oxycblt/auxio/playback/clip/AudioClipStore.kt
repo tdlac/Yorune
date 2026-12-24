@@ -22,6 +22,7 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -92,7 +93,7 @@ class AudioClipStore @Inject constructor(@ApplicationContext private val context
         if (endMs - startMs < MIN_CLIP_DURATION_MS) return null
         val clip =
             AudioClip(
-                id = "clip_${System.currentTimeMillis()}",
+                id = uniqueId("clip_", _clips.value.map { it.id }.toSet()),
                 songUid = songUid,
                 albumUid = albumUid,
                 title = title.trim().ifEmpty { context.getString(R.string.lbl_untitled_clip) },
@@ -118,7 +119,11 @@ class AudioClipStore @Inject constructor(@ApplicationContext private val context
     fun createPlaylist(name: String): ClipPlaylist? {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return null
-        val created = ClipPlaylist(id = "cpl_${System.currentTimeMillis()}", name = trimmed)
+        val created =
+            ClipPlaylist(
+                id = uniqueId("cpl_", _playlists.value.map { it.id }.toSet()),
+                name = trimmed,
+            )
         _playlists.value = _playlists.value + created
         persist()
         return created
@@ -273,5 +278,9 @@ class AudioClipStore @Inject constructor(@ApplicationContext private val context
         const val DEFAULT_PLAYLIST_ID = "default_clips"
         const val MIN_CLIP_DURATION_MS = 10_000L
         private const val FILE_NAME = "audio_clips.json"
+
+        // 毫秒时间戳在同一毫秒内连续创建会碰撞；UUID + 去重保证实体 ID 唯一。
+        private fun uniqueId(prefix: String, existingIds: Set<String>): String =
+            generateSequence { "$prefix${UUID.randomUUID()}" }.first { it !in existingIds }
     }
 }

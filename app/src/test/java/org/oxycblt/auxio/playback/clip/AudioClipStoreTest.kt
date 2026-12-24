@@ -238,6 +238,19 @@ class AudioClipStoreTest {
     // --- 4. 更新/删除与空集边界 ---
 
     @Test
+    fun addClipAndCreatePlaylist_generateUniqueIdsForRapidConsecutiveCalls() {
+        val store = store()
+
+        val clips = List(10) { store.addClip("song-1", "album-1", "Clip $it", 0L, 20_000L)!! }
+        assertEquals(clips.size, clips.map { it.id }.toSet().size)
+        assertTrue(clips.all { it.id.startsWith("clip_") })
+
+        val playlists = List(10) { store.createPlaylist("Playlist $it")!! }
+        assertEquals(playlists.size, playlists.map { it.id }.toSet().size)
+        assertTrue(playlists.all { it.id.startsWith("cpl_") })
+    }
+
+    @Test
     fun deleteClip_removesOnlyTargetClearsActiveSessionAndPersists() {
         val store = store()
         val first = store.addClip("song-1", "album-1", "First", 0L, 12_000L)!!
