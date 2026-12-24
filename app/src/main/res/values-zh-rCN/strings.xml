@@ -1670,4 +1670,43 @@
     <string name="msg_playlist_discard">播放列表顺序尚未保存，是否放弃修改？</string>
     <string name="lbl_discard">放弃</string>
     <string name="desc_expand_fullscreen_lyrics">全屏歌词</string>
+
+    <!-- 沉浸歌词图片框与通话态 -->
+    <string name="lbl_cover_swipe_down">下滑或轻触关闭</string>
+    <string name="fmt_floating_lyrics_hex_color">#%06X</string>
+    <string name="lbl_lyric_frame_picker_title">图片框</string>
+    <string name="lbl_lyric_frame_picker_subtitle">选择封面或特典图片，调整比例与画面位置</string>
+    <string name="lbl_lyric_frame_section_style">展示样式</string>
+    <string name="lbl_lyric_frame_section_ratio">取景比例</string>
+    <string name="lbl_lyric_frame_cover">专辑封面</string>
+    <string name="lbl_lyric_frame_style_overlay">浮层</string>
+    <string name="lbl_lyric_frame_style_top_bottom">上下</string>
+    <string name="lbl_lyric_frame_style_phone_call">通话</string>
+    <string name="lbl_lyric_frame_ratio_screen">屏幕比例</string>
+    <string name="lbl_lyric_frame_ratio_4_3">4:3</string>
+    <string name="lbl_lyric_frame_ratio_1_1">1:1</string>
+    <string name="lbl_lyric_frame_ratio_original">原图比例</string>
+    <string name="lbl_lyric_frame_picker_empty">没有可用图片</string>
+    <string name="lbl_lyric_frame_reset">恢复默认</string>
+    <string name="lbl_lyric_frame_apply">应用样式</string>
+    <string name="lbl_lyric_frame_crop_title">调整取景</string>
+    <string name="lbl_lyric_frame_crop_confirm">确定</string>
+    <string name="lbl_lyric_frame_pick">图片框</string>
+    <string name="lbl_call_switch_to_voice">深夜语音</string>
+    <string name="lbl_call_switch_to_video">面对面视频</string>
+    <string name="lbl_call_voice_sub">深夜语音通话中</string>
+    <string name="lbl_call_hold">通话保持中 · 轻触继续</string>
+    <string name="lbl_call_quote_like">收藏台词</string>
+    <string name="lbl_call_hangup">挂断</string>
+    <string name="desc_call_hangup">挂断，返回播放面板</string>
+    <string name="lbl_call_more">更多</string>
+    <string name="lbl_call_bookmark">书签</string>
+    <string name="lbl_call_snapshot">剧照</string>
+    <string name="lbl_call_timer">定时</string>
+    <string name="msg_call_quote_saved">已收藏这句台词</string>
+    <string name="msg_call_quote_removed">已取消台词收藏</string>
+    <string name="msg_call_no_lyric_line">当前暂无可收藏台词</string>
+    <string name="fmt_call_bookmarked">已标记书签 %1$s</string>
+    <string name="msg_call_snapshot_saved">已保存此刻剧照到相册</string>
+    <string name="msg_call_snapshot_failed">剧照保存失败</string>
 </resources>
