@@ -40,7 +40,7 @@
             android:ellipsize="none"
             android:singleLine="true"
             android:scrollHorizontally="true"
-            android:textSize="12.8sp"
+            android:textSize="@dimen/token_text_body_sm"
             android:visibility="gone"
             tools:text="下一行完整歌词长句内容预告"
             tools:visibility="visible" />

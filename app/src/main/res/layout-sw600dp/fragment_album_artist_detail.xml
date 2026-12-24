@@ -262,7 +262,8 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:minHeight="@dimen/token_button_height"
-                    android:text="@string/lbl_circle_filter_clear" />
+                    android:text="@string/lbl_circle_filter_clear"
+                    android:textSize="@dimen/token_text_caption" />
             </LinearLayout>
 
             <FrameLayout

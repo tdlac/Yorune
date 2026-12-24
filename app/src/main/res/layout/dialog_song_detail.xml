@@ -772,20 +772,20 @@
                             android:layout_width="32dp"
                             android:layout_height="32dp"
                             android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/lbl_copy"
                             android:padding="6dp"
                             android:src="@drawable/ic_copy_24"
-                            app:tint="?attr/colorOutline"
-                            tools:ignore="ContentDescription" />
+                            app:tint="?attr/colorOutline" />
 
                         <ImageView
                             android:id="@+id/icon_expand_lyrics"
                             android:layout_width="32dp"
                             android:layout_height="32dp"
                             android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/desc_toggle_expand"
                             android:padding="4dp"
                             android:src="@drawable/drop_down_24"
-                            app:tint="?attr/colorOutline"
-                            tools:ignore="ContentDescription" />
+                            app:tint="?attr/colorOutline" />
                     </LinearLayout>
 
                     <TextView
@@ -856,20 +856,20 @@
                             android:layout_width="32dp"
                             android:layout_height="32dp"
                             android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/lbl_copy"
                             android:padding="6dp"
                             android:src="@drawable/ic_copy_24"
-                            app:tint="?attr/colorOutline"
-                            tools:ignore="ContentDescription" />
+                            app:tint="?attr/colorOutline" />
 
                         <ImageView
                             android:id="@+id/icon_expand_comment"
                             android:layout_width="32dp"
                             android:layout_height="32dp"
                             android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/desc_toggle_expand"
                             android:padding="4dp"
                             android:src="@drawable/drop_down_24"
-                            app:tint="?attr/colorOutline"
-                            tools:ignore="ContentDescription" />
+                            app:tint="?attr/colorOutline" />
                     </LinearLayout>
 
                     <TextView
@@ -940,20 +940,20 @@
                             android:layout_width="32dp"
                             android:layout_height="32dp"
                             android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/lbl_copy"
                             android:padding="6dp"
                             android:src="@drawable/ic_copy_24"
-                            app:tint="?attr/colorOutline"
-                            tools:ignore="ContentDescription" />
+                            app:tint="?attr/colorOutline" />
 
                         <ImageView
                             android:id="@+id/icon_expand_description"
                             android:layout_width="32dp"
                             android:layout_height="32dp"
                             android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/desc_toggle_expand"
                             android:padding="4dp"
                             android:src="@drawable/drop_down_24"
-                            app:tint="?attr/colorOutline"
-                            tools:ignore="ContentDescription" />
+                            app:tint="?attr/colorOutline" />
                     </LinearLayout>
 
                     <TextView
@@ -1024,20 +1024,20 @@
                             android:layout_width="32dp"
                             android:layout_height="32dp"
                             android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/lbl_copy"
                             android:padding="6dp"
                             android:src="@drawable/ic_copy_24"
-                            app:tint="?attr/colorOutline"
-                            tools:ignore="ContentDescription" />
+                            app:tint="?attr/colorOutline" />
 
                         <ImageView
                             android:id="@+id/icon_expand_summary"
                             android:layout_width="32dp"
                             android:layout_height="32dp"
                             android:background="?attr/selectableItemBackgroundBorderless"
+                            android:contentDescription="@string/desc_toggle_expand"
                             android:padding="4dp"
                             android:src="@drawable/drop_down_24"
-                            app:tint="?attr/colorOutline"
-                            tools:ignore="ContentDescription" />
+                            app:tint="?attr/colorOutline" />
                     </LinearLayout>
 
                     <TextView
