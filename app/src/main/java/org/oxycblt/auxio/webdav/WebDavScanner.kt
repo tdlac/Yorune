@@ -331,13 +331,15 @@ class WebDavScanner(
                 kotlinx.coroutines.coroutineScope {
                     repeat(SCAN_CONCURRENCY) {
                         launch {
-                            while (isActive && !dirQueue.isTruncated) {
-                                val currentDir = dirQueue.poll() ?: break
-                                val cleanDir = currentDir.trimEnd('/')
-                                if (!visited.add(cleanDir)) {
-                                    dirQueue.finishWork()
-                                    continue
-                                }
+                            try {
+                                while (isActive && !dirQueue.isTruncated) {
+                                    val currentDir = dirQueue.poll() ?: break
+                                    val cleanDir = currentDir.trimEnd('/')
+                                    if (!visited.add(cleanDir)) {
+                                        dirQueue.finishWork()
+                                        continue
+                                    }
+                                    try {
 
                                 val req =
                                     Request.Builder()
@@ -754,11 +756,16 @@ class WebDavScanner(
                                     orphanDirExtras[cleanDir] = totalExtras
                                 }
 
-                                val currentScanned = dirQueue.currentScannedDirs
-                                val currentResultsSize = results.size
-                                dirQueue.finishWork()
-
-                                onProgress(currentScanned, currentResultsSize)
+                                    val currentScanned = dirQueue.currentScannedDirs
+                                    val currentResultsSize = results.size
+                                    onProgress(currentScanned, currentResultsSize)
+                                    } finally {
+                                        dirQueue.finishWork()
+                                    }
+                                }
+                            } catch (t: Throwable) {
+                                dirQueue.close()
+                                throw t
                             }
                         }
                     }

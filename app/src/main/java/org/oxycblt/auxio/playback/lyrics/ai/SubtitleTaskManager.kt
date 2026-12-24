@@ -231,7 +231,9 @@ constructor(
                         )
                 } finally {
                     downloadedTemp?.delete()
-                    activeJob = null
+                    if (activeJob === coroutineContext[Job]) {
+                        activeJob = null
+                    }
                 }
             }
     }
@@ -279,7 +281,9 @@ constructor(
                             errorMessage = e.message ?: e.javaClass.simpleName,
                         )
                 } finally {
-                    activeJob = null
+                    if (activeJob === coroutineContext[Job]) {
+                        activeJob = null
+                    }
                 }
             }
     }

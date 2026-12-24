@@ -264,7 +264,7 @@ class WebDavDataSource(
         val isCloud139 = Cloud139Url.isCloud139Url(originalUrl)
         val isQuark = QuarkUrl.isQuarkUrl(originalUrl)
 
-        val credentials: String?
+        var credentials: String?
         var targetUrl: String
         var extraHeaders: Map<String, String> = emptyMap()
 
@@ -396,15 +396,25 @@ class WebDavDataSource(
                 }
 
             if (resolvedUrl != null && resolvedUrl != originalUrl) {
-                timber.log.Timber.i("WebDavDataSource: 404 resolved to $resolvedUrl, retrying")
+                val resolvedCredentials =
+                    resolveSafeCredentialsForUrl(
+                        targetUrl = resolvedUrl,
+                        originalUrl = originalUrl,
+                        currentCredentials = credentials,
+                        settings = webDavSettings ?: globalSettings,
+                    )
+                timber.log.Timber.i(
+                    "WebDavDataSource: 404 resolved to $resolvedUrl (authPreserved=${resolvedCredentials != null}), retrying"
+                )
                 response.close()
                 this.response = null
 
-                val retryRequest = buildStreamRequest(resolvedUrl, credentials, dataSpec)
+                val retryRequest = buildStreamRequest(resolvedUrl, resolvedCredentials, dataSpec)
                 val retryResp =
                     runCatching { callFactory.newCall(retryRequest).execute() }.getOrNull()
                 if (retryResp != null) {
                     targetUrl = resolvedUrl
+                    credentials = resolvedCredentials
                     response = retryResp
                     this.response = retryResp
                     responseCode = retryResp.code
@@ -637,8 +647,19 @@ class WebDavDataSource(
                         else C.LENGTH_UNSET.toLong()
                     )
                     .build()
+            val reconnectCreds =
+                if (directIsCloud139 || directIsQuark) {
+                    null
+                } else {
+                    resolveSafeCredentialsForUrl(
+                        targetUrl = refreshedUrl,
+                        originalUrl = origUrl,
+                        currentCredentials = directCredentials,
+                        settings = webDavSettings ?: globalSettings,
+                    )
+                }
             val retryReq =
-                buildStreamRequest(refreshedUrl, directCredentials, resumeSpec, headers)
+                buildStreamRequest(refreshedUrl, reconnectCreds, resumeSpec, headers)
             val retryResp = callFactory.newCall(retryReq).execute()
             val code = retryResp.code
             if (!retryResp.isSuccessful) {
@@ -821,12 +842,36 @@ class WebDavDataSource(
                 .build()
         }
 
+        fun isSameOriginUrl(urlA: String, urlB: String): Boolean {
+            val httpA = urlA.trim().toHttpUrlOrNull() ?: return false
+            val httpB = urlB.trim().toHttpUrlOrNull() ?: return false
+            return httpA.scheme.equals(httpB.scheme, ignoreCase = true) &&
+                httpA.host.equals(httpB.host, ignoreCase = true) &&
+                httpA.port == httpB.port
+        }
+
         fun isSameWebDavOrigin(targetUrl: String, settings: WebDavSettings?): Boolean {
             val targetHttp = targetUrl.toHttpUrlOrNull() ?: return false
             val serverHttp = settings?.serverUrl?.trim()?.toHttpUrlOrNull() ?: return false
             return targetHttp.scheme.equals(serverHttp.scheme, ignoreCase = true) &&
                 targetHttp.host.equals(serverHttp.host, ignoreCase = true) &&
                 targetHttp.port == serverHttp.port
+        }
+
+        /**
+         * 二次同源凭据守卫（CWE-522）：404 直链解析与断流重连前，若目标地址与原地址或已配置
+         * WebDAV 服务不同源，立即剥离 Basic Auth 凭据，防止向第三方主机外泄账号密码。
+         */
+        internal fun resolveSafeCredentialsForUrl(
+            targetUrl: String,
+            originalUrl: String,
+            currentCredentials: String?,
+            settings: WebDavSettings?,
+        ): String? {
+            if (currentCredentials == null) return null
+            if (!isSameOriginUrl(targetUrl, originalUrl)) return null
+            if (settings != null && !isSameWebDavOrigin(targetUrl, settings)) return null
+            return currentCredentials
         }
 
         fun resetConnections() {

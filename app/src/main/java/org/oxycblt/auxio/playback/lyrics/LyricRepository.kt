@@ -317,12 +317,14 @@ internal constructor(
                     ?: return@withContext null
 
             val uriString = song.uri.toString()
+            val rootUri =
+                org.oxycblt.auxio.webdav.zip.ZipUrl.extractRootArchiveUrl(uriString) ?: uriString
             val isRemote =
-                Cloud139Url.isCloud139Url(uriString) ||
-                    QuarkUrl.isQuarkUrl(uriString) ||
-                    SmbUrl.isSmbUrl(uriString) ||
-                    uriString.startsWith("http://", ignoreCase = true) ||
-                    uriString.startsWith("https://", ignoreCase = true)
+                Cloud139Url.isCloud139Url(rootUri) ||
+                    QuarkUrl.isQuarkUrl(rootUri) ||
+                    SmbUrl.isSmbUrl(rootUri) ||
+                    rootUri.startsWith("http://", ignoreCase = true) ||
+                    rootUri.startsWith("https://", ignoreCase = true)
             if (isRemote && store != null && store.readSourceRaw(song) == null) {
                 val srtText = lyricToSrtText(candidate.lyric)
                 if (srtText.isNotBlank()) {

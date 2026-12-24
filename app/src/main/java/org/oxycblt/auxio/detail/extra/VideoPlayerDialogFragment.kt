@@ -453,10 +453,11 @@ class VideoPlayerDialogFragment : DialogFragment() {
             val idx = position + offset
             if (idx in items.indices) {
                 val raw = items[idx].uri.toString()
-                if (Cloud139Url.isCloud139Url(raw)) {
-                    cloudUrls.add(raw)
-                } else if (org.oxycblt.auxio.webdav.quark.QuarkUrl.isQuarkUrl(raw)) {
-                    quarkUrls.add(raw)
+                val target = org.oxycblt.auxio.webdav.zip.ZipUrl.extractRootArchiveUrl(raw) ?: raw
+                if (Cloud139Url.isCloud139Url(target)) {
+                    if (target !in cloudUrls) cloudUrls.add(target)
+                } else if (org.oxycblt.auxio.webdav.quark.QuarkUrl.isQuarkUrl(target)) {
+                    if (target !in quarkUrls) quarkUrls.add(target)
                 }
             }
         }

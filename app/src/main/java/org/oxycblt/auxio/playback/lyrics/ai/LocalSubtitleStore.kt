@@ -33,6 +33,7 @@ import org.oxycblt.auxio.playback.lyrics.parseLyricBody
 import org.oxycblt.auxio.webdav.cloud139.Cloud139Url
 import org.oxycblt.auxio.webdav.quark.QuarkUrl
 import org.oxycblt.auxio.webdav.smb.SmbUrl
+import org.oxycblt.auxio.webdav.zip.ZipUrl
 import org.oxycblt.musikr.Song
 import timber.log.Timber as L
 
@@ -77,22 +78,34 @@ class LocalSubtitleStore @Inject constructor(@ApplicationContext context: Contex
     fun stableKey(song: Song): String {
         val uriStr = song.uri.toString()
         val raw =
-            when {
-                Cloud139Url.isCloud139Url(uriStr) ->
-                    "cloud139|${Cloud139Url.extractRelativePath(uriStr).trim('/')}"
-                QuarkUrl.isQuarkUrl(uriStr) ->
-                    "quark|${QuarkUrl.extractRelativePath(uriStr).trim('/')}"
-                SmbUrl.isSmbUrl(uriStr) ->
-                    "smb|${SmbUrl.extractShare(uriStr).orEmpty()}|${SmbUrl.extractRelativePath(uriStr).trim('/')}"
-                uriStr.startsWith("http://", ignoreCase = true) ||
-                    uriStr.startsWith("https://", ignoreCase = true) ->
-                    "http|${uriStr.substringBefore('?')}"
-                song.uri.scheme == "file" && !song.uri.path.isNullOrBlank() ->
-                    "local|${song.uri.path}"
-                else -> "uri|$uriStr"
+            if (ZipUrl.isZipUrl(uriStr)) {
+                val rootArchive = ZipUrl.extractRootArchiveUrl(uriStr)
+                val nestedPath = ZipUrl.extractFullNestedPath(uriStr)?.trim('/').orEmpty()
+                if (!rootArchive.isNullOrBlank() && nestedPath.isNotEmpty()) {
+                    "zip|${stableRawUriKey(rootArchive, null, null)}|$nestedPath"
+                } else {
+                    "uri|$uriStr"
+                }
+            } else {
+                stableRawUriKey(uriStr, song.uri.scheme, song.uri.path)
             }
         return sha256Hex(raw).take(32)
     }
+
+    private fun stableRawUriKey(uriStr: String, scheme: String?, path: String?): String =
+        when {
+            Cloud139Url.isCloud139Url(uriStr) ->
+                "cloud139|${Cloud139Url.extractRelativePath(uriStr).trim('/')}"
+            QuarkUrl.isQuarkUrl(uriStr) ->
+                "quark|${QuarkUrl.extractRelativePath(uriStr).trim('/')}"
+            SmbUrl.isSmbUrl(uriStr) ->
+                "smb|${SmbUrl.extractShare(uriStr).orEmpty()}|${SmbUrl.extractRelativePath(uriStr).trim('/')}"
+            uriStr.startsWith("http://", ignoreCase = true) ||
+                uriStr.startsWith("https://", ignoreCase = true) ->
+                "http|${uriStr.substringBefore('?')}"
+            scheme == "file" && !path.isNullOrBlank() -> "local|$path"
+            else -> "uri|$uriStr"
+        }
 
     fun getMeta(song: Song): LocalSubtitleMeta? {
         val dir = songDir(stableKey(song))
@@ -192,7 +205,8 @@ class LocalSubtitleStore @Inject constructor(@ApplicationContext context: Contex
         sourceKind: String,
         sourceLang: String = "ja",
     ) {
-        val normExt = ext.lowercase().trimStart('.').ifBlank { "srt" }
+        val rawExt = ext.lowercase().trimStart('.')
+        val normExt = if (rawExt in SUPPORTED_EXTS) rawExt else "srt"
         val dir = songDir(stableKey(song))
         synchronized(lock) {
             if (!dir.exists()) dir.mkdirs()

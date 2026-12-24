@@ -125,7 +125,6 @@ class ExoPlaybackStateHolder(
     private var currentLyric: Lyric = Lyric()
     private var currentSongUid: org.oxycblt.musikr.Music.UID? = null
     private var loadedLyricSongUid: org.oxycblt.musikr.Music.UID? = null
-    private var lastLoggedLyricLine: LyricLine? = null
 
     /**
      * Listening statistics are accrued here, not in the UI: the 100ms position flow in
@@ -885,7 +884,6 @@ class ExoPlaybackStateHolder(
             currentSongUid = null
             loadedLyricSongUid = null
             currentLyric = Lyric()
-            lastLoggedLyricLine = null
             _currentLyricLine.value = null
             lyricRepository.clearCurrentLyric()
             return
@@ -902,7 +900,6 @@ class ExoPlaybackStateHolder(
         fetchLyricJob?.cancel()
         prefetchLyricJob?.cancel()
         currentLyric = Lyric()
-        lastLoggedLyricLine = null
         _currentLyricLine.value = null
         org.oxycblt.auxio.playback.PlaybackHistoryManager.recordSong(context, requestedUid)
 
@@ -1017,16 +1014,6 @@ class ExoPlaybackStateHolder(
         if (force || currentLine != _currentLyricLine.value) {
             _currentLyricLine.value = currentLine
             lyricRepository.updateCurrentLine(currentLine, nextLine)
-            if (currentLine != null && currentLine != lastLoggedLyricLine) {
-                lastLoggedLyricLine = currentLine
-                val min = currentLine.timeMs / 60000
-                val sec = (currentLine.timeMs % 60000) / 1000
-                val ms = currentLine.timeMs % 1000
-                android.util.Log.d(
-                    "LyricEngine",
-                    String.format("[%02d:%02d.%03d] %s", min, sec, ms, currentLine.text),
-                )
-            }
         }
     }
 
@@ -1075,13 +1062,12 @@ class ExoPlaybackStateHolder(
 
     override fun onPlayerError(error: PlaybackException) {
         L.e("Player error occurred")
-        L.e(error.stackTraceToString())
+        L.e(redactUriUserInfo(error.stackTraceToString()))
 
         if (isNetworkError(error)) {
             android.util.Log.e(
                 "WebDavStream",
-                "Error loading stream from AList: ${error.message}",
-                error,
+                "Error loading stream: ${redactUriUserInfo(error.message.orEmpty())}",
             )
             WebDavDataSource.resetConnections()
             player.pause()
@@ -1420,5 +1406,10 @@ class ExoPlaybackStateHolder(
 
         /** How often work-level resume points are written while playing, in seconds. */
         const val PROGRESS_SAVE_SECONDS = 15L
+
+        private val URI_USERINFO_REGEX = Regex("(?i)(https?|davs?|smb)://[^/@\\s]+@")
+
+        private fun redactUriUserInfo(text: String): String =
+            text.replace(URI_USERINFO_REGEX, "$1://***@")
     }
 }

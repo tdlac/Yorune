@@ -390,10 +390,18 @@ constructor(
         fun fileNameFor(url: String): String {
             val validUrl = normalizeRemoteUrl(url) ?: url
             val key = md5(validUrl)
-            val ext =
-                validUrl.substringBefore('?').substringAfterLast('.', "jpg").take(4).lowercase()
+            val rawExt =
+                validUrl
+                    .substringBefore('?')
+                    .substringAfterLast('/')
+                    .substringAfterLast('.', "")
+                    .lowercase()
+                    .take(4)
+            val ext = if (rawExt.matches(SAFE_COVER_EXT_REGEX)) rawExt else "jpg"
             return "$key.$ext"
         }
+
+        private val SAFE_COVER_EXT_REGEX = Regex("^[a-z0-9]{1,4}$")
 
         private fun md5(input: String): String {
             val md = MessageDigest.getInstance("MD5")

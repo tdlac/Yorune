@@ -109,9 +109,9 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/abc_action_bar_up_description"
             android:src="@drawable/ic_back_24"
-            app:tint="@android:color/white"
-            tools:ignore="ContentDescription" />
+            app:tint="@android:color/white" />
 
         <TextView
             android:id="@+id/image_viewer_title"

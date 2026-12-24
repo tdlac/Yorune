@@ -275,8 +275,18 @@ internal constructor(
     fun invalidateFolderPath(path: String) {
         ensureDirCacheLoaded()
         val normalized = QuarkUrl.normalizeRootPath(path)
-        val removed = dirPathToIdCache.remove(normalized)
-        val removedLower = dirPathLowerToIdCache.remove(normalized.lowercase(Locale.ROOT))
+        val lower = normalized.lowercase(Locale.ROOT)
+        var removed = dirPathToIdCache.remove(normalized)
+        val removedLower = dirPathLowerToIdCache.remove(lower)
+        if (removed == null && removedLower != null) {
+            dirPathToIdCache.keys
+                .filter { it.lowercase(Locale.ROOT) == lower }
+                .forEach { k ->
+                    if (dirPathToIdCache.remove(k) != null && removed == null) {
+                        removed = removedLower
+                    }
+                }
+        }
         if (removed != null || removedLower != null) {
             scheduleDirCacheSave()
         }

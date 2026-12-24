@@ -460,13 +460,19 @@ constructor(
                                     .mapNotNull {
                                         (it as? org.oxycblt.auxio.webdav.WebDavCover)?.url
                                     }
+                                    .distinct()
+                                    .filterNot { webDavCoverCache.hasCachedCover(it) }
+                                    .map {
+                                        org.oxycblt.auxio.webdav.zip.ZipUrl.extractRootArchiveUrl(
+                                            it
+                                        ) ?: it
+                                    }
                                     .filter {
                                         org.oxycblt.auxio.webdav.cloud139.Cloud139Url.isCloud139Url(
                                             it
                                         )
                                     }
                                     .distinct()
-                                    .filterNot { webDavCoverCache.hasCachedCover(it) }
                                     .take(60)
                                     .toList()
                             if (uncachedCloudCovers.isNotEmpty()) {
@@ -484,11 +490,17 @@ constructor(
                                     .mapNotNull {
                                         (it as? org.oxycblt.auxio.webdav.WebDavCover)?.url
                                     }
+                                    .distinct()
+                                    .filterNot { webDavCoverCache.hasCachedCover(it) }
+                                    .map {
+                                        org.oxycblt.auxio.webdav.zip.ZipUrl.extractRootArchiveUrl(
+                                            it
+                                        ) ?: it
+                                    }
                                     .filter {
                                         org.oxycblt.auxio.webdav.quark.QuarkUrl.isQuarkUrl(it)
                                     }
                                     .distinct()
-                                    .filterNot { webDavCoverCache.hasCachedCover(it) }
                                     .take(60)
                                     .toList()
                             if (uncachedQuarkCovers.isNotEmpty()) {

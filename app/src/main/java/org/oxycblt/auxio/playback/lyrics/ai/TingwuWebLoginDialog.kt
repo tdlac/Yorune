@@ -286,6 +286,7 @@ object TingwuWebLoginDialog {
                 onCancelled()
                 return true
             }
+            clearWebViewCookies()
             Toast.makeText(context, "通义听悟登录成功（每日自动领免费转写额度）", Toast.LENGTH_SHORT).show()
             cleanup(dialogRef)
             onLoginSuccess()

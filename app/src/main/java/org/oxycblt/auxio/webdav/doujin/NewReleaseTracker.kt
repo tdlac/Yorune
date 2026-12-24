@@ -224,6 +224,37 @@ internal fun resolveFreshCreatorWorks(
 }
 
 /**
+ * 将长耗时网络检查得到的 [checkedUpdates] 合并进当前最新关注列表 [latestCreators]：
+ * - 已被取消关注的创作者不会复活；
+ * - 检查期间新加入的创作者保持不变；
+ * - 仍在关注的创作者合并其已知作品 ID 与最新检查时间戳。
+ */
+internal fun mergeCheckedCreators(
+    latestCreators: List<TrackedCreator>,
+    checkedUpdates: List<TrackedCreator>,
+): List<TrackedCreator> {
+    if (latestCreators.isEmpty() || checkedUpdates.isEmpty()) return latestCreators
+    val updateById = checkedUpdates.associateBy { it.id }
+    return latestCreators.map { existing ->
+        val fresh = updateById[existing.id] ?: return@map existing
+        existing.copy(
+            knownWorkIds = (existing.knownWorkIds + fresh.knownWorkIds).take(400).toSet(),
+            lastCheckedMs = maxOf(existing.lastCheckedMs, fresh.lastCheckedMs),
+        )
+    }
+}
+
+/** 仅保留仍处于关注列表中的创作者对应的新作条目。 */
+internal fun filterActiveDiscovered(
+    activeCreators: List<TrackedCreator>,
+    discovered: List<NewReleaseItem>,
+): List<NewReleaseItem> {
+    if (discovered.isEmpty()) return emptyList()
+    val activeKeys = activeCreators.mapTo(HashSet()) { it.kind to it.name }
+    return discovered.filter { (it.creatorKind to it.creatorName) in activeKeys }
+}
+
+/**
  * Tracks followed Voice Actors (CVs) and Circles and periodically polls DLsite's public
  * search pages for newly released audio works, notifying the user locally.
  */
@@ -404,17 +435,33 @@ constructor(
                 }
             }
 
-            val mergedReleases =
-                (discovered + _state.value.releases)
-                    .distinctBy { it.productId }
-                    .take(MAX_STORED_RELEASES)
-            commit(_state.value.copy(creators = updatedCreators, releases = mergedReleases))
+            val activeDiscovered = commitCheckedResult(updatedCreators, discovered)
 
-            if (notify && discovered.isNotEmpty() && shouldNotifyNow(_state.value.allowLateNight)) {
-                postNewReleaseNotification(discovered)
+            if (notify && activeDiscovered.isNotEmpty() && shouldNotifyNow(_state.value.allowLateNight)) {
+                postNewReleaseNotification(activeDiscovered)
             }
-            discovered.size
+            activeDiscovered.size
         }
+
+    /**
+     * 合并长耗时网络抓取结果到最新状态：若用户在抓取期间取消了某位 CV/社团/系列的关注，
+     * 绝不把旧快照中的已取消项写回，也不会丢弃期间新关注的创作者。
+     */
+    @Synchronized
+    private fun commitCheckedResult(
+        checkedUpdates: List<TrackedCreator>,
+        discovered: List<NewReleaseItem>,
+    ): List<NewReleaseItem> {
+        val latest = _state.value
+        val mergedCreators = mergeCheckedCreators(latest.creators, checkedUpdates)
+        val activeDiscovered = filterActiveDiscovered(mergedCreators, discovered)
+        val mergedReleases =
+            (activeDiscovered + latest.releases)
+                .distinctBy { it.productId }
+                .take(MAX_STORED_RELEASES)
+        commit(latest.copy(creators = mergedCreators, releases = mergedReleases))
+        return activeDiscovered
+    }
 
     /** 追更系列：复用 [SeriesRosterCache] 按 `series_id` 精确查最新作品，同时更新共享缓存。 */
     private suspend fun fetchSeriesWorks(creator: TrackedCreator): List<TrackedWorkEntry>? {

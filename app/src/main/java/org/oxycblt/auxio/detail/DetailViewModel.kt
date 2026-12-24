@@ -537,20 +537,28 @@ constructor(
                     ?.distinct()
                     ?.toList()
                     .orEmpty()
-            val cloudSongUrls =
+            val unwrappedSongUrls =
                 songUrls
+                    .map { org.oxycblt.auxio.webdav.zip.ZipUrl.extractRootArchiveUrl(it) ?: it }
+                    .distinct()
+            val unwrappedExtraUrls =
+                extraUrls
+                    .map { org.oxycblt.auxio.webdav.zip.ZipUrl.extractRootArchiveUrl(it) ?: it }
+                    .distinct()
+            val cloudSongUrls =
+                unwrappedSongUrls
                     .filter { org.oxycblt.auxio.webdav.cloud139.Cloud139Url.isCloud139Url(it) }
                     .take(16)
             val cloudExtraUrls =
-                extraUrls
+                unwrappedExtraUrls
                     .filter { org.oxycblt.auxio.webdav.cloud139.Cloud139Url.isCloud139Url(it) }
                     .take(16)
             val quarkSongUrls =
-                songUrls
+                unwrappedSongUrls
                     .filter { org.oxycblt.auxio.webdav.quark.QuarkUrl.isQuarkUrl(it) }
                     .take(16)
             val quarkExtraUrls =
-                extraUrls
+                unwrappedExtraUrls
                     .filter { org.oxycblt.auxio.webdav.quark.QuarkUrl.isQuarkUrl(it) }
                     .take(16)
             // 切换专辑时立即取消上一张专辑未完成的直链预取，防止快速连点多张专辑触发云盘 QPS 限流

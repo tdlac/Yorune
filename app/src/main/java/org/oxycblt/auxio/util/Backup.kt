@@ -515,12 +515,15 @@ object Backup {
         return applied
     }
 
+    private fun isSecretKey(key: String): Boolean =
+        SECRET_KEY_PARTS.any { key.lowercase(Locale.US).contains(it) }
+
     /**
      * Preferences are heterogeneous and typed on the way back in, so every value carries the class
      * it was read as. An untagged number would come back as a Long and break a later getInt.
      */
     private fun tagged(key: String, value: Any?): String {
-        if (SECRET_KEY_PARTS.any { key.lowercase(Locale.US).contains(it) }) return "[\"R\",null]"
+        if (isSecretKey(key)) return "[\"R\",null]"
         return when (value) {
             is Boolean -> "[\"B\",${if (value) "true" else "false"}]"
             is Int -> "[\"I\",\"$value\"]"
@@ -543,8 +546,8 @@ object Backup {
         var applied = 0
         for ((rawKey, rawValue) in values) {
             val key = rawKey.toString()
-            // 跟着设备走的设置不导入：平板上要保留自己那台的封面目录版本。
-            if (key in DEVICE_LOCAL_KEYS) continue
+            // 跟着设备走的设置与敏感凭据键均不导入：防止篡改备份包向设备注入凭据（CWE-522）。
+            if (key in DEVICE_LOCAL_KEYS || isSecretKey(key)) continue
             val taggedValue = rawValue as? List<*> ?: continue
             val payload = taggedValue.getOrNull(1)
             when (taggedValue.getOrNull(0)) {

@@ -570,9 +570,11 @@ internal constructor(
                     files
                         .asSequence()
                         .mapNotNull { it.coverUrl }
-                        .filter { Cloud139Url.isCloud139Url(it) }
                         .distinct()
                         .filterNot { webDavCoverCache.hasCachedCover(it) }
+                        .map { ZipUrl.extractRootArchiveUrl(it) ?: it }
+                        .filter { Cloud139Url.isCloud139Url(it) }
+                        .distinct()
                         .take(POST_SYNC_COVER_PREFETCH_LIMIT)
                         .toList()
                 if (uncachedCloudCovers.isNotEmpty()) {
@@ -584,9 +586,11 @@ internal constructor(
                     files
                         .asSequence()
                         .mapNotNull { it.coverUrl }
-                        .filter { QuarkUrl.isQuarkUrl(it) }
                         .distinct()
                         .filterNot { webDavCoverCache.hasCachedCover(it) }
+                        .map { ZipUrl.extractRootArchiveUrl(it) ?: it }
+                        .filter { QuarkUrl.isQuarkUrl(it) }
+                        .distinct()
                         .take(POST_SYNC_COVER_PREFETCH_LIMIT)
                         .toList()
                 if (uncachedQuarkCovers.isNotEmpty()) {
