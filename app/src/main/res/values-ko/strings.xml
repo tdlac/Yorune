@@ -43,12 +43,9 @@
     <string name="lbl_about">정보</string>
     <string name="lbl_version">버전</string>
     <string name="lbl_code">소스 코드</string>
-    <string name="lbl_licenses">라이선스</string>
-    <string name="lbl_author_name">Alexander Capehart</string>
     <string name="lbl_library_counts">라이브러리 통계</string>
     <!-- Settings namespace | Settings-related labels -->
     <string name="set_root_title">설정</string>
-    <string name="set_ui">모양과 느낌</string>
     <string name="set_theme">테마</string>
     <string name="set_theme_auto">자동</string>
     <string name="set_theme_day">라이트 테마</string>
@@ -56,11 +53,7 @@
     <string name="set_accent">배색</string>
     <string name="set_black_mode">검정 테마</string>
     <string name="set_black_mode_desc">다크 테마에 검정색 사용</string>
-    <string name="set_display">화면</string>
     <string name="set_lib_tabs">라이브러리 탭</string>
-    <string name="set_lib_tabs_desc">라이브러리 탭 순서 및 표시할 탭 변경</string>
-    <string name="set_round_mode">둥근 UI 모드</string>
-    <string name="set_round_mode_desc">앨범 커버를 포함한 기타 UI의 가장자리를 둥글게 표시합니다.</string>
     <string name="set_audio">소리</string>
     <string name="set_headset_autoplay">헤드셋 자동 재생</string>
     <string name="set_headset_autoplay_desc">헤드셋을 연결하면 항상 자동으로 음악 재생 (기기에 따라 작동하지 않을 수 있음)</string>
@@ -69,18 +62,14 @@
     <string name="set_replay_gain_mode_album">앨범 선호</string>
     <string name="set_replay_gain_mode_dynamic">앨범 재생 중인 경우 앨범 선호</string>
     <string name="set_pre_amp">ReplayGain 프리앰프</string>
-    <string name="set_pre_amp_desc">재생 중에 프리앰프를 적용하여 조정</string>
     <string name="set_pre_amp_with">태그로 조정</string>
     <string name="set_pre_amp_without">태그 없이 조정</string>
     <string name="set_pre_amp_warning">주의: 프리앰프를 높게 설정하면 일부 오디오 트랙이 왜곡될 수 있습니다.</string>
-    <string name="set_personalize">개인화</string>
     <string name="set_play_in_list_with">라이브러리에서 재생할 때</string>
     <string name="set_keep_shuffle">무작위 재생 기억</string>
     <string name="set_keep_shuffle_desc">새로운 곡을 재생할 때 무작위 재생 모드 유지</string>
     <string name="set_rewind_prev">이전 곡으로 가기 전에 되감기</string>
-    <string name="set_rewind_prev_desc">이전 곡으로 건너뛰기 전에 먼저 현재 트랙을 되감기</string>
     <string name="set_repeat_pause">반복 재생 시 일시 중지</string>
-    <string name="set_repeat_pause_desc">곡이 반복 재생될 때 일시 중지</string>
     <string name="set_content">내용</string>
     <string name="set_reindex">음악 새로고침</string>
     <string name="set_reindex_desc">캐시된 태그를 사용하여 음악 라이브러리를 다시 불러옵니다.</string>
@@ -154,7 +143,6 @@
     <string name="lbl_bitrate">전송 속도</string>
     <string name="lbl_size">크기</string>
     <string name="lbl_shuffle_shortcut_long">모두 무작위 재생</string>
-    <string name="desc_exit">재생 중지</string>
     <string name="cdc_ogg">Ogg 오디오</string>
     <string name="fmt_sample_rate">%d Hz</string>
     <string name="lbl_mix">DJ믹스</string>
@@ -166,7 +154,6 @@
     <string name="set_play_song_none">표시된 항목에서 재생</string>
     <string name="lng_indexing">음악 라이브러리 불러오는 중…</string>
     <string name="set_locations">음악 폴더</string>
-    <string name="set_locations_desc">음악을 불러오는 위치 관리</string>
     <string name="set_separators">다중 값 구분 기호</string>
     <string name="set_separators_desc">태그 값이 여러 개일 때 태그를 구분할 기호를 설정합니다.</string>
     <string name="set_separators_comma">콤마 (,)</string>
@@ -216,9 +203,7 @@
     <string name="set_play_in_parent_with">항목 세부 정보에서 재생할 때</string>
     <string name="lng_observing">음악 라이브러리 변경 사항 모니터링 중…</string>
     <string name="set_action_mode_next">다음 곡으로 건너뛰기</string>
-    <string name="set_exclude_non_music_desc">팟캐스트 등 음악이 아닌 오디오 파일 무시</string>
     <string name="set_hide_collaborators">공동 작업자 숨기기</string>
-    <string name="set_hide_collaborators_desc">앨범에 등장하는 아티스트만 표시 (자세히 태그된 라이브러리에 최적화)</string>
     <string name="set_rescan">음악 재탐색</string>
     <plurals name="fmt_artist_count">
         <item quantity="other">%d 아티스트</item>
@@ -226,19 +211,16 @@
     <string name="set_rescan_desc">태그 캐시를 지우고 음악 라이브러리를 처음부터 다시 생성합니다. 느리지만 더 완벽한 방식입니다.</string>
     <string name="fmt_selected">%d 선택됨</string>
     <string name="lbl_reset">재설정</string>
-    <string name="lbl_wiki">위키</string>
     <string name="set_play_song_from_genre">장르에서 재생</string>
     <string name="fmt_list">%1$s, %2$s</string>
     <string name="set_replay_gain">ReplayGain 볼륨 조정</string>
     <string name="set_audio_desc">사운드 및 재생 동작 구성</string>
     <string name="set_playback">재생</string>
-    <string name="set_ui_desc">앱 테마 및 색상 변경</string>
     <string name="set_music">음악</string>
     <string name="set_library">라이브러리</string>
     <string name="set_images">이미지</string>
     <string name="set_content_desc">음악 및 이미지 불러오기 방식 설정</string>
     <string name="set_behavior">동작</string>
-    <string name="set_personalize_desc">UI 제어 및 동작 사용자 정의</string>
     <string name="lbl_sort_dsc">내림차순</string>
     <string name="lbl_playlist">재생 목록</string>
     <string name="lbl_playlists">재생 목록</string>
@@ -265,10 +247,7 @@
     <string name="fmt_editing">%s 편집 중</string>
     <string name="lbl_song">노래</string>
     <string name="lbl_parent_detail">보기</string>
-    <string name="set_square_covers">정사각형 앨범 커버 강제</string>
-    <string name="set_square_covers_desc">모든 앨범 커버를 가로세로 1:1 비율로 자릅니다.</string>
     <string name="set_play_song_by_itself">노래 따로 재생</string>
-    <string name="lbl_sort_direction">방향</string>
     <string name="lbl_sort_mode">정렬 기준</string>
     <string name="desc_selection_image">선택 이미지</string>
     <string name="lbl_selection">선택</string>
@@ -281,11 +260,7 @@
     <string name="lbl_demos">데모</string>
     <string name="lbl_empty_playlist">빈 재생 목록</string>
     <string name="lbl_imported_playlist">재생 목록을 가져왔습니다.</string>
-    <string name="lbl_author">개발자</string>
     <string name="lbl_import_playlist">재생 목록 가져오기</string>
-    <string name="lbl_donate">후원</string>
-    <string name="lbl_supporters">서포터</string>
-    <string name="lng_supporters_promo">여기에 이름을 올리고 싶으시면 프로젝트를 후원해 주세요!</string>
     <string name="lng_playlist_imported">재생 목록을 가져왔습니다.</string>
     <string name="lng_playlist_exported">재생 목록을 내보냈습니다.</string>
     <string name="lbl_path_style_absolute">절대</string>
@@ -295,7 +270,6 @@
     <string name="lbl_export">내보내기</string>
     <string name="lbl_export_playlist">재생 목록 내보내기</string>
     <string name="lbl_path_style">경로 스타일</string>
-    <string name="set_remember_pause_desc">대기열을 건너뛰거나 편집할 때 일시 중지 상태 기억</string>
     <string name="err_import_failed">이 파일에서 재생 목록을 가져올 수 없습니다.</string>
     <string name="err_export_failed">이 파일로 재생 목록을 내보낼 수 없습니다.</string>
     <string name="lbl_replaygain_track">ReplayGain 트랙 조절값</string>
@@ -305,7 +279,5 @@
     <string name="lbl_start_playback">재생 시작</string>
     <string name="lng_tasker_start">이전에 저장된 상태에 따라 Yorune를 시작합니다. 저장된 상태가 없으면 모든 곡을 무작위 재생합니다. 재생은 즉시 시작됩니다. \n \n경고: 이 서비스는 주의하여 사용하세요. 서비스를 닫은 뒤 다시 사용하려고 할 경우 앱이 충돌할 수 있습니다.</string>
     <string name="lbl_more">더 보기</string>
-    <string name="lbl_email">전자우편을 전송합니다</string>
     <string name="lbl_github">깃허브에 문제를 제기합니다</string>
-    <string name="lbl_feedback">응답</string>
 </resources>

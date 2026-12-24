@@ -255,8 +255,12 @@ class CloudStorageFragment : ViewBindingFragment<FragmentCloudStorageBinding>() 
                 }
             CloudProvider.QUARK ->
                 if (configured) {
-                    val nick = webDavSettings.quarkNickname.ifBlank { "夸克用户" }
-                    val vip = webDavSettings.quarkVipLabel.ifBlank { "已登录" }
+                    val nick =
+                        webDavSettings.quarkNickname.ifBlank {
+                            getString(R.string.lbl_quark_default_user)
+                        }
+                    val vip =
+                        webDavSettings.quarkVipLabel.ifBlank { getString(R.string.lbl_logged_in) }
                     val root = webDavSettings.quarkRootPath.ifBlank { "/" }
                     getString(R.string.fmt_cloud_quark_summary, nick, vip, root)
                 } else {

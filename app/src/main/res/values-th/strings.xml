@@ -65,7 +65,6 @@
     <string name="lbl_date_added">วันที่เพิ่ม</string>
     <string name="lbl_sort">เรียง</string>
     <string name="lbl_sort_mode">เรียงตาม</string>
-    <string name="lbl_sort_direction">ทิศทาง</string>
     <string name="lbl_sort_asc">น้อยไปมาก</string>
     <string name="lbl_sort_dsc">มากไปน้อย</string>
     <string name="lbl_playback">กําลังเล่น</string>
@@ -103,21 +102,13 @@
     <string name="lbl_about">เกี่ยวกับ</string>
     <string name="lbl_version">รุ่น</string>
     <string name="lbl_code">ซอร์สโค้ด</string>
-    <string name="lbl_wiki">วิกิ</string>
-    <string name="lbl_licenses">สัญญาอนุญาต</string>
     <string name="lbl_sample_rate">Sample rate</string>
     <string name="lbl_library_counts">สถิติของคลังเพลง</string>
     <string name="lbl_selection">การเลือก</string>
     <string name="lbl_error_info">รายละเอียดข้อผิดพลาด</string>
     <string name="lbl_copied">คัดลอกแล้ว</string>
     <string name="lbl_report">รายงาน</string>
-    <string name="lbl_author">ผู้เขียน</string>
-    <string name="lbl_author_name">Alexander Capehart</string>
-    <string name="lbl_feedback">ข้อเสนอแนะ</string>
     <string name="lbl_github">สร้าง Issue บน GitHub</string>
-    <string name="lbl_email">ส่งอีเมล</string>
-    <string name="lbl_donate">บริจาค</string>
-    <string name="lbl_supporters">ผู้สนับสนุน</string>
     <string name="lng_widget">ดูและควบคุมการเล่นเพลง</string>
     <string name="lng_indexing">กำลังโหลดคลังเพลงของคุณ…</string>
     <string name="lng_observing">กำลังตรวจสอบการเปลี่ยนแปลงในคลังเพลงของคุณ…</string>
@@ -129,7 +120,6 @@
     <string name="lng_playlist_exported">ส่งออกเพลย์ลิสต์แล้ว</string>
     <string name="lng_playlist_deleted">ลบเพลย์ลิสต์แล้ว</string>
     <string name="lng_playlist_added">เพิ่มไปยังเพลย์ลิสต์แล้ว</string>
-    <string name="lng_supporters_promo">ร่วมบริจาคให้กับโครงการเพื่อเพิ่มชื่อของคุณที่นี่!</string>
     <string name="lng_search_library">ค้นหาในคลังของคุณ…</string>
     <string name="lng_empty_songs">เพลงของคุณจะปรากฏที่นี่</string>
     <string name="lng_empty_albums">อัลบั้มของคุณจะปรากฏที่นี่</string>

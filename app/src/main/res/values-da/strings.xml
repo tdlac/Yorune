@@ -65,7 +65,6 @@
     <string name="lbl_date_added">Dato tilføjet</string>
     <string name="lbl_sort">Sorter</string>
     <string name="lbl_sort_mode">Sorter efter</string>
-    <string name="lbl_sort_direction">Retning</string>
     <string name="lbl_sort_asc">Stigende</string>
     <string name="lbl_sort_dsc">Faldende</string>
     <string name="lbl_playback">Spilles nu</string>
@@ -102,7 +101,5 @@
     <string name="lbl_about">Om</string>
     <string name="lbl_version">Version</string>
     <string name="lbl_code">Kildekode</string>
-    <string name="lbl_wiki">Wiki</string>
-    <string name="lbl_licenses">Licenser</string>
     <string name="lbl_library_counts">Statistik over bibliotek</string>
 </resources>

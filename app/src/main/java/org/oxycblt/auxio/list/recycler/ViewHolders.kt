@@ -584,7 +584,8 @@ class GenreGridViewHolder private constructor(private val binding: ItemGenreGrid
 
         // 曲目数角标绑定
         if (densitySpan < 5) {
-            binding.genreTrackCountBadge.text = "${genre.songs.size}首"
+            binding.genreTrackCountBadge.text =
+                binding.context.getString(R.string.fmt_track_count_short, genre.songs.size)
             binding.genreTrackCountBadge.isVisible = true
         } else {
             binding.genreTrackCountBadge.isVisible = false

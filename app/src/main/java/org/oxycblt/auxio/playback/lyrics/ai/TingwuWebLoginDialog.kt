@@ -40,6 +40,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.oxycblt.auxio.R
 
 /**
  * 通义听悟内置 WebView 登录弹窗（参考 [org.oxycblt.auxio.webdav.cloud139.Cloud139WebLoginDialog]）。
@@ -181,7 +182,7 @@ object TingwuWebLoginDialog {
                     com.google.android.material.R.attr.materialButtonOutlinedStyle,
                 )
                 .apply {
-                    text = "切换手机版"
+                    text = context.getString(R.string.lbl_web_switch_mobile)
                     textSize = 12f
                     minHeight = (32 * dp).toInt()
                     minimumHeight = (32 * dp).toInt()
@@ -278,7 +279,7 @@ object TingwuWebLoginDialog {
                 captured = false
                 Toast.makeText(
                     context,
-                    "系统安全存储不可用，登录凭据加密保存失败（已拒绝明文存储）",
+                    context.getString(R.string.err_secure_storage_login_failed),
                     Toast.LENGTH_LONG,
                 )
                     .show()
@@ -287,7 +288,12 @@ object TingwuWebLoginDialog {
                 return true
             }
             clearWebViewCookies()
-            Toast.makeText(context, "通义听悟登录成功（每日自动领免费转写额度）", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                context,
+                context.getString(R.string.msg_tingwu_login_success),
+                Toast.LENGTH_SHORT,
+            )
+                .show()
             cleanup(dialogRef)
             onLoginSuccess()
             return true
@@ -333,16 +339,21 @@ object TingwuWebLoginDialog {
         modeToggleBtn.setOnClickListener {
             desktopMode = !desktopMode
             ws.userAgentString = if (desktopMode) DESKTOP_USER_AGENT else MOBILE_USER_AGENT
-            modeToggleBtn.text = if (desktopMode) "切换手机版" else "切换电脑版"
+            modeToggleBtn.text =
+                if (desktopMode) {
+                    context.getString(R.string.lbl_web_switch_mobile)
+                } else {
+                    context.getString(R.string.lbl_web_switch_desktop)
+                }
             webView.loadUrl(LOGIN_URL)
         }
 
         val dialog =
             MaterialAlertDialogBuilder(context)
-                .setTitle("登录通义听悟（Beta）")
-                .setMessage("Beta 实验性功能：依赖第三方网页接口，受平台政策与风控变化影响存在限流或失效风险。登录成功后将自动保存状态并关闭窗口。")
+                .setTitle(context.getString(R.string.lbl_tingwu_login_title))
+                .setMessage(context.getString(R.string.msg_tingwu_login_notice))
                 .setView(container)
-                .setNeutralButton("手动粘贴 Cookie") { d, _ ->
+                .setNeutralButton(context.getString(R.string.lbl_paste_cookie_manual)) { d, _ ->
                     cleanup(d as? AlertDialog)
                     showManualCookieDialog(context, settings, onLoginSuccess, onCancelled)
                 }
@@ -375,7 +386,7 @@ object TingwuWebLoginDialog {
     ) {
         val input =
             EditText(context).apply {
-                hint = "粘贴浏览器请求头中的完整 Cookie 字符串"
+                hint = context.getString(R.string.hint_tingwu_cookie)
                 minLines = 3
                 maxLines = 6
             }
@@ -391,13 +402,17 @@ object TingwuWebLoginDialog {
             )
         }
         MaterialAlertDialogBuilder(context)
-            .setTitle("手动粘贴通义听悟 Cookie")
-            .setMessage("仅过滤保存听悟所需登录 Cookie，且仅发送至 tingwu.aliyun.com，其余无关 Cookie 将被自动丢弃。")
+            .setTitle(context.getString(R.string.lbl_tingwu_paste_cookie_title))
+            .setMessage(context.getString(R.string.msg_tingwu_cookie_privacy))
             .setView(box)
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 val raw = input.text?.toString().orEmpty().trim()
                 if (raw.length > MAX_MANUAL_COOKIE_LENGTH) {
-                    Toast.makeText(context, "粘贴内容过长，请仅粘贴听悟请求头中的 Cookie", Toast.LENGTH_LONG)
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.err_tingwu_cookie_too_long),
+                        Toast.LENGTH_LONG,
+                    )
                         .show()
                     onCancelled()
                     return@setPositiveButton
@@ -410,7 +425,7 @@ object TingwuWebLoginDialog {
                 if (!hasAuth) {
                     Toast.makeText(
                         context,
-                        "Cookie 中未检测到登录票据（login_aliyunid_ticket / aliyungm_t）",
+                        context.getString(R.string.err_tingwu_cookie_missing_ticket),
                         Toast.LENGTH_LONG,
                     )
                         .show()
@@ -418,13 +433,18 @@ object TingwuWebLoginDialog {
                 } else if (!settings.saveTingwuCookies(entries, DESKTOP_USER_AGENT)) {
                     Toast.makeText(
                         context,
-                        "系统安全存储不可用，Cookie 加密保存失败（已拒绝明文存储）",
+                        context.getString(R.string.err_tingwu_cookie_save_failed),
                         Toast.LENGTH_LONG,
                     )
                         .show()
                     onCancelled()
                 } else {
-                    Toast.makeText(context, "已安全保存通义听悟 Cookie", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.msg_tingwu_cookie_saved),
+                        Toast.LENGTH_SHORT,
+                    )
+                        .show()
                     onLoginSuccess()
                 }
             }

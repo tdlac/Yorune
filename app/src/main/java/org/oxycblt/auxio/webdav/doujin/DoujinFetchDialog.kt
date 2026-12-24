@@ -60,7 +60,7 @@ object DoujinFetchDialog {
                 dismissedToBackground = true
                 android.widget.Toast.makeText(
                         appContext,
-                        "已转入后台抓取，完成后自动更新",
+                        appContext.getString(R.string.msg_doujin_fetch_background),
                         android.widget.Toast.LENGTH_SHORT,
                     )
                     .show()
@@ -75,7 +75,7 @@ object DoujinFetchDialog {
                 dismissedToBackground = true
                 android.widget.Toast.makeText(
                         appContext,
-                        "已转入后台抓取，完成后自动更新",
+                        appContext.getString(R.string.msg_doujin_fetch_background),
                         android.widget.Toast.LENGTH_SHORT,
                     )
                     .show()
@@ -93,9 +93,9 @@ object DoujinFetchDialog {
 
             isFetching = true
             start.isEnabled = false
-            binding.doujinFetchCancel.text = "后台运行"
+            binding.doujinFetchCancel.text = context.getString(R.string.lbl_doujin_fetch_background)
             binding.doujinFetchStatus.isVisible = true
-            binding.doujinFetchStatus.text = "正在抓取，可点击「后台运行」自由浏览其他页面…"
+            binding.doujinFetchStatus.text = context.getString(R.string.msg_doujin_fetch_running)
             var lastLogLine: String? = null
             loader.launchBackgroundFetch(
                 album = album,
@@ -134,7 +134,10 @@ object DoujinFetchDialog {
                             if (dismissedToBackground) {
                                 android.widget.Toast.makeText(
                                         appContext,
-                                        "DLsite 资料已更新：${meta.title.ifBlank { meta.productId }}",
+                                        appContext.getString(
+                                            R.string.msg_doujin_fetch_updated,
+                                            meta.title.ifBlank { meta.productId },
+                                        ),
                                         android.widget.Toast.LENGTH_SHORT,
                                     )
                                     .show()
@@ -145,7 +148,11 @@ object DoujinFetchDialog {
                                     ?: appContext.getString(R.string.err_dlsite_fetch_network)
                             android.widget.Toast.makeText(
                                     appContext,
-                                    "DLsite 资料抓取失败（$code）：$reason",
+                                    appContext.getString(
+                                        R.string.err_doujin_fetch_failed,
+                                        code,
+                                        reason,
+                                    ),
                                     android.widget.Toast.LENGTH_SHORT,
                                 )
                                 .show()

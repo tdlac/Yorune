@@ -20,6 +20,7 @@
 package org.oxycblt.auxio.list.recycler
 
 import androidx.core.view.isVisible
+import org.oxycblt.auxio.R
 import org.oxycblt.auxio.databinding.ItemAlbumGridBinding
 import org.oxycblt.auxio.list.AlbumCardSnapshot
 import org.oxycblt.auxio.list.AlbumViewConfig
@@ -83,7 +84,8 @@ internal object AlbumGridCard {
         }
         val badgeShowsDate = dateBasis != null && densitySpan < 5
 
-        binding.albumTrackCountBadge.text = "${album.songs.size}首"
+        binding.albumTrackCountBadge.text =
+            context.getString(R.string.fmt_track_count_short, album.songs.size)
         binding.albumTrackCountBadge.isVisible = densitySpan < 5
         if (rating > 0f && densitySpan < 5) {
             binding.albumRatingBadge.text = ratingBadgeText(rating)

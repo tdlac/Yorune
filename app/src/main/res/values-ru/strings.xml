@@ -33,10 +33,7 @@
     <string name="lbl_about">О программе</string>
     <string name="lbl_version">Версия</string>
     <string name="lbl_code">Исходный код</string>
-    <string name="lbl_licenses">Лицензии</string>
-    <string name="lbl_author_name">Разработано Александром Кейпхартом</string>
     <string name="set_root_title">Настройки</string>
-    <string name="set_ui">Внешний вид</string>
     <string name="set_theme">Тема</string>
     <string name="set_theme_auto">Системная</string>
     <string name="set_theme_day">Светлая</string>
@@ -44,11 +41,7 @@
     <string name="set_accent">Цветовой акцент</string>
     <string name="set_black_mode">Чёрная тема</string>
     <string name="set_black_mode_desc">Использовать полностью чёрный цвет</string>
-    <string name="set_display">Экран</string>
     <string name="set_lib_tabs">Вкладки</string>
-    <string name="set_lib_tabs_desc">Изменить видимость и порядок вкладок</string>
-    <string name="set_round_mode">Скруглённые обложки</string>
-    <string name="set_round_mode_desc">Скруглить края на некоторых элементах интерфейса</string>
     <string name="set_audio">Звук</string>
     <string name="set_headset_autoplay">Воспроизводить при подключении</string>
     <string name="set_headset_autoplay_desc">Всегда начинать воспроизведение при подключении наушников (может работать не на всех устройствах)</string>
@@ -56,14 +49,11 @@
     <string name="set_replay_gain_mode_track">По треку</string>
     <string name="set_replay_gain_mode_album">По альбому</string>
     <string name="set_replay_gain_mode_dynamic">Предпочитать по альбому, если он воспроизводится</string>
-    <string name="set_personalize">Поведение</string>
     <string name="set_play_in_list_with">При воспроизведении из библиотеки</string>
     <string name="set_keep_shuffle">Запоминать перемешивание</string>
     <string name="set_keep_shuffle_desc">Запоминать режим перемешивания для новых треков</string>
     <string name="set_rewind_prev">Сначала перемотать трек</string>
-    <string name="set_rewind_prev_desc">Перематывать трек перед возвратом к предыдущему треку</string>
     <string name="set_repeat_pause">Пауза при повторе</string>
-    <string name="set_repeat_pause_desc">Ставить на паузу при повторе трека</string>
     <string name="set_content">Библиотека</string>
     <string name="set_reindex">Обновить музыку</string>
     <string name="set_reindex_desc">Обновлять библиотеку, при возможности используя кэш тегов</string>
@@ -140,7 +130,6 @@
     <string name="lbl_format">Формат</string>
     <string name="lbl_size">Размер</string>
     <string name="lbl_sample_rate">Частота дискретизации</string>
-    <string name="set_pre_amp_desc">Предусиление применяется к существующей настройке во время воспроизведения</string>
     <string name="lbl_library_counts">Статистика библиотеки</string>
     <string name="lbl_duration">Продолжительность</string>
     <string name="lbl_ep">Мини-альбом</string>
@@ -150,7 +139,6 @@
     <string name="lbl_singles">Синглы</string>
     <string name="set_pre_amp">Предусиление ReplayGain</string>
     <string name="cdc_aac">AAC</string>
-    <string name="set_locations_desc">Укажите, откуда надо загружать музыку</string>
     <string name="fmt_bitrate">%d кбит/с</string>
     <string name="set_observing">Автоматическая перезагрузка</string>
     <string name="cdc_mp3">MPEG-1</string>
@@ -191,7 +179,6 @@
     <string name="set_action_mode_repeat">Режим повтора</string>
     <string name="lbl_equalizer">Эквалайзер</string>
     <string name="set_hide_collaborators">Скрыть соавторов</string>
-    <string name="set_hide_collaborators_desc">Показывать только тех исполнителей, которые напрямую указаны в альбоме</string>
     <string name="set_exclude_non_music">Исключить другие звуковые файлы</string>
     <string name="set_separators">Многозначные разделители</string>
     <string name="set_separators_slash">Косая черта (/)</string>
@@ -201,8 +188,6 @@
     <string name="set_separators_plus">Плюс (+)</string>
     <string name="set_separators_and">Амперсанд (&amp;)</string>
     <string name="lbl_mixes">DJ Миксы</string>
-    <string name="desc_exit">Остановить воспроизведение</string>
-    <string name="set_exclude_non_music_desc">Игнорировать аудиофайлы, которые не являются музыкой. Например, подкасты</string>
     <string name="set_cover_mode">Обложки альбомов</string>
     <string name="lbl_mix">DJ Микс</string>
     <string name="set_pre_amp_with">Изменение по тегам</string>
@@ -223,7 +208,6 @@
     </plurals>
     <string name="set_separators_warning">Предупреждение: Использование этой настройки может привести к тому, что некоторые теги будут неправильно интерпретироваться как имеющие несколько значений. Вы можете решить эту проблему, добавив к нежелательным символам-разделителям обратную косую черту (\\).</string>
     <string name="fmt_selected">%d выбрано</string>
-    <string name="lbl_wiki">Вики</string>
     <string name="lbl_reset">Сбросить</string>
     <string name="fmt_list">%1$s,%2$s</string>
     <string name="set_play_song_from_genre">Играть жанр</string>
@@ -232,8 +216,6 @@
     <string name="set_music">Музыка</string>
     <string name="set_images">Изображения</string>
     <string name="set_library">Библиотека</string>
-    <string name="set_ui_desc">Настройка темы и цветов приложения</string>
-    <string name="set_personalize_desc">Настроить элементы управления и поведение интерфейса</string>
     <string name="set_content_desc">Управляйте загрузкой музыки и изображений</string>
     <string name="set_audio_desc">Настройка звука и поведения при воспроизведении</string>
     <string name="set_playback">Воспроизведение</string>
@@ -261,13 +243,10 @@
     <string name="fmt_editing">Редактирование %s</string>
     <string name="def_disc">Нет диска</string>
     <string name="lbl_share">Поделиться</string>
-    <string name="set_square_covers">Использовать квадратные обложки альбомов</string>
-    <string name="set_square_covers_desc">Обрезать все обложки альбомов до соотношения сторон 1:1</string>
     <string name="lbl_song">Трек</string>
     <string name="lbl_parent_detail">Вид</string>
     <string name="set_play_song_by_itself">Воспроизвести трек отдельно</string>
     <string name="lbl_sort_mode">Сортировать по</string>
-    <string name="lbl_sort_direction">Направление</string>
     <string name="lbl_selection">Выберите</string>
     <string name="desc_selection_image">Выберите изображение</string>
     <string name="lbl_error_info">Информация об ошибке</string>
@@ -293,18 +272,11 @@
     <string name="lbl_import_playlist">Импортировать плейлист</string>
     <string name="lbl_replaygain_album">Подстройка ReplayGain альбома</string>
     <string name="lbl_replaygain_track">Подстройка ReplayGain песни</string>
-    <string name="lbl_author">Автор</string>
-    <string name="lbl_donate">Пожертвовать</string>
-    <string name="lbl_supporters">Сторонники</string>
-    <string name="lng_supporters_promo">Сделайте пожертвование проекту, чтобы ваше имя было добавлено сюда!</string>
-    <string name="set_remember_pause_desc">Оставлять воспроизведение/паузу во время пропуска или редактирования очереди</string>
     <string name="set_remember_pause">Запоминать паузу</string>
     <string name="set_replay_gain_mode_off">Откл.</string>
     <string name="lng_tasker_start">Запускать Yorune, используя ранее сохранённое состояние. если сохранённое состояние недоступно, все песни будут перетасованы. Воспроизведение начнётся немедленно. \n \nПредупреждение: будьте осторожны при управлении этой службой, если вы закроете её, а затем попытаетесь использовать снова, вы, вероятно, приведёте к сбою приложения.</string>
     <string name="lbl_start_playback">Начать воспроизведение</string>
     <string name="lbl_more">Больше</string>
-    <string name="lbl_feedback">Отзывы</string>
-    <string name="lbl_email">Отправить электронное письмо</string>
     <string name="cnt_mp4">MPEG-4, содержащий %s</string>
     <string name="def_album">Неизвестный альбом</string>
     <string name="lng_empty_artists">Здесь появятся ваши исполнители.</string>
@@ -336,14 +308,9 @@
     <string name="set_filter_mode">Режим фильтрации</string>
     <string name="set_include">Включить</string>
     <string name="set_exclude">Исключить</string>
-    <string name="set_extra_settings">Дополнительные настройки</string>
-    <string name="set_fs_cache">Использовать кэш файловой системы</string>
-    <string name="set_fs_cache_desc">Ускоряет загрузку, но может помешать добавлению новой музыки</string>
-    <string name="set_excluded_locations">Исключенные папки</string>
     <string name="lbl_no_folders">Нет папок</string>
     <string name="desc_add_folder">Добавить папку</string>
     <string name="set_system_database">Система</string>
-    <string name="set_excluded_locations_desc">Управление папками, исключенными из загрузки музыки</string>
     <plurals name="fmt_seconds">
         <item quantity="one">%d секунда</item>
         <item quantity="few">%d секунды</item>

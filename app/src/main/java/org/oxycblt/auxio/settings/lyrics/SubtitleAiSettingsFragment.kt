@@ -122,9 +122,13 @@ class SubtitleAiSettingsFragment : ViewBindingFragment<FragmentSubtitleAiSetting
                 val (ok, msg) = withContext(Dispatchers.IO) { tingwuClient.checkAuth() }
                 binding.btnTingwuVerify.isEnabled = true
                 if (ok) {
-                    requireContext().showToast("通义听悟登录态有效：$msg")
+                    requireContext()
+                        .showToast(requireContext().getString(R.string.msg_tingwu_auth_valid, msg))
                 } else {
-                    requireContext().showToast("校验失败：$msg")
+                    requireContext()
+                        .showToast(
+                            requireContext().getString(R.string.err_tingwu_auth_check_failed, msg)
+                        )
                 }
                 refreshTingwuStatus(binding)
             }
@@ -132,13 +136,13 @@ class SubtitleAiSettingsFragment : ViewBindingFragment<FragmentSubtitleAiSetting
 
         binding.btnTingwuLogout.setOnClickListener {
             MaterialAlertDialogBuilder(requireContext())
-                .setTitle("退出通义听悟")
-                .setMessage("退出后将清除本机保存的通义听悟登录状态，确定继续？")
+                .setTitle(getString(R.string.lbl_tingwu_logout))
+                .setMessage(getString(R.string.msg_tingwu_logout_confirm))
                 .setPositiveButton(android.R.string.ok) { _, _ ->
                     settings.clearTingwuLogin()
                     TingwuWebLoginDialog.clearWebViewCookies()
                     refreshTingwuStatus(binding)
-                    requireContext().showToast("已退出通义听悟")
+                    requireContext().showToast(getString(R.string.msg_tingwu_logged_out))
                 }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
@@ -176,7 +180,8 @@ class SubtitleAiSettingsFragment : ViewBindingFragment<FragmentSubtitleAiSetting
 
     private fun refreshTingwuStatus(binding: FragmentSubtitleAiSettingsBinding) {
         val loggedIn = settings.isTingwuLoggedIn
-        binding.tingwuStatusBadge.text = if (loggedIn) "已登录" else "未登录"
+        binding.tingwuStatusBadge.text =
+            getString(if (loggedIn) R.string.lbl_logged_in else R.string.lbl_not_logged_in)
         binding.btnTingwuLogin.text =
             getString(if (loggedIn) R.string.lbl_tingwu_relogin else R.string.lbl_tingwu_login)
         binding.btnTingwuVerify.isVisible = loggedIn
@@ -193,7 +198,7 @@ class SubtitleAiSettingsFragment : ViewBindingFragment<FragmentSubtitleAiSetting
             val chip =
                 Chip(ctx, null, com.google.android.material.R.attr.chipStyle).apply {
                     id = View.generateViewId()
-                    text = preset.displayName
+                    text = preset.displayName(requireContext())
                     isCheckable = true
                     tag = preset
                     setEnsureMinTouchTargetSize(false)
@@ -229,7 +234,7 @@ class SubtitleAiSettingsFragment : ViewBindingFragment<FragmentSubtitleAiSetting
             val baseUrl = binding.editBaseUrl.text?.toString().orEmpty().trim()
             val apiKey = binding.editApiKey.text?.toString().orEmpty().trim()
             if (baseUrl.isEmpty()) {
-                requireContext().showToast("请先填写 API 地址")
+                requireContext().showToast(getString(R.string.err_ai_base_url_empty))
                 return@setOnClickListener
             }
             binding.btnFetchModels.isEnabled = false
@@ -239,11 +244,12 @@ class SubtitleAiSettingsFragment : ViewBindingFragment<FragmentSubtitleAiSetting
                 binding.btnFetchModels.isEnabled = true
                 res.onSuccess { models ->
                     if (models.isEmpty()) {
-                        requireContext().showToast("该接口未返回模型列表，请手动填写")
+                        requireContext()
+                            .showToast(requireContext().getString(R.string.msg_ai_no_models_returned))
                     } else {
                         val arr = models.toTypedArray()
                         MaterialAlertDialogBuilder(requireContext())
-                            .setTitle("选择模型（共 ${models.size} 个）")
+                            .setTitle(getString(R.string.fmt_ai_choose_model_title, models.size))
                             .setItems(arr) { _, which ->
                                 binding.editModel.setText(arr[which])
                             }
@@ -251,7 +257,11 @@ class SubtitleAiSettingsFragment : ViewBindingFragment<FragmentSubtitleAiSetting
                             .show()
                     }
                 }.onFailure { err ->
-                    requireContext().showToast(err.message ?: "拉取模型失败")
+                    requireContext()
+                        .showToast(
+                            err.message
+                                ?: requireContext().getString(R.string.err_ai_fetch_models_generic)
+                        )
                 }
             }
         }
@@ -259,22 +269,22 @@ class SubtitleAiSettingsFragment : ViewBindingFragment<FragmentSubtitleAiSetting
         binding.btnResetPrompt.setOnClickListener {
             binding.editCustomPrompt.setText("")
             settings.translateCustomPrompt = ""
-            requireContext().showToast("已恢复内置女性向/乙女抓马 Prompt")
+            requireContext().showToast(getString(R.string.msg_ai_prompt_restored))
         }
 
         binding.btnSaveApi.setOnClickListener {
             val ok = saveTranslateInputs(binding)
             if (ok) {
-                requireContext().showToast("翻译 API 配置已保存")
+                requireContext().showToast(getString(R.string.msg_ai_config_saved))
             } else {
-                requireContext().showToast("系统安全存储不可用，API Key 加密保存失败（已拒绝明文存储）")
+                requireContext().showToast(getString(R.string.err_secure_storage_api_key_failed))
             }
         }
 
         binding.btnTestApi.setOnClickListener {
             val ok = saveTranslateInputs(binding)
             if (!ok) {
-                requireContext().showToast("系统安全存储不可用，API Key 加密保存失败（已拒绝明文存储）")
+                requireContext().showToast(getString(R.string.err_secure_storage_api_key_failed))
                 return@setOnClickListener
             }
             val baseUrl = settings.translateBaseUrl
@@ -288,9 +298,17 @@ class SubtitleAiSettingsFragment : ViewBindingFragment<FragmentSubtitleAiSetting
                     }
                 binding.btnTestApi.isEnabled = true
                 res.onSuccess { reply ->
-                    requireContext().showToast("连接成功：$reply")
+                    requireContext()
+                        .showToast(requireContext().getString(R.string.msg_ai_test_success, reply))
                 }.onFailure { err ->
-                    requireContext().showToast("测试失败：${err.message ?: err.javaClass.simpleName}")
+                    requireContext()
+                        .showToast(
+                            requireContext()
+                                .getString(
+                                    R.string.err_ai_test_failed,
+                                    err.message ?: err.javaClass.simpleName
+                                )
+                        )
                 }
             }
         }
@@ -309,13 +327,13 @@ class SubtitleAiSettingsFragment : ViewBindingFragment<FragmentSubtitleAiSetting
         refreshStoreStats(binding)
         binding.btnClearSubtitleStore.setOnClickListener {
             MaterialAlertDialogBuilder(requireContext())
-                .setTitle("清空 App 私有字幕")
-                .setMessage("将删除本 App 内所有通过通义听悟生成或 AI 翻译保存的字幕文件，不会影响音乐目录或云端原文件。确定清空？")
+                .setTitle(getString(R.string.lbl_clear_private_subtitles))
+                .setMessage(getString(R.string.msg_clear_private_subtitles_confirm))
                 .setPositiveButton(android.R.string.ok) { _, _ ->
                     subtitleStore.clearAll()
                     lyricRepository.clearMemoryCache()
                     refreshStoreStats(binding)
-                    requireContext().showToast("已清空 App 私有字幕库")
+                    requireContext().showToast(getString(R.string.msg_private_subtitles_cleared))
                 }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
@@ -325,7 +343,8 @@ class SubtitleAiSettingsFragment : ViewBindingFragment<FragmentSubtitleAiSetting
     private fun refreshStoreStats(binding: FragmentSubtitleAiSettingsBinding) {
         val stats = subtitleStore.stats()
         val sizeStr = formatBytes(stats.totalBytes)
-        binding.subtitleStoreSummary.text = "已保存 ${stats.songCount} 首曲目字幕（$sizeStr）"
+        binding.subtitleStoreSummary.text =
+            getString(R.string.fmt_private_subtitles_summary, stats.songCount, sizeStr)
         binding.btnClearSubtitleStore.isEnabled = stats.songCount > 0
     }
 

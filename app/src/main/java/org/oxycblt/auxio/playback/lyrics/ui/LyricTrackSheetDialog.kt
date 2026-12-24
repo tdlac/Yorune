@@ -105,26 +105,28 @@ class LyricTrackSheetDialog : ViewBindingBottomSheetDialogFragment<SheetLyricTra
         }
 
         binding.btnLyricTranslate.setOnClickListener {
+            val ctx = context ?: return@setOnClickListener
             val song = playbackModel.song.value ?: return@setOnClickListener
             if (!subtitleAiSettings.isTranslateConfigured) {
-                requireContext().showToast("请先在「设置 → 歌词与通知 → 字幕识别与 AI 翻译」中配置 API Key")
+                ctx.showToast(ctx.getString(R.string.msg_ai_api_key_required))
                 return@setOnClickListener
             }
             subtitleTaskManager.startTranslate(song)
         }
 
         binding.btnLyricDeletePrivate.setOnClickListener {
+            val ctx = context ?: return@setOnClickListener
             val song = playbackModel.song.value ?: return@setOnClickListener
-            MaterialAlertDialogBuilder(requireContext())
-                .setTitle("删除 App 内字幕")
-                .setMessage("将删除本曲目在 Yorune 内部生成的听悟字幕、重切分副本与 AI 译文，不影响原音频或云端文件。确定删除？")
+            MaterialAlertDialogBuilder(ctx)
+                .setTitle(ctx.getString(R.string.lbl_delete_private_subtitles))
+                .setMessage(ctx.getString(R.string.msg_delete_private_subtitles_confirm))
                 .setPositiveButton(android.R.string.ok) { _, _ ->
                     localSubtitleStore.deleteSong(song)
                     viewLifecycleOwner.lifecycleScope.launch {
                         lyricRepository.reloadSong(song, updateCurrent = true)
                         render()
                     }
-                    requireContext().showToast("已删除本曲目 App 内字幕")
+                    ctx.showToast(ctx.getString(R.string.msg_private_subtitles_deleted))
                 }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
@@ -163,16 +165,17 @@ class LyricTrackSheetDialog : ViewBindingBottomSheetDialogFragment<SheetLyricTra
 
         // 长句重切分（纯本地 0 Token，仅保存于 App 私有库）
         binding.btnLyricResplit.setOnClickListener {
+            val ctx = context ?: return@setOnClickListener
             val song = playbackModel.song.value ?: return@setOnClickListener
             val labels =
                 arrayOf(
-                    "紧凑（每句 ≤ 20 字）",
-                    "标准（每句 ≤ 26 字，推荐）",
-                    "宽松（每句 ≤ 34 字）",
+                    ctx.getString(R.string.lbl_resplit_compact),
+                    ctx.getString(R.string.lbl_resplit_standard),
+                    ctx.getString(R.string.lbl_resplit_loose),
                 )
             val limits = intArrayOf(20, 26, 34)
-            MaterialAlertDialogBuilder(requireContext())
-                .setTitle("选择长句切分密度")
+            MaterialAlertDialogBuilder(ctx)
+                .setTitle(ctx.getString(R.string.lbl_resplit_density_title))
                 .setItems(labels) { _, which ->
                     val maxChars = limits[which]
                     binding.btnLyricResplit.isEnabled = false
@@ -185,13 +188,16 @@ class LyricTrackSheetDialog : ViewBindingBottomSheetDialogFragment<SheetLyricTra
                             )
                         binding.btnLyricResplit.isEnabled = true
                         if (outcome.changed) {
-                            requireContext()
-                                .showToast(
-                                    "重切分完成：${outcome.originalLines} 句 → ${outcome.resultLines} 句"
+                            ctx.showToast(
+                                ctx.getString(
+                                    R.string.msg_resplit_done,
+                                    outcome.originalLines,
+                                    outcome.resultLines,
                                 )
+                            )
                             render()
                         } else {
-                            requireContext().showToast("当前字幕均已简短，无需切分")
+                            ctx.showToast(ctx.getString(R.string.msg_resplit_already_short))
                         }
                     }
                 }
@@ -339,6 +345,7 @@ class LyricTrackSheetDialog : ViewBindingBottomSheetDialogFragment<SheetLyricTra
         val bundle = playbackModel.currentLyricBundle.value
         val meta = localSubtitleStore.getMeta(song)
         val isThisSong = taskState.songUid == song.uid.toString()
+        val ctx = binding.root.context
 
         // 来源小字
         if (meta != null && (meta.hasSource || meta.hasTranslation)) {
@@ -346,19 +353,23 @@ class LyricTrackSheetDialog : ViewBindingBottomSheetDialogFragment<SheetLyricTra
             if (meta.hasSource) {
                 parts.add(
                     when (meta.sourceKind) {
-                        LocalSubtitleStore.SOURCE_KIND_TINGWU -> "通义听悟原文"
-                        LocalSubtitleStore.SOURCE_KIND_CLOUD_COPY -> "云端原文副本"
-                        LocalSubtitleStore.SOURCE_KIND_SPLIT -> "长句重切分"
-                        else -> "App 原文"
+                        LocalSubtitleStore.SOURCE_KIND_TINGWU ->
+                            ctx.getString(R.string.lbl_subtitle_source_tingwu)
+                        LocalSubtitleStore.SOURCE_KIND_CLOUD_COPY ->
+                            ctx.getString(R.string.lbl_subtitle_source_cloud_copy)
+                        LocalSubtitleStore.SOURCE_KIND_SPLIT ->
+                            ctx.getString(R.string.lbl_subtitle_source_split)
+                        else -> ctx.getString(R.string.lbl_subtitle_source_app)
                     }
                 )
             }
             if (meta.hasTranslation) {
                 val modelSuffix =
                     meta.translationModel.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
-                parts.add("AI 译文$modelSuffix")
+                parts.add(ctx.getString(R.string.lbl_subtitle_ai_translation, modelSuffix))
             }
-            binding.lyricAiMetaLabel.text = "App 私有字幕：${parts.joinToString(" + ")}"
+            binding.lyricAiMetaLabel.text =
+                ctx.getString(R.string.fmt_private_subtitles_meta, parts.joinToString(" + "))
             binding.lyricAiMetaLabel.isVisible = true
             binding.btnLyricDeletePrivate.isVisible = !taskState.isRunning
         } else {
@@ -381,7 +392,6 @@ class LyricTrackSheetDialog : ViewBindingBottomSheetDialogFragment<SheetLyricTra
                     taskState.phase == SubtitleTaskPhase.SUCCESS)
         binding.lyricAiFeedbackText.isVisible = showFeedback
         if (showFeedback) {
-            val ctx = binding.root.context
             if (taskState.phase == SubtitleTaskPhase.ERROR) {
                 binding.lyricAiFeedbackText.text = taskState.errorMessage ?: taskState.statusText
                 binding.lyricAiFeedbackText.setTextColor(

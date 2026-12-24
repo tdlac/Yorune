@@ -46,7 +46,6 @@
     <string name="lbl_date_added">ویرگار ٱوورده وابی</string>
     <string name="lbl_sort">کتن کردن</string>
     <string name="lbl_sort_mode">کتن و ری</string>
-    <string name="lbl_sort_direction">جهت</string>
     <string name="lbl_sort_asc">ری و روء</string>
     <string name="lbl_sort_dsc">ری و لم</string>
     <string name="lbl_playback">هیم سکو هونی پشک ابۊ</string>
@@ -76,8 +75,6 @@
     <string name="lbl_selection">پسند</string>
     <string name="lbl_error_info">دووسمندیا ختا</string>
     <string name="lbl_copied">لف گیری وابی</string>
-    <string name="lbl_author">هؽل کوݩ</string>
-    <string name="lbl_donate">لادراری</string>
     <string name="lbl_filter_all">پوی</string>
     <string name="lbl_track">آرنگ</string>
     <string name="lbl_report">گوزارش</string>
@@ -89,9 +86,6 @@
     <string name="lbl_queue">سف</string>
     <string name="lbl_equalizer">اکولایزر</string>
     <string name="lbl_library_counts">آمار کتاو هووه</string>
-    <string name="lbl_wiki">ویکی</string>
     <string name="lbl_shuffle_shortcut_long">شیونیڌن پوی</string>
     <string name="lbl_shuffle_shortcut_short">تساڌۊفی</string>
-    <string name="lbl_licenses">لایسنس</string>
-    <string name="lbl_supporters">هؽزگرووݩ</string>
 </resources>

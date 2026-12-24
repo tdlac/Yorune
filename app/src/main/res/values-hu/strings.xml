@@ -24,17 +24,14 @@
     <string name="lbl_about">Rólunk</string>
     <string name="lbl_version">Verzió</string>
     <string name="lbl_code">Forráskód</string>
-    <string name="lbl_licenses">Licencek</string>
     <!-- Settings namespace | Settings-related labels -->
     <string name="set_root_title">Beállítások</string>
-    <string name="set_ui">Megjelenés és érzés</string>
     <string name="set_theme">Téma</string>
     <string name="set_theme_auto">Automatikus</string>
     <string name="set_theme_day">Világos</string>
     <string name="set_theme_night">Sötét</string>
     <string name="set_accent">Színséma</string>
     <string name="set_audio">Hang</string>
-    <string name="set_personalize">Testreszabás</string>
     <!-- Error Namespace | Error Labels -->
     <!-- Hint Namespace | EditText Hints -->
     <string name="lng_search_library">Keresés a könyvtárban…</string>
@@ -84,12 +81,10 @@
     <string name="desc_music_location_delete">Mappa eltávolítása</string>
     <string name="lbl_playlist_add">Lejátszólistához ad</string>
     <string name="lbl_format">Formátum</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="lbl_ok">OK</string>
     <string name="lbl_size">Méret</string>
     <string name="lbl_bitrate">Bitráta</string>
     <string name="set_separators_warning">Figyelem: Ennek a beállításnak a használata azt eredményezheti, hogy egyes címkék helytelenül több értéket tartalmaznak. Ezt úgy oldhatja fel, hogy a nem kívánt elválasztó karakterek elé egy backslash-t (\\) helyez.</string>
-    <string name="set_repeat_pause_desc">Szünet, amikor egy dal ismétlődik</string>
     <string name="set_replay_gain_mode">Visszajátszás stratégia</string>
     <string name="set_replay_gain_mode_album">Inkább album</string>
     <string name="set_replay_gain_mode_track">Inkább hangsáv</string>
@@ -113,7 +108,6 @@
     <string name="set_black_mode_desc">Tiszta fekete sötét téma használata</string>
     <string name="clr_dynamic">Dinamikus</string>
     <string name="set_cover_mode">Album borítók</string>
-    <string name="set_rewind_prev_desc">Visszatekerés az előző dalra való ugrás előtt</string>
     <string name="set_pre_amp_warning">Figyelem: Az előerősítő magas pozitív értékre módosítása egyes hangsávoknál csúcsosodást eredményezhet.</string>
     <string name="set_library">Könyvtár</string>
     <string name="lbl_playlist">Lejátszólista</string>
@@ -130,12 +124,9 @@
     <string name="set_intelligent_sorting_desc">A számokkal vagy \"the\" típusú szavakkal kezdődő nevek helyes rendezése (legjobban angol nyelvű zenékkel működik)</string>
     <string name="lbl_shuffle_shortcut_long">Az összes keverése</string>
     <string name="set_pre_amp">Visszajátszás előerősítő</string>
-    <string name="set_pre_amp_desc">Az előerősítő a lejátszás során a létező beállítással kerül alkalmazásra</string>
     <string name="desc_song_handle">Helyezze át ezt a dalt</string>
     <string name="desc_artist_image">%s előadó fotója</string>
     <string name="fmt_lib_total_duration">Teljes időtartam: %s</string>
-    <string name="set_personalize_desc">UI vezérlők és viselkedés testreszabása</string>
-    <string name="set_lib_tabs_desc">A könyvtárfülek láthatóságának és sorrendjének módosítása</string>
     <string name="set_play_in_parent_with">A tétel részleteiből történő lejátszáskor</string>
     <string name="set_play_song_from_album">Lejátszás albumból</string>
     <string name="set_content_desc">A zene és a képek betöltésének vezérlése</string>
@@ -145,8 +136,6 @@
     <string name="lbl_song_detail">Tulajdonságok</string>
     <string name="lbl_sample_rate">Mintavétel</string>
     <string name="lng_observing">Zenekönyvtár változás figyelése…</string>
-    <string name="set_ui_desc">Az app téma és színeinek módosítása</string>
-    <string name="set_round_mode">Lekerekítés</string>
     <string name="set_action_mode_repeat">Ismétlő mód</string>
     <string name="set_behavior">Viselkedés</string>
     <string name="set_keep_shuffle">Emlékezzen a keverésre</string>
@@ -162,7 +151,6 @@
     <string name="lbl_date_added">Hozzáadás dátuma</string>
     <string name="lbl_save">Ment</string>
     <string name="lbl_reset">Alaphelyzet</string>
-    <string name="lbl_author_name">Fejlesztő Alexander Capehart</string>
     <string name="set_play_song_from_all">Lejátszás az összes dalból</string>
     <string name="set_play_song_from_genre">Lejátszás műfajból</string>
     <string name="set_content">Tartalom</string>
@@ -181,13 +169,11 @@
     <string name="set_cover_mode_balanced">Gyors</string>
     <string name="set_exclude_non_music">A nem zenei anyagok kizárása</string>
     <string name="cdc_ogg">Ogg audio</string>
-    <string name="set_display">Megjelenítés</string>
     <string name="lbl_track">Hangsáv</string>
     <string name="lbl_edit">Szerkeszt</string>
     <string name="lbl_disc">Lemez</string>
     <string name="lng_playlist_created">Lejátszólista létrehozva</string>
     <string name="set_black_mode">Fekete téma</string>
-    <string name="set_round_mode_desc">Lekerekített sarkok engedélyezése további UI elemeken (az albumborítók lekerekítése szükséges)</string>
     <string name="set_lib_tabs">Könyvtár fülek</string>
     <string name="cdc_flac">Free Lossless Audio Codec (FLAC)</string>
     <string name="set_pre_amp_with">Beállítás címkékkel</string>
@@ -198,7 +184,6 @@
     <string name="lbl_indexer">Zene betöltés</string>
     <string name="lbl_indexing">Zene betöltése</string>
     <string name="lbl_observing">Zene könyvtár figyelése</string>
-    <string name="desc_exit">Lejátszás megállítása</string>
     <string name="info_app_desc">Egyszerű, praktikus zenelejátszó Androidra.</string>
     <string name="lbl_album">Album</string>
     <string name="lbl_singles">Kislemezek</string>
@@ -228,21 +213,18 @@
     <string name="set_action_mode_next">Ugrás a következőre</string>
     <string name="set_play_song_from_artist">Lejátszás előadótól</string>
     <string name="set_music">Zene</string>
-    <string name="set_exclude_non_music_desc">A nem zenei fájlok, például podcastok figyelmen kívül hagyása</string>
     <string name="set_separators_desc">Több címkeértéket jelölő karakterek konfigurálása</string>
     <string name="set_separators_comma">Vessző (,)</string>
     <string name="set_separators_semicolon">Pontosvessző (;)</string>
     <string name="set_separators_and">És jel (&amp;)</string>
     <string name="set_intelligent_sorting">Intelligens rendezés</string>
     <string name="set_hide_collaborators">Közreműködők elrejtése</string>
-    <string name="set_hide_collaborators_desc">Csak az albumon közvetlenül feltüntetett előadók megjelenítése (a jól címkézett könyvtárakban működik a legjobban)</string>
     <string name="set_cover_mode_off">Ki</string>
     <string name="set_cover_mode_high_quality">Magas minőség</string>
     <string name="set_audio_desc">Hang és lejátszási viselkedés konfigurálása</string>
     <string name="set_playback">Lejátszás</string>
     <string name="set_headset_autoplay">Fejhallgató auto. lejátszás</string>
     <string name="set_pre_amp_without">Beállítás címkék nélkül</string>
-    <string name="set_locations_desc">Kezelje, hogy honnan töltsön be zenét</string>
     <string name="set_rescan">Zene újraolvasása</string>
     <string name="set_rescan_desc">A címkék gyorsítótárának törlése és a zenei könyvtár teljes újratöltése (lassabb, de teljesebb)</string>
     <string name="set_reindex_desc">A zenei könyvtár újratöltése, lehetőség szerint a gyorstárazott címkék használatával</string>
@@ -262,12 +244,9 @@
     <string name="desc_auxio_icon">Yorune ikon</string>
     <string name="def_disc">Nincs lemez</string>
     <string name="fmt_editing">%s szerkesztése</string>
-    <string name="set_square_covers">Négyzet alakú albumborítók</string>
-    <string name="set_square_covers_desc">Az összes albumborító 1:1 arányra vágása</string>
     <string name="lbl_song">Dal</string>
     <string name="lbl_parent_detail">Megnéz</string>
     <string name="set_play_song_by_itself">Dal lejátszása önmagában</string>
-    <string name="lbl_sort_direction">Irány</string>
     <string name="lbl_sort_mode">Rendezés</string>
     <string name="lbl_selection">Kiválasztás</string>
     <string name="desc_selection_image">Kép kiválasztás</string>
@@ -280,12 +259,7 @@
     <string name="lbl_demo">Demó</string>
     <string name="lbl_replaygain_track">ReplayGain Track módosítása</string>
     <string name="lbl_replaygain_album">ReplayGain Album módosítása</string>
-    <string name="lbl_author">Szerző</string>
-    <string name="lbl_donate">Adományozás</string>
-    <string name="lbl_supporters">Támogatók</string>
-    <string name="lng_supporters_promo">Adományozzon a projektnek, hogy itt legyen a neved!</string>
     <string name="set_remember_pause">Szünet megjegyzése</string>
-    <string name="set_remember_pause_desc">A lejátszás/szünet megmarad a várólista kihagyásakor vagy szerkesztésekor</string>
     <string name="lbl_path">Cím</string>
     <string name="def_album_count">Nincsenek albumok</string>
     <string name="lbl_export_playlist">Lejátszási lista exportálása</string>
@@ -306,7 +280,6 @@
     <string name="set_with_hidden">Rejtett fájlok megjelenítése</string>
     <string name="set_with_hidden_desc">Rejtett audió fájlok megjelenítése (pl. .cache)</string>
     <string name="lbl_more">Több</string>
-    <string name="lbl_email">Küldj egy e-mailt</string>
     <string name="lng_empty_albums">Itt fognak megjelenni az albumaid.</string>
     <string name="lng_empty_artists">Itt fognak megjelenni az előadóid.</string>
     <string name="lng_empty_genres">Itt fognak megjelenni a műfajaid.</string>
@@ -318,8 +291,5 @@
     <string name="set_cover_mode_save_space">Helytakarékos</string>
     <string name="cdc_alac">Apple veszteségmentes audió kodek (ALAC)</string>
     <string name="cdc_unknown">Ismeretlen</string>
-    <string name="lbl_feedback">Visszajelzés</string>
     <string name="lbl_github">Hozz létre egy hibajegyet a GitHubon</string>
-    <string name="set_excluded_locations">Kizárt mappák</string>
-    <string name="set_excluded_locations_desc">Mappák kihagyása a zenevizsgálatból</string>
 </resources>

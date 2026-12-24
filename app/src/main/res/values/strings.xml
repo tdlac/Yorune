@@ -23,7 +23,6 @@
     <string name="lbl_daily_recommend">Daily Picks</string>
     <string name="lbl_recently_added">Recently Added</string>
     <string name="lbl_recently_played">Recently Listened</string>
-    <string name="lbl_album_artist_detail">Circle Details</string>
     <string name="lng_empty_album_artists">No circles</string>
     <string name="lng_empty_discover">Nothing here yet</string>
 
@@ -135,7 +134,6 @@
     <string name="lbl_sort">Sort</string>
     <string name="lbl_sort_mode">Sort by</string>
     <string name="lbl_sort_basis">Current sort</string>
-    <string name="lbl_sort_direction">Direction</string>
     <string name="lbl_sort_asc">Ascending</string>
     <string name="lbl_sort_dsc">Descending</string>
 
@@ -188,7 +186,6 @@
     <string name="lbl_description">Description</string>
     <string name="lbl_summary">Summary</string>
     <string name="lbl_copied_rj">Copied work ID: %s</string>
-    <string name="lbl_copy_content">Copy content</string>
     <string name="lbl_path">Path</string>
     <!-- As in audio format -->
     <string name="lbl_format">Format</string>
@@ -239,10 +236,8 @@
     <string name="lng_update_none">You are already on the latest version.</string>
     <string name="err_update_check_failed">Could not check for updates. Please try again later.</string>
     <string name="lbl_code">Source code</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="lbl_documentation">Documentation</string>
     <string name="lbl_links_and_feedback">Links &amp; feedback</string>
-    <string name="lbl_licenses">Licenses</string>
     <string name="lbl_diagnostics">Export diagnostic logs</string>
     <string name="lbl_library_counts">Library statistics</string>
 
@@ -254,20 +249,13 @@
     <!-- As in to report an error -->
     <string name="lbl_report">Report</string>
 
-    <string name="lbl_attribution">Based on Auxio</string>
     <string name="lbl_maintainer">Developer</string>
     <string name="lbl_about_open_source">Open source &amp; attribution</string>
     <string name="lbl_gpl_license">GNU GPLv3 license</string>
     <string name="lbl_upstream_auxio">Upstream Auxio source code</string>
     <string name="lbl_third_party_licenses">Third-party open-source notices</string>
     <string name="desc_copy_version">Copy version info</string>
-    <string name="lbl_author">Author</string>
-    <string name="lbl_author_name">Alexander Capehart</string>
-    <string name="lbl_feedback">Feedback</string>
     <string name="lbl_github">Make an issue on GitHub</string>
-    <string name="lbl_email">Send an email</string>
-    <string name="lbl_donate">Donate</string>
-    <string name="lbl_supporters">Supporters</string>
 
     <!-- Long Namespace | Longer Descriptions -->
     <eat-comment />
@@ -285,7 +273,6 @@
     <string name="lng_diagnostics_exported">Diagnostic logs exported</string>
     <string name="lng_playlist_deleted">Playlist deleted</string>
     <string name="lng_playlist_added">Added to playlist</string>
-    <string name="lng_supporters_promo">Donate to the project to get your name added here!</string>
     <string name="lng_attribution">Yorune is developed by tdlac based on Auxio by Alexander Capehart and distributed under the GNU General Public License v3 (GPLv3). The original author does not maintain or support this release.</string>
     <string name="lng_version_copied">Version info copied</string>
     <string name="lng_third_party_notices">Yorune incorporates and builds upon the following open-source projects:\n\n• Auxio (Alexander Capehart) — GNU GPLv3\n• AndroidX Libraries &amp; Media3 (ExoPlayer) — Apache-2.0\n• Jellyfin Media3 FFmpeg Decoder &amp; FFmpeg — Apache-2.0 / LGPL-2.1+\n• Material Components for Android — Apache-2.0\n• Coil Image Loading — Apache-2.0\n• OkHttp — Apache-2.0\n• SMBJ — Apache-2.0\n• Dagger / Hilt — Apache-2.0\n• Timber — Apache-2.0\n\nFonts: This software uses MiSans by Xiaomi (proprietary MiSans Font Intellectual Property License Agreement), Marcellus, Maple Mono, and Auxio Lyric Sans SC derived from Noto Sans SC (SIL OFL 1.1). Font license texts are included in the source distribution.</string>
@@ -313,8 +300,6 @@
 
     <string name="set_root_title">Settings</string>
 
-    <string name="set_ui">Look and feel</string>
-    <string name="set_ui_desc">Change the theme and colors of the app</string>
     <string name="set_theme">Theme</string>
     <string name="set_theme_auto">Automatic</string>
     <string name="set_theme_day">Light</string>
@@ -322,8 +307,6 @@
     <string name="set_accent">Color scheme</string>
     <string name="set_black_mode">Pure black theme</string>
     <string name="set_black_mode_desc">Pure black in dark mode</string>
-    <string name="set_round_mode">Rounded corners</string>
-    <string name="set_round_mode_desc">Round the corners of covers, the playback panel, and other UI elements</string>
     <string name="set_font_scale">Text size</string>
     <string name="set_font_scale_compact">Compact (90%)</string>
     <string name="set_font_scale_default">Standard (100%)</string>
@@ -335,13 +318,8 @@
     <string name="set_corner_scale_default">Standard</string>
     <string name="set_corner_scale_rounded">Rounded</string>
 
-    <string name="set_personalize">Personalize</string>
-    <string name="set_personalize_desc">Customize UI controls and behavior</string>
-    <string name="set_display">Display</string>
     <string name="set_lib_tabs">Library tabs</string>
-    <string name="set_lib_tabs_desc">Change visibility and order of library tabs</string>
     <string name="set_home_modules">Home modules</string>
-    <string name="set_home_modules_desc">Choose and arrange what appears on the Discover page</string>
     <string name="lbl_home_modules">Home modules</string>
     <string name="lbl_module_error">This module could not be loaded</string>
     <string name="lbl_module_empty">Nothing here yet</string>
@@ -394,7 +372,6 @@
     <string name="set_saf_multithread">Multithreaded folder scan</string>
     <string name="set_saf_multithread_desc">Local library only: faster folder scan (may fail on some devices)</string>
     <string name="set_exclude_non_music">Exclude non-music</string>
-    <string name="set_exclude_non_music_desc">Ignore audio that is not music, such as podcasts</string>
     <string name="set_with_hidden">Include hidden files</string>
     <string name="set_with_hidden_desc">Include hidden folders such as .cache</string>
     <string name="set_separators">Multi-value separators</string>
@@ -408,7 +385,6 @@
     <string name="set_intelligent_sorting">Ignore articles when sorting</string>
     <string name="set_intelligent_sorting_desc">Sort names that start with a number or a word like "the" correctly (works best on english-language libraries)</string>
     <string name="set_hide_collaborators">Hide collaborators</string>
-    <string name="set_hide_collaborators_desc">List only the artists credited directly on an album (more accurate on well-tagged libraries)</string>
     <string name="set_images">Images</string>
     <string name="set_cover_mode">Cover quality</string>
     <string name="set_cover_mode_off">Off</string>
@@ -416,8 +392,6 @@
     <string name="set_cover_mode_balanced">Balanced</string>
     <string name="set_cover_mode_high_quality">High quality</string>
     <string name="set_cover_mode_as_is">As is</string>
-    <string name="set_square_covers">Force square covers</string>
-    <string name="set_square_covers_desc">Crop all album covers to a 1:1 aspect ratio</string>
 
     <string name="set_audio">Audio</string>
     <string name="set_audio_desc">Output devices and loudness balancing</string>
@@ -429,18 +403,14 @@
     <string name="msg_speaker_muted">Playing through the speaker, audio is muted</string>
     <string name="desc_speaker_muted">Play out loud</string>
     <string name="set_rewind_prev">Rewind before skipping back</string>
-    <string name="set_rewind_prev_desc">Rewind before skipping to the previous song</string>
     <string name="set_prev_rewind_window">Rewind window</string>
-    <string name="set_prev_rewind_window_desc">How far into a track the previous button rewinds instead of skipping back</string>
     <string name="set_prev_rewind_3s">3 seconds</string>
     <string name="set_prev_rewind_10s">10 seconds</string>
     <string name="set_prev_rewind_30s">30 seconds</string>
     <string name="set_repeat_pause">Pause on repeat</string>
-    <string name="set_repeat_pause_desc">Pause each time a repeated song returns to its start</string>
     <string name="set_record_listen_stats">Record listening statistics</string>
     <string name="set_record_listen_stats_desc">Stored on this device only</string>
     <string name="set_remember_pause">Remember play/pause</string>
-    <string name="set_remember_pause_desc">Keep the playing or paused state after skipping or editing the queue</string>
     <string name="set_remember_position">Remember song position</string>
     <string name="set_remember_position_desc">Resets when playback restarts</string>
     <string name="set_replay_gain">Volume normalization</string>
@@ -450,16 +420,12 @@
     <string name="set_replay_gain_mode_album">Prefer album</string>
     <string name="set_replay_gain_mode_dynamic">Prefer album when playing an album</string>
     <string name="set_pre_amp">Pre-amp</string>
-    <string name="set_pre_amp_desc">Adds one more level of gain on top of the existing ReplayGain adjustment</string>
     <string name="set_pre_amp_with">Adjustment with tags</string>
     <string name="set_pre_amp_without">Adjustment without tags</string>
     <string name="set_pre_amp_warning">Warning: Changing the pre-amp to a high positive value may result in peaking on some audio tracks.</string>
 
     <string name="set_library">Library &amp; tags</string>
     <string name="set_locations">Music sources</string>
-    <string name="set_locations_desc">Manage where music should be loaded from</string>
-    <string name="set_webdav">WebDAV storage</string>
-    <string name="set_webdav_desc">Configure remote WebDAV server and credentials</string>
     <string name="set_webdav_wifi_only">Wi-Fi only</string>
     <string name="set_webdav_wifi_only_desc">Pause cloud playback and downloads on mobile data</string>
     <string name="lbl_webdav_url">Server URL</string>
@@ -474,9 +440,7 @@
     <string name="msg_webdav_saved">WebDAV configuration saved</string>
     <string name="lbl_webdav_sync">Update library</string>
     <string name="lbl_webdav_full_rescan">Full rescan</string>
-    <string name="lbl_webdav_scanning">Scanning WebDAV directories…</string>
     <string name="lbl_webdav_scanning_format">Scanning folders… (%1$d found, %2$d files)</string>
-    <string name="lbl_webdav_comparing">Checking for changes…</string>
     <string name="lbl_webdav_comparing_format">Comparing… (%1$d/%2$d)</string>
     <string name="lbl_webdav_parsing">Extracting tags (%1$d/%2$d)…</string>
     <string name="lbl_webdav_parsing_format">Re-extracting tags… (%1$d updated so far)</string>
@@ -491,17 +455,13 @@
     <string name="set_webdav_reindex_desc">Incremental scan for new or changed cloud tracks</string>
     <string name="set_webdav_rescan">Full rescan</string>
     <string name="set_webdav_rescan_desc">Clear cache and re-fetch all cloud metadata and covers</string>
-    <string name="lbl_remote_backend_mode">Connection mode</string>
     <string name="lbl_remote_backend_webdav">WebDAV (AList)</string>
-    <string name="lbl_remote_backend_cloud139">China Mobile Cloud (direct)</string>
     <string name="lbl_cloud139_root_path">Cloud library root folder</string>
     <string name="lbl_cloud139_login">Sign in to China Mobile Cloud</string>
     <string name="lbl_cloud139_upgrade_full_login">Sign in for full drive access</string>
-    <string name="lbl_cloud139_check_auth">Check authorization status</string>
     <string name="lbl_cloud139_reopen_auth">Reopen authorization page</string>
     <string name="lbl_cloud139_logout">Sign out</string>
     <string name="lbl_webdav_modal_title">Cloud storage &amp; library sync</string>
-    <string name="lbl_webdav_modal_subtitle">Configure remote streaming and local metadata cache</string>
     <string name="lbl_webdav_mode_section">Protocol &amp; provider</string>
     <string name="lbl_webdav_badge_webdav">WebDAV</string>
     <string name="lbl_webdav_badge_cloud139">Cloud139</string>
@@ -576,11 +536,6 @@
     <string name="set_filter_mode">Filter mode</string>
     <string name="set_include">Include</string>
     <string name="set_exclude">Exclude</string>
-    <string name="set_extra_settings">More settings</string>
-    <string name="set_fs_cache">Use file-system cache</string>
-    <string name="set_fs_cache_desc">Improves loading times, but can prevent new music from being added</string>
-    <string name="set_excluded_locations">Excluded folders</string>
-    <string name="set_excluded_locations_desc">Manage folders to exclude from music loading</string>
     <string name="set_reindex">Update library</string>
     <string name="set_reindex_desc">Incremental scan for new or changed tracks</string>
     <!-- Different from "Reload music" -->
@@ -652,37 +607,23 @@
     <string name="set_listen_stats_desc">Boards of what you listened to, and how often</string>
     <string name="set_sleep_timer_desc">Stop playback after a number of minutes or songs</string>
     <string name="set_group_theme">Theme &amp; colors</string>
-    <string name="set_group_theme_desc">Overall tone and light/dark</string>
     <string name="set_group_covers">Work covers</string>
-    <string name="set_group_covers_desc">How covers look and how they load</string>
     <string name="set_group_chrome">Interface elements</string>
-    <string name="set_group_chrome_desc">Home tabs and the playback bar</string>
     <string name="set_group_start">Playback starting point</string>
-    <string name="set_group_start_desc">What plays when you tap a song</string>
     <string name="set_group_seek">Seeking &amp; repeat</string>
-    <string name="set_group_seek_desc">Previous track, repeat, shuffle</string>
     <string name="set_group_state">State &amp; exit</string>
-    <string name="set_group_state_desc">What survives skipping, relaunching, and leaving</string>
     <string name="set_group_output">Output &amp; devices</string>
-    <string name="set_group_output_desc">Headphones and the built-in speaker</string>
     <string name="set_group_loudness">Loudness balancing</string>
-    <string name="set_group_loudness_desc">ReplayGain compensation</string>
     <string name="set_group_sources">Sources</string>
-    <string name="set_group_sources_desc">Where music is read from</string>
     <string name="set_group_refresh">Refreshing</string>
-    <string name="set_group_refresh_desc">When the library gets rescanned</string>
     <string name="set_group_tags">Tag parsing</string>
-    <string name="set_group_tags_desc">Multiple values inside one field</string>
     <string name="set_group_floating">Desktop floating lyrics</string>
     <string name="set_group_floating_desc">Drawn above other apps</string>
     <string name="set_group_notification">Status bar lyrics</string>
     <string name="set_group_notification_desc">Display real-time scrolling lyrics in the top status bar</string>
     <string name="set_group_backup">Backup</string>
-    <string name="set_group_backup_desc">Everything is a local zip file</string>
     <string name="set_group_storage">Storage</string>
-    <string name="set_group_storage_desc">Cache usage</string>
     <string name="set_group_listen">Listening data</string>
-    <string name="set_group_listen_desc">Stored on this device only</string>
 
     <!-- Error Namespace | Error Labels -->
     <string name="err_index_failed">Music loading failed</string>
@@ -705,7 +646,6 @@
     <string name="desc_skip_prev">Skip to last song</string>
     <string name="desc_change_repeat">Change repeat mode</string>
     <string name="desc_shuffle">Turn shuffle on or off</string>
-    <string name="desc_exit">Stop playback</string>
 
     <string name="desc_remove_song">Remove this song</string>
     <string name="desc_song_handle">Move this song</string>
@@ -889,7 +829,6 @@
     <string name="lbl_loading_lyrics">Loading lyrics…</string>
     <string name="lbl_no_lyrics">No lyrics</string>
     <string name="set_group_lyric_display">Multilingual lyrics</string>
-    <string name="set_group_lyric_display_desc">Default display when multiple subtitle files exist in the same folder</string>
     <string name="set_lyric_display_mode">Multilingual lyric display</string>
     <string name="lbl_lyric_mode_bilingual">Bilingual</string>
     <string name="lbl_lyric_mode_original">Original only</string>
@@ -922,7 +861,6 @@
     <string name="lbl_translate_model">Model name</string>
     <string name="lbl_fetch_models">Models</string>
     <string name="lbl_translate_custom_prompt">Custom System Prompt (optional)</string>
-    <string name="desc_translate_prompt_hint">Leave blank to use built-in Otome Drama / ASMR translation prompt.</string>
     <string name="lbl_reset_default_prompt">Reset prompt</string>
     <string name="lbl_test_connection">Test</string>
     <string name="lbl_save_api_config">Save</string>
@@ -939,7 +877,6 @@
     <string name="desc_subtitle_offset_hint">Negative: earlier · Positive: later</string>
     <string name="lbl_offset_reset">Reset</string>
     <string name="lbl_subtitle_resplit_title">Re-split long lines</string>
-    <string name="desc_subtitle_resplit_hint">Split merged long lines by punctuation &amp; pacing, stored privately in Yorune</string>
     <string name="lbl_action_resplit">Re-split</string>
     <string name="lbl_subtitle_editor_title">Timeline &amp; Subtitle Editor</string>
     <string name="lbl_editor_add_cue">+ Add</string>
@@ -1065,7 +1002,6 @@
     <string name="fmt_floating_lyrics_style_summary">%1$s · Text %2$d%% · Background %3$d%%</string>
     <string name="fmt_floating_lyrics_hex_color" translatable="false">#%06X</string>
     <string name="lbl_floating_lyrics_lock">Lock</string>
-    <string name="lbl_floating_lyrics_unlock">Unlock</string>
     <string name="msg_overlay_permission_required">Please grant display over other apps permission for floating lyrics</string>
     <string name="msg_floating_lyrics_locked">Floating lyrics locked (touch-through enabled). Unlock in player menu or settings</string>
     <string name="msg_floating_lyrics_unlocked">Floating lyrics unlocked</string>
@@ -1102,7 +1038,6 @@
     <string name="lbl_album_in_progress">In progress</string>
     <string name="lbl_album_completed">Completed</string>
     <string name="lbl_album_subtitle">Subtitle</string>
-    <string name="lbl_none">None</string>
     <string name="lbl_album_progress">Progress</string>
     <string name="lbl_album_badges">Card badges</string>
     <string name="desc_album_badges">Up to 2</string>
@@ -1150,7 +1085,6 @@
     <string name="msg_image_saved">Saved to gallery</string>
     <string name="lbl_share_image">Share image</string>
     <string name="lbl_save_image">Save image</string>
-    <string name="lbl_font_size">Font Size</string>
     <string name="lbl_encoding">Encoding</string>
     <string name="lbl_no_extra_media">No bonus material found</string>
     <string name="msg_detecting_extra_media">Searching for bonus media…</string>
@@ -1160,7 +1094,6 @@
     <string name="lbl_my_review">My review</string>
     <string name="lbl_review_write">Write a review</string>
     <string name="lbl_review_hint">Listening impressions</string>
-    <string name="lbl_review_unrated">Unrated</string>
     <string name="lbl_review_empty">No review yet</string>
     <string name="lbl_review_saved">Review saved</string>
     <string name="lbl_review_removed">Review removed</string>
@@ -1228,7 +1161,6 @@
     <string name="lbl_doujin_fetch_title">Fetch DLsite metadata</string>
     <string name="lbl_doujin_fetch_start">Fetch</string>
     <string name="lbl_doujin_code">Work code (RJ…)</string>
-    <string name="msg_doujin_fetch_hint">Looked up on DLsite and saved with this album\'s record. Purchase details and hand-edited fields are kept as they are.</string>
     <string name="msg_doujin_fetch_empty_code">Enter a work code first</string>
     <string name="lbl_search_empty_hint">Search your library</string>
     <string name="lng_search_empty_desc">Find tracks, albums, circles, voice actors, or RJ codes.</string>
@@ -1277,12 +1209,10 @@
     <string name="lbl_artist_profile_characters">Characters</string>
     <string name="lbl_artist_profile_empty">No info yet</string>
     <string name="lbl_profile_years">Release years</string>
-    <string name="lbl_profile_badge_circle">Circle</string>
     <string name="lbl_profile_badge_series">Series</string>
     <string name="lbl_profile_badge_costar">Multi-CV</string>
     <string name="lbl_profile_open_circle">Open circle page</string>
     <string name="lbl_profile_cv_frequent">Frequent voice actors</string>
-    <string name="lbl_profile_cv_others">Other CVs</string>
     <string name="lbl_profile_cv_others_single">Other CVs (1 work each)</string>
     <string name="fmt_profile_cv_share">%1$d works · %2$d%%</string>
     <string name="fmt_profile_cv_share_one">%1$d work · %2$d%%</string>
@@ -1336,12 +1266,10 @@
     <string name="msg_series_cleared">Series override cleared</string>
     <string name="msg_series_save_failed">Failed to save series</string>
     <string name="lbl_album_price_estimate">(estimated; payment not recorded)</string>
-    <string name="lbl_album_series_unknown">Series membership not confirmed</string>
     <string name="fmt_album_series_works">Related series works · %1$d in library</string>
     <string name="lbl_album_series_evidence">Matched series names or explicit sequel / edition references in the work description.</string>
     <string name="fmt_album_official_series_works">DLsite series · %1$d other works</string>
     <string name="lbl_album_official_series_evidence">Works listed under the same series on DLsite. Titles not in the library open on the web.</string>
-    <string name="lbl_album_official_series_evidence_uncached">Showing cached metadata. Tap \"Check updates\" to refresh and deduplicate editions.</string>
     <string name="lbl_album_not_in_library">Not in library</string>
     <string name="fmt_album_character_works">Other character works · %1$d in library</string>
     <string name="lbl_album_character_evidence">Matching character name and circle; series membership not confirmed.</string>
@@ -1380,10 +1308,8 @@
     <string name="lbl_minutes">Minutes</string>
     <string name="lbl_tracks">Tracks</string>
     <string name="lbl_or">or</string>
-    <string name="msg_sleep_timer_active">Timer active</string>
     <string name="msg_sleep_timer_inactive">Off</string>
     <string name="msg_sleep_timer_stopped">Sleep timer stopped</string>
-    <string name="fmt_sleep_preset_minutes">%d min</string>
 
     <plurals name="fmt_sleep_timer_stop_after_n_tracks">
         <item quantity="one">Stop playback after this song</item>
@@ -1743,7 +1669,6 @@
     <string name="lbl_eq_asmr_relax">Relax</string>
     <string name="lbl_eq_asmr_focus">Focus</string>
     <string name="lbl_playback_speed">Playback Speed</string>
-    <string name="lbl_playback_speed_hint">Adjust audio speed (0.5× – 2.0×)</string>
     <string name="fmt_playback_speed_toast">Playback speed %1$s</string>
     <string name="fmt_sleep_timer_quick_started">Quick started: %1$s (long-press to edit)</string>
     <string name="lbl_genre_module">Genre</string>
@@ -1875,4 +1800,78 @@
     <string name="msg_playlist_discard">Discard unsaved playlist changes?</string>
     <string name="lbl_discard">Discard</string>
     <string name="desc_expand_fullscreen_lyrics">Fullscreen lyrics</string>
+
+    <string name="desc_toggle_expand">Expand or collapse</string>
+    <string name="fmt_track_count_short">%1$d tracks</string>
+    <string name="msg_zip_tap_to_expand_with_size">%1$s · Tap to expand archive folder</string>
+    <string name="msg_zip_tap_to_expand">Tap to expand archive folder</string>
+    <string name="msg_zip_expanding_nested_with_size">Expanding nested archive (%1$s). The first expansion caches compressed entries locally, please wait…</string>
+    <string name="msg_zip_expanding_nested">Expanding nested archive, please wait…</string>
+    <string name="msg_status_bar_lyric_preview">Status bar lyrics live preview · Scroll speed adapts to each line\'s duration · Yorune</string>
+    <string name="lbl_ai_preset_bailian">Alibaba Cloud Bailian</string>
+    <string name="lbl_ai_preset_siliconflow">SiliconFlow</string>
+    <string name="lbl_ai_preset_zhipu">Zhipu BigModel</string>
+    <string name="lbl_ai_preset_volcengine">Volcengine Ark</string>
+    <string name="lbl_ai_preset_modelscope">ModelScope</string>
+    <string name="lbl_web_switch_mobile">Mobile site</string>
+    <string name="lbl_web_switch_desktop">Desktop site</string>
+    <string name="err_secure_storage_login_failed">Secure storage is unavailable; failed to encrypt credentials (plaintext storage rejected)</string>
+    <string name="msg_tingwu_login_success">Signed in to Tongyi Tingwu (daily free transcription quota enabled)</string>
+    <string name="lbl_tingwu_login_title">Sign in to Tongyi Tingwu (Beta)</string>
+    <string name="msg_tingwu_login_notice">Beta feature: relies on third-party web endpoints and may be rate-limited or unavailable due to platform policy changes. Sign-in state will be saved automatically.</string>
+    <string name="lbl_paste_cookie_manual">Paste Cookie</string>
+    <string name="hint_tingwu_cookie">Paste the full Cookie string from browser request headers</string>
+    <string name="lbl_tingwu_paste_cookie_title">Paste Tongyi Tingwu Cookie</string>
+    <string name="msg_tingwu_cookie_privacy">Only the required Tingwu auth cookies are kept and sent exclusively to tingwu.aliyun.com; all other cookies are discarded.</string>
+    <string name="err_tingwu_cookie_too_long">Pasted content is too long. Please paste only the Tingwu Cookie header.</string>
+    <string name="err_tingwu_cookie_missing_ticket">No login ticket found in Cookie (login_aliyunid_ticket / aliyungm_t)</string>
+    <string name="err_tingwu_cookie_save_failed">Secure storage is unavailable; failed to encrypt Cookie (plaintext storage rejected)</string>
+    <string name="msg_tingwu_cookie_saved">Tongyi Tingwu Cookie saved securely</string>
+    <string name="msg_ai_api_key_required">Configure an API key in Settings → Lyrics &amp; Notifications → Subtitle Recognition &amp; AI Translation first</string>
+    <string name="lbl_delete_private_subtitles">Delete in-app subtitles</string>
+    <string name="msg_delete_private_subtitles_confirm">This will delete Tingwu transcripts, re-split copies, and AI translations generated inside Yorune for this track. Original audio and cloud files will not be affected. Delete?</string>
+    <string name="msg_private_subtitles_deleted">In-app subtitles deleted for this track</string>
+    <string name="lbl_resplit_compact">Compact (≤ 20 chars/line)</string>
+    <string name="lbl_resplit_standard">Standard (≤ 26 chars/line, recommended)</string>
+    <string name="lbl_resplit_loose">Relaxed (≤ 34 chars/line)</string>
+    <string name="lbl_resplit_density_title">Choose line-split density</string>
+    <string name="msg_resplit_done">Re-split complete: %1$d lines → %2$d lines</string>
+    <string name="msg_resplit_already_short">All subtitle lines are already short; no split needed</string>
+    <string name="lbl_subtitle_source_tingwu">Tingwu transcript</string>
+    <string name="lbl_subtitle_source_cloud_copy">Cloud original copy</string>
+    <string name="lbl_subtitle_source_split">Re-split</string>
+    <string name="lbl_subtitle_source_app">In-app original</string>
+    <string name="lbl_subtitle_ai_translation">AI translation%1$s</string>
+    <string name="fmt_private_subtitles_meta">In-app subtitles: %1$s</string>
+    <string name="msg_tingwu_auth_valid">Tongyi Tingwu session valid: %1$s</string>
+    <string name="err_tingwu_auth_check_failed">Verification failed: %1$s</string>
+    <string name="lbl_tingwu_logout">Sign out of Tongyi Tingwu</string>
+    <string name="msg_tingwu_logout_confirm">Signing out will clear the saved Tongyi Tingwu session on this device. Continue?</string>
+    <string name="msg_tingwu_logged_out">Signed out of Tongyi Tingwu</string>
+    <string name="lbl_logged_in">Signed in</string>
+    <string name="lbl_not_logged_in">Not signed in</string>
+    <string name="err_ai_base_url_empty">Enter an API base URL first</string>
+    <string name="msg_ai_no_models_returned">This endpoint returned no models; please enter one manually</string>
+    <string name="fmt_ai_choose_model_title">Choose model (%1$d total)</string>
+    <string name="err_ai_fetch_models_generic">Failed to fetch models</string>
+    <string name="msg_ai_prompt_restored">Restored built-in drama CD translation prompt</string>
+    <string name="msg_ai_config_saved">Translation API settings saved</string>
+    <string name="err_secure_storage_api_key_failed">Secure storage is unavailable; failed to encrypt API key (plaintext storage rejected)</string>
+    <string name="msg_ai_test_success">Connected: %1$s</string>
+    <string name="err_ai_test_failed">Test failed: %1$s</string>
+    <string name="msg_clear_private_subtitles_confirm">This will delete all subtitles generated by Tingwu or AI translation inside Yorune. Local music folders and cloud files will not be affected. Clear all?</string>
+    <string name="msg_private_subtitles_cleared">In-app subtitle store cleared</string>
+    <string name="fmt_private_subtitles_summary">Saved subtitles for %1$d tracks (%2$s)</string>
+    <string name="lbl_cloud139_read_credentials">I\'ve signed in, read credentials</string>
+    <string name="hint_cloud139_cookie">Paste the authorization Cookie from yun.139.com (Basic prefix optional)</string>
+    <string name="lbl_cloud139_paste_cookie_title">Paste China Mobile Cloud write credentials</string>
+    <string name="msg_cloud139_paste_cookie_guide">Sign in to yun.139.com in a browser, then copy and paste the authorization Cookie value below:</string>
+    <string name="lbl_cloud139_confirm_writeback">Confirm &amp; write back</string>
+    <string name="err_cloud139_invalid_cookie">Could not recognize a valid authorization credential</string>
+    <string name="lbl_quark_default_user">Quark User</string>
+    <string name="msg_doujin_fetch_background">Moved to background; work details will update when done</string>
+    <string name="lbl_doujin_fetch_background">Run in background</string>
+    <string name="msg_doujin_fetch_running">Fetching… You can tap \"Run in background\" to browse other pages.</string>
+    <string name="msg_doujin_fetch_updated">DLsite metadata updated: %1$s</string>
+    <string name="err_doujin_fetch_failed">DLsite fetch failed (%1$s): %2$s</string>
 </resources>

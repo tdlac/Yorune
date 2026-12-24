@@ -24,17 +24,14 @@
     <string name="lbl_about">Tentang</string>
     <string name="lbl_version">Versi</string>
     <string name="lbl_code">Kode sumber</string>
-    <string name="lbl_licenses">Lisensi</string>
     <!-- Settings namespace | Settings-related labels -->
     <string name="set_root_title">Pengaturan</string>
-    <string name="set_ui">Tampilan dan nuansa</string>
     <string name="set_theme">Tema</string>
     <string name="set_theme_auto">Otomatis</string>
     <string name="set_theme_day">Cerah</string>
     <string name="set_theme_night">Gelap</string>
     <string name="set_accent">Warna</string>
     <string name="set_audio">Audio</string>
-    <string name="set_personalize">Personalisasi</string>
     <string name="set_keep_shuffle">Ingat daftar putar acak</string>
     <!-- Error Namespace | Error Labels -->
     <!-- Hint Namespace | EditText Hints -->
@@ -56,8 +53,6 @@
     <string name="lbl_save">Simpan</string>
     <string name="set_black_mode">Tema hitam</string>
     <string name="set_black_mode_desc">Gunakan tema gelap hitam pekat</string>
-    <string name="set_display">Tampilan</string>
-    <string name="set_lib_tabs_desc">Atur tab pustaka yang ditampilkan dan urutannya</string>
     <string name="set_headset_autoplay">Putar otomatis headset</string>
     <string name="set_headset_autoplay_desc">Selalu mulai memutar ketika headset tersambung (mungkin tidak berfungsi pada semua perangkat)</string>
     <string name="set_replay_gain_mode">Strategi ReplayGain</string>
@@ -76,14 +71,12 @@
     <string name="lbl_disc">Disk</string>
     <string name="lbl_song_detail">Lihat properti</string>
     <string name="lbl_format">Format</string>
-    <string name="lbl_author_name">Dikembangkan oleh Alexander Capehart</string>
     <string name="lbl_library_counts">Statistik pustaka</string>
     <string name="lbl_shuffle_shortcut_short">Acak</string>
     <string name="lbl_shuffle_shortcut_long">Acak semua</string>
     <string name="set_replay_gain_mode_track">Utamakan trek</string>
     <string name="set_replay_gain_mode_album">Utamakan album</string>
     <string name="set_pre_amp">Pra-amp ReplayGain</string>
-    <string name="set_pre_amp_desc">Pre-amp diterapkan ke penyesuaian yang ada selama pemutaran</string>
     <string name="set_pre_amp_with">Penyesuaian dengan tag</string>
     <string name="set_pre_amp_warning">Peringatan: Mengubah pre-amp ke nilai positif yang tinggi dapat mengakibatkan puncak pada beberapa trek audio.</string>
     <string name="set_play_song_none">Putar dari item yang ditampilkan</string>
@@ -91,12 +84,9 @@
     <string name="set_keep_shuffle_desc">Tetap mengacak saat memutar lagu baru</string>
     <string name="set_repeat_pause">Jeda pada pengulangan</string>
     <string name="set_rewind_prev">Putar balik sebelum melompat ke belakang</string>
-    <string name="set_rewind_prev_desc">Putar mundur sebelum melompat ke lagu sebelumnya</string>
-    <string name="set_repeat_pause_desc">Jeda saat lagu diulang</string>
     <string name="set_content">Konten</string>
     <string name="set_reindex">Muat ulang musik</string>
     <string name="set_reindex_desc">Muat ulang perpustakaan musik, menggunakan tag yang di-cache jika memungkinkan</string>
-    <string name="set_locations_desc">Kelola dari mana musik dimuat</string>
     <string name="err_no_app">Tidak ada aplikasi yang bisa membuka tugas ini</string>
     <string name="err_bad_location">Folder ini tidak didukung</string>
     <string name="desc_tab_handle">Pindahkan tab ini</string>
@@ -165,14 +155,11 @@
     <string name="set_observing">Muat ulang otomatis</string>
     <string name="set_observing_desc">Selalu muat ulang pustaka musik saat terjadi perubahan (membutuhkan notifikasi tetap)</string>
     <string name="set_behavior">Perilaku</string>
-    <string name="set_round_mode">Mode bundar</string>
-    <string name="set_round_mode_desc">Aktifkan sudut yang bundar pada elemen UI tambahan (mewajibkan sampul album bersudut bundar)</string>
     <string name="set_separators_comma">Koma (,)</string>
     <string name="set_separators_plus">Tambah (+)</string>
     <string name="lbl_date_added">Tanggal ditambahkan</string>
     <string name="set_cover_mode_high_quality">Kualitas tinggi</string>
     <string name="set_separators_semicolon">Titik koma (;)</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="set_play_song_from_genre">Putar dari aliran</string>
     <string name="lbl_genre">Aliran</string>
     <string name="set_cover_mode">Sampul album</string>
@@ -182,11 +169,8 @@
     <string name="lbl_indexing">Memuat musik</string>
     <string name="lbl_observing">Memantau pustaka musik</string>
     <string name="lng_observing">Memantau perubahan pada pustaka musik Anda…</string>
-    <string name="set_ui_desc">Ubah tema dan warna aplikasi</string>
-    <string name="set_personalize_desc">Atur UI dan tingkah laku</string>
     <string name="set_content_desc">Atur bagaimana musik dan gambar dimuat</string>
     <string name="set_music">Musik</string>
-    <string name="set_exclude_non_music_desc">Abaikan berkas audio yang bukan musik, seperti siniar</string>
     <string name="set_separators_slash">Garis miring (/)</string>
     <string name="set_images">Gambar</string>
     <string name="set_library">Pustaka</string>
@@ -222,8 +206,6 @@
     <string name="lng_playlist_deleted">Daftar putar dihapus</string>
     <string name="lbl_parent_detail">Tampilkan</string>
     <string name="set_exclude_non_music">Kecualikan item non-musik</string>
-    <string name="set_square_covers">Paksa sampul album kotak</string>
-    <string name="set_square_covers_desc">Potong semua sampul album ke aspek rasio 1:1</string>
     <string name="fmt_selected">%d dipilih</string>
     <string name="lbl_rename">Ubah nama</string>
     <string name="lbl_rename_playlist">Ubah nama daftar putar</string>
@@ -233,7 +215,6 @@
     <string name="lbl_demos">Demo</string>
     <string name="lbl_playlist_add">Tambahkan ke daftar putar</string>
     <string name="lbl_remix_group">Remix</string>
-    <string name="desc_exit">Hentikan pemutaran</string>
     <string name="lbl_delete">Hapus</string>
     <string name="lbl_sort_mode">Urutkan berdasarkan</string>
     <string name="lbl_sort_dsc">Turun</string>
@@ -242,14 +223,9 @@
     <string name="lbl_copied">Disalin</string>
     <string name="lbl_report">Laporkan</string>
     <string name="def_song_count">Tidak ada lagu</string>
-    <string name="lbl_author">Pencipta</string>
-    <string name="lbl_donate">Donasi</string>
-    <string name="lbl_supporters">Pendukung</string>
-    <string name="lng_supporters_promo">Donasi ke proyek ini agar nama Anda ditambahkan kesini!</string>
     <string name="set_separators">Pemisah nilai ganda</string>
     <string name="set_audio_desc">Konfigurasikan suara dan perilaku pemutaran</string>
     <string name="set_remember_pause">Ingat jeda</string>
-    <string name="set_remember_pause_desc">Tetap memainkan/menjeda ketika melewati atau mengatur antrean</string>
     <string name="err_export_failed">Tidak dapat mengekspor daftar putar ke berkas ini</string>
     <string name="desc_queue_bar">Buka antrean</string>
     <string name="desc_selection_image">Pemilihan gambar</string>
@@ -257,7 +233,6 @@
     <string name="def_album_count">Tidak ada album</string>
     <string name="fmt_list">%1$s, %2$s</string>
     <string name="lbl_new_playlist">Daftar putar baru</string>
-    <string name="lbl_sort_direction">Arah</string>
     <string name="lbl_windows_paths">Gunakan jalur yang kompatibel dengan Windows</string>
     <string name="lbl_live_group">Langsung</string>
     <string name="lbl_mixes">DJ Campuran</string>
@@ -283,7 +258,6 @@
     <string name="set_play_song_by_itself">Putar lagu dengan sendirinya</string>
     <string name="set_separators_desc">Konfigurasi karakter yang menunjukkan nilai tag multipel</string>
     <string name="set_intelligent_sorting">Penyortiran cerdas</string>
-    <string name="set_hide_collaborators_desc">Hanya tampilkan artis yang secara langsung dikreditkan pada sebuah album (bekerja paling baik pada pustaka yang diberi tag dengan baik)</string>
     <string name="set_hide_collaborators">Sembunyikan kolaborator</string>
     <string name="fmt_editing">Mengedit %s</string>
     <string name="fmt_def_playlist">Daftar putar %d</string>
@@ -300,9 +274,7 @@
     <string name="lbl_more">Lebih banyak</string>
     <string name="lng_empty_songs">Lagu-lagu Anda akan muncul di sini.</string>
     <string name="lbl_start_playback">Mulai pemutaran</string>
-    <string name="lbl_feedback">Umpan balik</string>
     <string name="lbl_github">Buat masalah di GitHub</string>
-    <string name="lbl_email">Kirim email</string>
     <string name="lng_tasker_start">Memulai Yorune menggunakan status yang disimpan sebelumnya. Jika tidak ada status yang disimpan, semua lagu akan diputar secara acak. Pemutaran akan dimulai segera.\n\nPERINGATAN: Hati-hati saat mengontrol layanan ini, jika Anda menutupnya dan kemudian mencoba menggunakannya lagi, aplikasi kemungkinan besar akan mengalami kegagalan.</string>
     <string name="lng_play_next">Lagu akan diputar selanjutnya</string>
     <string name="lng_empty_albums">Album Anda akan ditampilkan di sini.</string>
@@ -330,11 +302,6 @@
     <string name="set_filter_mode">Mode filter</string>
     <string name="set_include">Sertakan</string>
     <string name="set_exclude">Kecualikan</string>
-    <string name="set_extra_settings">Pengaturan tambahan</string>
-    <string name="set_fs_cache">Gunakan cache sistem berkas</string>
-    <string name="set_fs_cache_desc">Mempercepat waktu pemuatan, tetapi dapat mencegah penambahan musik baru</string>
-    <string name="set_excluded_locations">Folder yang dikecualikan</string>
-    <string name="set_excluded_locations_desc">Kelola folder yang akan dikecualikan dari proses pemuatan musik</string>
     <string name="lbl_no_folders">Tidak ada folder</string>
     <string name="desc_add_folder">Tambahkan folder</string>
     <string name="def_album">Album yang tidak diketahui</string>

@@ -20,11 +20,9 @@
     <string name="set_theme">テーマ</string>
     <string name="set_black_mode_desc">漆黒のテーマを使用</string>
     <string name="set_keep_shuffle">シャフルを記憶</string>
-    <string name="set_repeat_pause_desc">曲の繰り返し時にポーズ</string>
     <string name="desc_clear_search">検索クエリを解除</string>
     <string name="lbl_date">日付け</string>
     <string name="set_cover_mode_high_quality">高クオリティ</string>
-    <string name="set_round_mode">ラウンドモード</string>
     <string name="err_index_failed">音楽の読み込みに失敗</string>
     <string name="cdc_ogg">Ogg オーディオ</string>
     <string name="clr_cyan">シアン</string>
@@ -34,9 +32,6 @@
     <string name="set_theme_night">暗い</string>
     <string name="set_hide_collaborators">協力者を隠す</string>
     <string name="set_lib_tabs">ライブラリタブ</string>
-    <string name="set_lib_tabs_desc">ライブラリタブの視度と順序をカスタマイズ</string>
-    <string name="set_hide_collaborators_desc">アルバムで直接クレジットされたアーティストのみを表示 (適正にタグ付けされたライブラリで最適に作動します)</string>
-    <string name="set_rewind_prev_desc">前の曲にスキップ前に曲を巻き戻す</string>
     <string name="set_locations">音楽フォルダ</string>
     <string name="set_separators_plus">プラス (+)</string>
     <string name="lbl_compilation_remix">リミックスコンピレーション</string>
@@ -50,7 +45,6 @@
     <string name="set_accent">カラースキーム</string>
     <string name="set_black_mode">黒基調</string>
     <string name="set_play_song_none">表示されたアイテムから再生</string>
-    <string name="desc_exit">再生停止</string>
     <string name="clr_red">赤</string>
     <string name="lbl_date_added">追加した日付け</string>
     <string name="lbl_sample_rate">サンプルレート</string>
@@ -64,16 +58,11 @@
     <string name="lbl_ok">OK</string>
     <string name="lng_indexing">音楽ライブラリを読み込んでいます…</string>
     <string name="set_root_title">設定</string>
-    <string name="set_ui_desc">アプリのテーマと色を変更</string>
-    <string name="set_personalize">個人仕様</string>
-    <string name="set_display">ディスプレイ</string>
     <string name="set_music">音楽</string>
-    <string name="set_exclude_non_music_desc">音楽でないオーディオファイルを無視</string>
     <string name="set_separators_comma">カンマ (,)</string>
     <string name="set_separators_and">アンパサンド (&amp;)</string>
     <string name="set_replay_gain_mode_album">アルバムを優先</string>
     <string name="set_replay_gain_mode_track">トラックを優先</string>
-    <string name="set_locations_desc">音楽の読み込み元を管理</string>
     <string name="set_reindex">音楽の再読み込み</string>
     <string name="err_bad_location">このフォルダはサポートされていません</string>
     <string name="desc_track_number">トラック %d</string>
@@ -107,7 +96,6 @@
     <string name="lbl_album_details">アルバムに移動</string>
     <string name="lbl_props">曲のプロパティ</string>
     <string name="lng_queue_added">再生待ちに追加</string>
-    <string name="lbl_author_name">開発者 アレクサンダー・ケイプハート (Alexander Capehart)</string>
     <string name="desc_artist_image">%s のアーティスト画像</string>
     <string name="lbl_compilations">オムニバス</string>
     <string name="lbl_compilation">オムニバス</string>
@@ -122,15 +110,13 @@
     <string name="lbl_mixtape">ミックステープ</string>
     <string name="lbl_live_group">ライブ</string>
     <string name="lbl_size">ファイルサイズ</string>
-    <string name="lbl_licenses">使用許諾</string>
     <string name="set_reindex_desc">可能な場合、キャッシュされたタグを用いて音楽ライブラリを再読み込み</string>
     <string name="fmt_lib_genre_count">読み込みが完了したジャンル数: %d</string>
     <string name="fmt_db_neg">-%.1f デシベル</string>
     <string name="fmt_lib_album_count">読み込みが完了したアルバム数: %d</string>
     <string name="lbl_reset">リセット</string>
-    <string name="lbl_about">Auxioについて</string>
+    <string name="lbl_about">Yoruneについて</string>
     <string name="lbl_code">ソースコード</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="lbl_version">バージョン</string>
     <string name="set_headset_autoplay_desc">ヘッドセット接続時に常時再生開始 (動作しない機種あり)</string>
     <string name="set_headset_autoplay">ヘッドセット自動再生</string>
@@ -209,8 +195,6 @@
     <string name="clr_orange">オレンジ</string>
     <string name="fmt_indexing">音楽ライブラリ … を読み込み中 (%1$d/%2$d)</string>
     <string name="fmt_db_pos">+%.1f デシベル</string>
-    <string name="set_round_mode_desc">追加の UI 要素で角丸を有効にします (アルバム カバーを丸める必要があります)</string>
-    <string name="set_ui">外観</string>
     <string name="set_separators_desc">複数のタグ値を表す文字を構成する</string>
     <string name="set_bar_action">カスタム再生バー アクション</string>
     <string name="set_intelligent_sorting">ソート時に記事を無視する</string>
@@ -226,11 +210,9 @@
     <string name="lng_widget">音楽再生の表示と制御</string>
     <string name="set_replay_gain_mode">ラウドネスイコライゼーション</string>
     <string name="set_separators_warning">警告: この設定を使用すると、一部のタグが複数の値を持つと誤って解釈される場合があります。 これは、不要な区切り文字の前にバックスラッシュ (\\) を付けることで解決できます。</string>
-    <string name="set_pre_amp_desc">プリアンプは、再生中に既存の調整に適用されます</string>
     <string name="set_rescan_desc">タグ キャッシュをクリアし、音楽ライブラリを完全にリロードします (遅くなりますが、より完全になります)</string>
     <string name="set_pre_amp">ReplayGain プリアンプ</string>
     <string name="fmt_list">%1$s、%2$s</string>
-    <string name="set_personalize_desc">UI コントロールと動作をカスタマイズする</string>
     <string name="lbl_playlist">プレイリスト</string>
     <string name="lbl_playlists">プレイリスト</string>
     <string name="desc_playlist_image">%s のプレイリスト イメージ</string>
@@ -253,11 +235,7 @@
     <string name="fmt_editing">%sを編集中</string>
     <string name="lbl_appears_on">に登場します</string>
     <string name="lbl_song">曲</string>
-    <string name="set_square_covers">フォーススクエアのアルバムカバー</string>
-    <string name="set_square_covers_desc">すべてのアルバム カバーを 1:1 のアスペクト比にトリミングします</string>
     <string name="lbl_windows_paths">Windows互換パスを使用する</string>
-    <string name="lbl_donate">寄付</string>
-    <string name="lbl_supporters">サポーター</string>
     <string name="lbl_demo">デモ</string>
     <string name="lbl_demos">デモ</string>
     <string name="def_album_count">アルバムがありません</string>
@@ -270,11 +248,8 @@
     <string name="lbl_import">インポート</string>
     <string name="lbl_export">エクスポート</string>
     <string name="lbl_export_playlist">プレイリストをエクスポート</string>
-    <string name="lbl_feedback">フィードバック</string>
-    <string name="lbl_email">メールを送信</string>
     <string name="lng_playlist_imported">プレイリストをインポートしました</string>
     <string name="lng_playlist_exported">プレイリストをエクスポートしました</string>
-    <string name="lng_supporters_promo">プロジェクトに寄付して、ここにあなたの名前を追加します！</string>
     <string name="set_replay_gain_mode_off">オフ</string>
     <string name="err_import_failed">このファイルからプレイリストをインポートできません</string>
     <string name="err_export_failed">このファイルにプレイリストをエクスポートできません</string>
@@ -283,14 +258,12 @@
     <string name="cnt_mp4">%sを含むMPEG-4</string>
     <string name="set_play_song_by_itself">曲を単独で再生</string>
     <string name="lbl_report">報告</string>
-    <string name="lbl_sort_direction">順列</string>
     <string name="lbl_parent_detail">表示</string>
     <string name="lng_empty_songs">あなたの曲はここに表示されます</string>
     <string name="lng_empty_albums">あなたのアルバムはここに表示されます</string>
     <string name="lng_empty_artists">あなたのアーティストはここに表示されます</string>
     <string name="lng_empty_genres">あなたのジャンルはここに表示されます</string>
     <string name="lbl_selection">選択</string>
-    <string name="lbl_author">著者</string>
     <string name="lbl_empty_playlist">空のブレイリスト</string>
     <string name="desc_selection_image">画像の選択</string>
     <string name="lbl_imported_playlist">インポートされたプレイリスト</string>
@@ -301,7 +274,6 @@
     <string name="set_with_hidden">非表示のファイルを含む</string>
     <string name="set_with_hidden_desc">非表示のオーディオファイルを含める（例：.cache）</string>
     <string name="set_remember_pause">再開時に一時停止を記憶</string>
-    <string name="set_remember_pause_desc">キューをスキップまたは編集しても、再生/一時停止を維持する</string>
     <string name="cdc_unknown">不明</string>
     <string name="set_cover_mode_save_space">スペースの節約</string>
     <string name="cdc_alac">アップルロスレスオーディオコーデック（ALAC）</string>
@@ -318,7 +290,6 @@
     <string name="lbl_daily_recommend">本日のおすすめ</string>
     <string name="lbl_recently_added">最近追加した作品</string>
     <string name="lbl_recently_played">最近聴いた作品</string>
-    <string name="lbl_album_artist_detail">サークル詳細</string>
     <string name="lng_empty_album_artists">サークルがありません</string>
     <string name="lng_empty_discover">まだコンテンツがありません</string>
     <string name="lbl_audio">音声</string>
@@ -361,7 +332,6 @@
     <string name="lbl_description">説明</string>
     <string name="lbl_summary">あらすじ</string>
     <string name="lbl_copied_rj">作品番号をコピーしました：%s</string>
-    <string name="lbl_copy_content">内容をコピー</string>
     <string name="lbl_add">追加</string>
     <string name="lbl_clear">クリア</string>
     <string name="lbl_check_update">更新を確認</string>
@@ -380,7 +350,6 @@
     <string name="lbl_documentation">使い方</string>
     <string name="lbl_links_and_feedback">リンク &amp; フィードバック</string>
     <string name="lbl_diagnostics">診断ログを書き出す</string>
-    <string name="lbl_attribution">Auxio をベースに開発</string>
     <string name="lbl_maintainer">開発者</string>
     <string name="lbl_about_open_source">オープンソース &amp; 謝辞</string>
     <string name="lbl_gpl_license">GNU GPLv3 ライセンス</string>
@@ -411,7 +380,6 @@
     <string name="set_corner_scale_default">標準</string>
     <string name="set_corner_scale_rounded">大きく丸い</string>
     <string name="set_home_modules">ホームモジュール</string>
-    <string name="set_home_modules_desc">「見つける」ページに表示する内容を選択・並べ替え</string>
     <string name="lbl_home_modules">ホームモジュール</string>
     <string name="lbl_module_error">このモジュールを読み込めませんでした</string>
     <string name="lbl_module_empty">まだコンテンツがありません</string>
@@ -447,7 +415,6 @@
     <string name="msg_speaker_muted">本体スピーカーで再生中のため、音声をミュートしました</string>
     <string name="desc_speaker_muted">スピーカーで再生する</string>
     <string name="set_prev_rewind_window">巻き戻し範囲</string>
-    <string name="set_prev_rewind_window_desc">前の曲ボタン押下時、この秒数以内なら曲の先頭へ戻り、それより進んでいれば前の曲へ移動します</string>
     <string name="set_prev_rewind_3s">3 秒</string>
     <string name="set_prev_rewind_10s">10 秒</string>
     <string name="set_prev_rewind_30s">30 秒</string>
@@ -455,8 +422,6 @@
     <string name="set_record_listen_stats_desc">この端末内のみに保存</string>
     <string name="set_remember_position">再生位置を記憶</string>
     <string name="set_remember_position_desc">再生セッションの終了時にリセットされます</string>
-    <string name="set_webdav">WebDAV ストレージ</string>
-    <string name="set_webdav_desc">リモート WebDAV サーバーと認証情報を設定</string>
     <string name="set_webdav_wifi_only">Wi-Fi のみ</string>
     <string name="set_webdav_wifi_only_desc">モバイルデータ通信時はクラウド再生とダウンロードを一時停止</string>
     <string name="lbl_webdav_url">サーバー URL</string>
@@ -471,9 +436,7 @@
     <string name="msg_webdav_saved">WebDAV 設定を保存しました</string>
     <string name="lbl_webdav_sync">ライブラリを更新</string>
     <string name="lbl_webdav_full_rescan">全件再スキャン</string>
-    <string name="lbl_webdav_scanning">WebDAV ディレクトリをスキャン中…</string>
     <string name="lbl_webdav_scanning_format">フォルダをスキャン中…（%1$d 個のフォルダ、%2$d 個のファイル）</string>
-    <string name="lbl_webdav_comparing">変更を確認中…</string>
     <string name="lbl_webdav_comparing_format">比較中…（%1$d/%2$d）</string>
     <string name="lbl_webdav_parsing">タグを抽出中（%1$d/%2$d）…</string>
     <string name="lbl_webdav_parsing_format">タグを再抽出中…（%1$d 曲更新済み）</string>
@@ -488,17 +451,13 @@
     <string name="set_webdav_reindex_desc">クラウド上の新規・変更曲のみを差分スキャン</string>
     <string name="set_webdav_rescan">全件再スキャン</string>
     <string name="set_webdav_rescan_desc">キャッシュを消去し、クラウドのメタデータとカバーをすべて再取得</string>
-    <string name="lbl_remote_backend_mode">接続モード</string>
     <string name="lbl_remote_backend_webdav">WebDAV（AList）</string>
-    <string name="lbl_remote_backend_cloud139">中国移動クラウドドライブ（直結）</string>
     <string name="lbl_cloud139_root_path">クラウドライブラリのルートフォルダ</string>
     <string name="lbl_cloud139_login">中国移動クラウドにログイン</string>
     <string name="lbl_cloud139_upgrade_full_login">ログインしてドライブ全体へのアクセスを有効にする</string>
-    <string name="lbl_cloud139_check_auth">認証が完了しました。状態を確認</string>
     <string name="lbl_cloud139_reopen_auth">認証ページを再度開く</string>
     <string name="lbl_cloud139_logout">ログアウト</string>
     <string name="lbl_webdav_modal_title">クラウドストレージ &amp; ライブラリ同期</string>
-    <string name="lbl_webdav_modal_subtitle">リモート再生とローカルメタデータキャッシュを設定</string>
     <string name="lbl_webdav_mode_section">プロトコル &amp; プロバイダー</string>
     <string name="lbl_webdav_badge_webdav">WebDAV</string>
     <string name="lbl_webdav_badge_cloud139">移動クラウド</string>
@@ -571,11 +530,6 @@
     <string name="set_filter_mode">フィルタモード</string>
     <string name="set_include">含める</string>
     <string name="set_exclude">除外する</string>
-    <string name="set_extra_settings">その他の設定</string>
-    <string name="set_fs_cache">ファイルシステムキャッシュを使用</string>
-    <string name="set_fs_cache_desc">読み込みが高速化されますが、新しい楽曲が追加されなくなる場合があります</string>
-    <string name="set_excluded_locations">除外フォルダ</string>
-    <string name="set_excluded_locations_desc">音楽の読み込みから除外するフォルダを管理</string>
     <string name="set_clear_covers">カバーキャッシュを消去</string>
     <string name="set_clear_covers_desc">カバーキャッシュ：%1$s</string>
     <string name="set_clear_covers_desc_empty">カバーキャッシュはありません</string>
@@ -641,37 +595,23 @@
     <string name="set_listen_stats_desc">視聴ランキングと再生回数</string>
     <string name="set_sleep_timer_desc">指定した分数や曲数で再生を停止</string>
     <string name="set_group_theme">テーマと配色</string>
-    <string name="set_group_theme_desc">全体の色調と明暗</string>
     <string name="set_group_covers">作品カバー</string>
-    <string name="set_group_covers_desc">カバーの表示形式と読み込み画質</string>
     <string name="set_group_chrome">画面要素</string>
-    <string name="set_group_chrome_desc">ホームタブと再生バー</string>
     <string name="set_group_start">再生の開始位置</string>
-    <string name="set_group_start_desc">曲をタップしたときに何を再生するか</string>
     <string name="set_group_seek">シークとリピート</string>
-    <string name="set_group_seek_desc">前の曲、リピート、シャッフル</string>
     <string name="set_group_state">状態と終了</string>
-    <string name="set_group_state_desc">曲送り、再起動、アプリ離脱時に何を保持するか</string>
     <string name="set_group_output">出力とデバイス</string>
-    <string name="set_group_output_desc">ヘッドホンと内蔵スピーカー</string>
     <string name="set_group_loudness">音量の均一化</string>
-    <string name="set_group_loudness_desc">ReplayGain 補正</string>
     <string name="set_group_sources">読み込み元</string>
-    <string name="set_group_sources_desc">音楽を読み込む場所</string>
     <string name="set_group_refresh">更新</string>
-    <string name="set_group_refresh_desc">ライブラリを再スキャンするタイミング</string>
     <string name="set_group_tags">タグ解析</string>
-    <string name="set_group_tags_desc">1 つのフィールド内の複数値</string>
     <string name="set_group_floating">デスクトップ浮動歌詞</string>
     <string name="set_group_floating_desc">他のアプリの上に表示</string>
     <string name="set_group_notification">ステータスバー歌詞</string>
     <string name="set_group_notification_desc">画面上部のステータスバーにリアルタイムで流れる歌詞を表示</string>
     <string name="set_group_backup">バックアップ</string>
-    <string name="set_group_backup_desc">すべてローカルの zip ファイルで処理</string>
     <string name="set_group_storage">ストレージ</string>
-    <string name="set_group_storage_desc">キャッシュの使用量</string>
     <string name="set_group_listen">視聴データ</string>
-    <string name="set_group_listen_desc">この端末にのみ保存</string>
     <string name="err_diagnostics_export_failed">診断ログを書き出せませんでした</string>
     <string name="err_share_too_large">サイズが大きすぎて共有できません</string>
     <string name="err_share_failed">共有できませんでした</string>
@@ -727,7 +667,6 @@
     <string name="lbl_loading_lyrics">歌詞を読み込み中…</string>
     <string name="lbl_no_lyrics">歌詞なし</string>
     <string name="set_group_lyric_display">多言語歌詞</string>
-    <string name="set_group_lyric_display_desc">同じフォルダに複数字幕ファイルがある場合の既定の表示方式</string>
     <string name="set_lyric_display_mode">多言語歌詞の表示</string>
     <string name="lbl_lyric_mode_bilingual">二言語対訳</string>
     <string name="lbl_lyric_mode_original">原文のみ</string>
@@ -760,7 +699,6 @@
     <string name="lbl_translate_model">モデル名</string>
     <string name="lbl_fetch_models">モデル一覧を取得</string>
     <string name="lbl_translate_custom_prompt">カスタム System Prompt（任意）</string>
-    <string name="desc_translate_prompt_hint">空欄の場合は乙女ドラマ／ASMR 向けに最適化した標準プロンプトを使用し、ローカルの DLsite キャラクター設定や作品説明を自動で反映します。</string>
     <string name="lbl_reset_default_prompt">既定の Prompt に戻す</string>
     <string name="lbl_test_connection">接続テスト</string>
     <string name="lbl_save_api_config">保存</string>
@@ -777,7 +715,6 @@
     <string name="desc_subtitle_offset_hint">負値：早める · 正値：遅らせる</string>
     <string name="lbl_offset_reset">リセット</string>
     <string name="lbl_subtitle_resplit_title">長い行を再分割</string>
-    <string name="desc_subtitle_resplit_hint">句読点と読み上げテンポで長い結合行を分割し、Yorune 内にのみ保存します</string>
     <string name="lbl_action_resplit">再分割</string>
     <string name="lbl_subtitle_editor_title">タイムラインと字幕エディター</string>
     <string name="lbl_editor_add_cue">+ 追加</string>
@@ -902,7 +839,6 @@
     <string name="fmt_floating_lyrics_percent">%1$d%%</string>
     <string name="fmt_floating_lyrics_style_summary">%1$s · 文字 %2$d%% · 背景 %3$d%%</string>
     <string name="lbl_floating_lyrics_lock">ロック</string>
-    <string name="lbl_floating_lyrics_unlock">ロック解除</string>
     <string name="msg_overlay_permission_required">フローティング歌詞には「他のアプリの上に重ねて表示」権限を許可してください</string>
     <string name="msg_floating_lyrics_locked">フローティング歌詞をロックしました（タップ透過）。プレイヤーメニューまたは設定で解除できます</string>
     <string name="msg_floating_lyrics_unlocked">フローティング歌詞のロックを解除しました</string>
@@ -936,7 +872,6 @@
     <string name="lbl_album_in_progress">聴取中</string>
     <string name="lbl_album_completed">完聴</string>
     <string name="lbl_album_subtitle">サブタイトル</string>
-    <string name="lbl_none">なし</string>
     <string name="lbl_album_progress">進捗</string>
     <string name="lbl_album_badges">カードバッジ</string>
     <string name="desc_album_badges">最大 2 件</string>
@@ -979,7 +914,6 @@
     <string name="msg_image_saved">ギャラリーに保存しました</string>
     <string name="lbl_share_image">画像を共有</string>
     <string name="lbl_save_image">ギャラリーに保存</string>
-    <string name="lbl_font_size">文字サイズ</string>
     <string name="lbl_encoding">文字コード</string>
     <string name="lbl_no_extra_media">特典資料が見つかりません</string>
     <string name="msg_detecting_extra_media">特典資料を検索中…</string>
@@ -988,7 +922,6 @@
     <string name="lbl_my_review">マイレビュー</string>
     <string name="lbl_review_write">レビューを書く</string>
     <string name="lbl_review_hint">聴いた感想</string>
-    <string name="lbl_review_unrated">未評価</string>
     <string name="lbl_review_empty">レビューはまだありません</string>
     <string name="lbl_review_saved">レビューを保存しました</string>
     <string name="lbl_review_removed">レビューを削除しました</string>
@@ -1054,7 +987,6 @@
     <string name="lbl_doujin_fetch_title">DLsite 情報を取得</string>
     <string name="lbl_doujin_fetch_start">取得を開始</string>
     <string name="lbl_doujin_code">作品号（RJ…）</string>
-    <string name="msg_doujin_fetch_hint">作品号で DLsite を検索し、この作品の情報に保存します。購入情報と手入力した項目はそのまま保持されます。</string>
     <string name="msg_doujin_fetch_empty_code">先に作品号を入力してください</string>
     <string name="lbl_search_empty_hint">ライブラリを検索</string>
     <string name="lng_search_empty_desc">曲目、作品、サークル、声優、RJ 作品号を検索できます。</string>
@@ -1103,12 +1035,10 @@
     <string name="lbl_artist_profile_characters">キャラクター</string>
     <string name="lbl_artist_profile_empty">まだ情報がありません</string>
     <string name="lbl_profile_years">発売年</string>
-    <string name="lbl_profile_badge_circle">サークル</string>
     <string name="lbl_profile_badge_series">シリーズ</string>
     <string name="lbl_profile_badge_costar">複数声優共演</string>
     <string name="lbl_profile_open_circle">サークルページを開く</string>
     <string name="lbl_profile_cv_frequent">常連声優</string>
-    <string name="lbl_profile_cv_others">その他の声優</string>
     <string name="lbl_profile_cv_others_single">その他の声優（各 1 作品）</string>
     <string name="fmt_profile_cv_share">%1$d 作品 · %2$d%%</string>
     <string name="fmt_profile_cv_share_one">%1$d 作品 · %2$d%%</string>
@@ -1147,12 +1077,10 @@
     <string name="msg_series_cleared">手動指定を解除しました</string>
     <string name="msg_series_save_failed">シリーズの保存に失敗しました</string>
     <string name="lbl_album_price_estimate">（推定価格・実支払額は未記録）</string>
-    <string name="lbl_album_series_unknown">シリーズ所属は未確認</string>
     <string name="fmt_album_series_works">関連シリーズ作品 · ライブラリ内 %1$d 件</string>
     <string name="lbl_album_series_evidence">同一シリーズ名、または作品説明に明記された前作・続編・版の関係に基づきます。</string>
     <string name="fmt_album_official_series_works">DLsite シリーズ · ほか %1$d 作品</string>
     <string name="lbl_album_official_series_evidence">DLsite で同じシリーズに登録された作品です。未登録の作品はタップでブラウザを開きます。</string>
-    <string name="lbl_album_official_series_evidence_uncached">キャッシュ済みの情報を表示中です。「更新を確認」をタップすると、最新の重複排除済み名簿を取得します。</string>
     <string name="lbl_album_not_in_library">ライブラリに未登録</string>
     <string name="fmt_album_character_works">同キャラクターの他の作品 · ライブラリ内 %1$d 件</string>
     <string name="lbl_album_character_evidence">キャラクター名とサークルが一致します。シリーズ所属は未確認です。</string>
@@ -1188,10 +1116,8 @@
     <string name="lbl_minutes">分</string>
     <string name="lbl_tracks">トラック</string>
     <string name="lbl_or">または</string>
-    <string name="msg_sleep_timer_active">タイマー作動中</string>
     <string name="msg_sleep_timer_inactive">オフ</string>
     <string name="msg_sleep_timer_stopped">スリープタイマーを停止しました</string>
-    <string name="fmt_sleep_preset_minutes">%d 分</string>
     <string name="lbl_listen_stats">聴取統計</string>
     <string name="fmt_stats_duration_hours_minutes">%1$d 時間 %2$d 分</string>
     <string name="fmt_stats_duration_minutes">%1$d 分</string>
@@ -1509,7 +1435,6 @@
     <string name="lbl_eq_asmr_relax">リラックス</string>
     <string name="lbl_eq_asmr_focus">集中</string>
     <string name="lbl_playback_speed">再生速度</string>
-    <string name="lbl_playback_speed_hint">再生倍速を調整（0.5× 〜 2.0×）</string>
     <string name="fmt_playback_speed_toast">再生速度 %1$s</string>
     <string name="fmt_sleep_timer_quick_started">前回の設定で開始：%1$s（長押しで変更）</string>
     <string name="lbl_genre_module">ジャンル</string>
@@ -1633,4 +1558,88 @@
     <string name="lbl_discard">破棄</string>
     <string name="desc_expand_fullscreen_lyrics">全画面歌詞</string>
     <string name="lbl_restore_view_confirm">このタブの表示設定を初期状態に戻しますか？</string>
+
+    <plurals name="fmt_seconds"><item quantity="other">%d 秒</item></plurals>
+    <plurals name="fmt_extra_count"><item quantity="other">%d 件</item></plurals>
+    <plurals name="fmt_circle_count"><item quantity="other">%d サークル</item></plurals>
+    <plurals name="fmt_series_count"><item quantity="other">%d シリーズ</item></plurals>
+    <plurals name="fmt_character_count"><item quantity="other">%d キャラクター</item></plurals>
+    <plurals name="fmt_sleep_timer_stop_after_n_tracks"><item quantity="other">%d 曲再生後に停止</item></plurals>
+    <plurals name="fmt_minutes_remaining"><item quantity="other">%d 分</item></plurals>
+    <plurals name="fmt_songs_remaining"><item quantity="other">%d 曲</item></plurals>
+    <plurals name="fmt_sleep_timer_set_items"><item quantity="other">%d 曲の再生後に停止します</item></plurals>
+    <plurals name="fmt_sleep_timer_set_mins"><item quantity="other">%d 分後に停止します</item></plurals>
+    <string name="desc_toggle_expand">展開／折りたたみ</string>
+    <string name="fmt_track_count_short">%1$d曲</string>
+    <string name="msg_zip_tap_to_expand_with_size">%1$s · タップしてアーカイブを展開</string>
+    <string name="msg_zip_tap_to_expand">タップしてアーカイブを展開</string>
+    <string name="msg_zip_expanding_nested_with_size">ネストされたアーカイブ（%1$s）を展開中。初回はローカルにキャッシュするためしばらくお待ちください…</string>
+    <string name="msg_zip_expanding_nested">ネストされたアーカイブを展開しています…</string>
+    <string name="msg_status_bar_lyric_preview">ステータスバー歌詞プレビュー · スクロール速度は各行の長さに合わせて自動調整されます · Yorune</string>
+    <string name="lbl_ai_preset_bailian">Alibaba Cloud Bailian</string>
+    <string name="lbl_ai_preset_siliconflow">SiliconFlow</string>
+    <string name="lbl_ai_preset_zhipu">Zhipu BigModel</string>
+    <string name="lbl_ai_preset_volcengine">Volcengine Ark</string>
+    <string name="lbl_ai_preset_modelscope">ModelScope</string>
+    <string name="lbl_web_switch_mobile">モバイル版に切替</string>
+    <string name="lbl_web_switch_desktop">PC版に切替</string>
+    <string name="err_secure_storage_login_failed">セキュアストレージが利用できないため認証情報の暗号化保存に失敗しました（平文保存は拒否されました）</string>
+    <string name="msg_tingwu_login_success">Tongyi Tingwu にログインしました（毎日の無料文字起こし枠が有効です）</string>
+    <string name="lbl_tingwu_login_title">Tongyi Tingwu にログイン（Beta）</string>
+    <string name="msg_tingwu_login_notice">Beta 機能：外部 Web API に依存するため、プラットフォームの方針変更等により制限または利用不可になる場合があります。ログイン後、状態は自動保存されます。</string>
+    <string name="lbl_paste_cookie_manual">Cookie を手動貼り付け</string>
+    <string name="hint_tingwu_cookie">ブラウザのリクエストヘッダーから完全な Cookie 文字列を貼り付け</string>
+    <string name="lbl_tingwu_paste_cookie_title">Tongyi Tingwu Cookie を貼り付け</string>
+    <string name="msg_tingwu_cookie_privacy">Tingwu の認証に必要な Cookie のみを抽出し tingwu.aliyun.com にのみ送信します。その他の Cookie は自動的に破棄されます。</string>
+    <string name="err_tingwu_cookie_too_long">貼り付けた内容が長すぎます。Tingwu の Cookie ヘッダーのみを貼り付けてください</string>
+    <string name="err_tingwu_cookie_missing_ticket">Cookie 内にログインチケットが見つかりません（login_aliyunid_ticket / aliyungm_t）</string>
+    <string name="err_tingwu_cookie_save_failed">セキュアストレージが利用できないため Cookie の暗号化保存に失敗しました（平文保存は拒否されました）</string>
+    <string name="msg_tingwu_cookie_saved">Tongyi Tingwu Cookie を安全に保存しました</string>
+    <string name="msg_ai_api_key_required">先に「設定 → 歌詞と通知 → 字幕認識と AI 翻訳」で API キーを設定してください</string>
+    <string name="lbl_delete_private_subtitles">アプリ内字幕を削除</string>
+    <string name="msg_delete_private_subtitles_confirm">この曲に対して Yorune 内で生成された Tingwu 字幕・再分割コピー・AI 訳文を削除します。元の音声やクラウドファイルには影響しません。削除しますか？</string>
+    <string name="msg_private_subtitles_deleted">この曲のアプリ内字幕を削除しました</string>
+    <string name="lbl_resplit_compact">コンパクト（1行 ≤ 20文字）</string>
+    <string name="lbl_resplit_standard">標準（1行 ≤ 26文字・推奨）</string>
+    <string name="lbl_resplit_loose">ゆったり（1行 ≤ 34文字）</string>
+    <string name="lbl_resplit_density_title">長文の分割密度を選択</string>
+    <string name="msg_resplit_done">再分割完了：%1$d 行 → %2$d 行</string>
+    <string name="msg_resplit_already_short">現在の字幕はすべて短いため分割は不要です</string>
+    <string name="lbl_subtitle_source_tingwu">Tingwu 原文</string>
+    <string name="lbl_subtitle_source_cloud_copy">クラウド原文コピー</string>
+    <string name="lbl_subtitle_source_split">長文再分割</string>
+    <string name="lbl_subtitle_source_app">アプリ原文</string>
+    <string name="lbl_subtitle_ai_translation">AI 翻訳%1$s</string>
+    <string name="fmt_private_subtitles_meta">アプリ内字幕：%1$s</string>
+    <string name="msg_tingwu_auth_valid">Tongyi Tingwu セッション有効：%1$s</string>
+    <string name="err_tingwu_auth_check_failed">検証に失敗しました：%1$s</string>
+    <string name="lbl_tingwu_logout">Tongyi Tingwu からログアウト</string>
+    <string name="msg_tingwu_logout_confirm">ログアウトするとこの端末に保存された Tongyi Tingwu のログイン状態が消去されます。続行しますか？</string>
+    <string name="msg_tingwu_logged_out">Tongyi Tingwu からログアウトしました</string>
+    <string name="lbl_logged_in">ログイン済み</string>
+    <string name="lbl_not_logged_in">未ログイン</string>
+    <string name="err_ai_base_url_empty">先に API URL を入力してください</string>
+    <string name="msg_ai_no_models_returned">このエンドポイントはモデル一覧を返しませんでした。手動で入力してください</string>
+    <string name="fmt_ai_choose_model_title">モデルを選択（全 %1$d 件）</string>
+    <string name="err_ai_fetch_models_generic">モデル一覧の取得に失敗しました</string>
+    <string name="msg_ai_prompt_restored">内蔵のシチュエーションCD翻訳プロンプトを復元しました</string>
+    <string name="msg_ai_config_saved">翻訳 API 設定を保存しました</string>
+    <string name="err_secure_storage_api_key_failed">セキュアストレージが利用できないため API キーの暗号化保存に失敗しました（平文保存は拒否されました）</string>
+    <string name="msg_ai_test_success">接続成功：%1$s</string>
+    <string name="err_ai_test_failed">テスト失敗：%1$s</string>
+    <string name="msg_clear_private_subtitles_confirm">アプリ内で Tingwu 生成または AI 翻訳により保存されたすべての字幕ファイルを削除します。音楽フォルダやクラウド原本には影響しません。消去しますか？</string>
+    <string name="msg_private_subtitles_cleared">アプリ内字幕ライブラリを消去しました</string>
+    <string name="fmt_private_subtitles_summary">%1$d 曲の字幕を保存済み（%2$s）</string>
+    <string name="lbl_cloud139_read_credentials">ログイン済み・認証情報を取得</string>
+    <string name="hint_cloud139_cookie">yun.139.com の authorization Cookie を貼り付け（Basic 接頭辞は任意）</string>
+    <string name="lbl_cloud139_paste_cookie_title">中国移動クラウドの書き込み認証情報を貼り付け</string>
+    <string name="msg_cloud139_paste_cookie_guide">ブラウザで yun.139.com にログインし、Cookie の authorization 値を下に貼り付けてください：</string>
+    <string name="lbl_cloud139_confirm_writeback">確認して書き込みを続行</string>
+    <string name="err_cloud139_invalid_cookie">有効な authorization 認証情報を認識できませんでした</string>
+    <string name="lbl_quark_default_user">Quark ユーザー</string>
+    <string name="msg_doujin_fetch_background">バックグラウンド取得に切り替えました。完了後に自動更新されます</string>
+    <string name="lbl_doujin_fetch_background">バックグラウンド実行</string>
+    <string name="msg_doujin_fetch_running">取得中…「バックグラウンド実行」を押すと他のページを閲覧できます。</string>
+    <string name="msg_doujin_fetch_updated">DLsite メタデータを更新しました：%1$s</string>
+    <string name="err_doujin_fetch_failed">DLsite の取得に失敗しました（%1$s）：%2$s</string>
 </resources>

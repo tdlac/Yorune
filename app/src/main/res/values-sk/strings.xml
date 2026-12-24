@@ -65,7 +65,6 @@
     <string name="lbl_date_added">Dátum pridania</string>
     <string name="lbl_sort">Zoradiť</string>
     <string name="lbl_sort_mode">Zoradiť podľa</string>
-    <string name="lbl_sort_direction">Smer</string>
     <string name="lbl_sort_asc">Vzostupne</string>
     <string name="lbl_sort_dsc">Zostupne</string>
     <string name="lbl_playback">Práve hrá</string>
@@ -102,19 +101,11 @@
     <string name="lbl_about">O aplikácii</string>
     <string name="lbl_version">Verzia</string>
     <string name="lbl_code">Zdrojový kód</string>
-    <string name="lbl_wiki">Wiki</string>
-    <string name="lbl_licenses">Licencia</string>
     <string name="lbl_library_counts">Štatistiky knižnice</string>
     <string name="lbl_selection">Výber</string>
     <string name="lbl_error_info">Informácie o chybe</string>
     <string name="lbl_copied">Skopírovať</string>
     <string name="lbl_report">Nahlásiť</string>
-    <string name="lbl_author">Autor</string>
-    <string name="lbl_author_name">Alexander Capehart</string>
-    <string name="lbl_feedback">Spätná väzba</string>
     <string name="lbl_github">Nahlásiť problém na GitHub</string>
-    <string name="lbl_email">Poslať email</string>
-    <string name="lbl_donate">Podporiť</string>
-    <string name="lbl_supporters">Podporovatelia</string>
     <string name="lng_widget">Zobrazenie a ovládanie prehrávania hudby</string>
 </resources>

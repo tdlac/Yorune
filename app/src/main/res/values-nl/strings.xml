@@ -30,24 +30,18 @@
     <string name="lbl_about">Over</string>
     <string name="lbl_version">Versie</string>
     <string name="lbl_code">Broncode</string>
-    <string name="lbl_licenses">Licenties</string>
-    <string name="lbl_author_name">Alexander Capehart</string>
     <!-- Settings namespace | Settings-related labels -->
     <string name="set_root_title">Instellingen</string>
-    <string name="set_ui">Uiterlijk</string>
     <string name="set_theme">Thema</string>
     <string name="set_theme_auto">Automatisch</string>
     <string name="set_theme_day">Licht</string>
     <string name="set_theme_night">Donker</string>
     <string name="set_accent">Kleuren schema</string>
-    <string name="set_display">Scherm</string>
     <string name="set_audio">Audio</string>
-    <string name="set_personalize">Personaliseer</string>
     <string name="set_play_in_list_with">Bij het afspelen vanuit de bibliotheek</string>
     <string name="set_keep_shuffle">Onthoud shuffle</string>
     <string name="set_keep_shuffle_desc">Houd shuffle aan bij het afspelen van een nieuw nummer</string>
     <string name="set_rewind_prev">Terugspoelen voor het overslaan</string>
-    <string name="set_rewind_prev_desc">Terugspoelen voor het overslaan van het vorige nummer</string>
     <string name="set_content">Inhoud</string>
     <!-- Error Namespace | Error Labels -->
     <string name="err_index_failed">Laden van muziek mislukt</string>
@@ -116,10 +110,8 @@
     <string name="set_replay_gain_mode_dynamic">Voorkeur album als er een speelt</string>
     <string name="set_replay_gain_mode_track">Voorkeur track</string>
     <string name="set_replay_gain_mode_album">Voorkeur album</string>
-    <string name="set_pre_amp_desc">De voorversterker wordt toegepast op de bestaande afstelling tijdens weergave</string>
     <string name="set_locations">Muziek mappen</string>
     <string name="set_pre_amp">ReplayGain voorversterker</string>
-    <string name="set_locations_desc">Beheer waarvan muziek moet worden geladen</string>
     <string name="fmt_lib_total_duration">Totale duur: %s</string>
     <string name="lbl_shuffle_shortcut_long">Shuffle alles</string>
     <string name="lbl_ok">OK</string>
@@ -127,16 +119,12 @@
     <string name="desc_shuffle">Schakel shuffle aan of uit</string>
     <string name="set_reindex_desc">Laad de muziekbibliotheek opnieuw, indien mogelijk met behulp van gecashte tags</string>
     <string name="fmt_indexing">Uw muziekbibliotheek wordt geladen… (%1$d/%2$d)</string>
-    <string name="set_repeat_pause_desc">Pauze wanneer een nummer wordt herhaald</string>
     <string name="set_reindex">Muziek opnieuw laden</string>
     <string name="set_pre_amp_with">Aanpassing met tags</string>
     <string name="set_pre_amp_without">Aanpassing zonder tags</string>
     <string name="def_playback">Geen muziek wordt afgespeeld</string>
     <string name="set_play_in_parent_with">Bij het afspelen van item details</string>
-    <string name="set_round_mode">Ronde modus</string>
-    <string name="set_round_mode_desc">Schakel afgeronde hoeken in voor extra UI-elementen (vereist dat albumhoezen zijn afgerond)</string>
     <string name="lbl_library_counts">Bibliotheek statistieken</string>
-    <string name="set_lib_tabs_desc">Verander de zichtbaarheid en volgorde van bibliotheek tabbladen</string>
     <string name="set_headset_autoplay">Headset automatisch afspelen</string>
     <string name="set_replay_gain_mode">ReplayGain strategie</string>
     <string name="set_pre_amp_warning">Waarschuwing: Als u de voorversterker op een hoge positieve waarde zet, kan dit bij sommige audiotracks tot pieken leiden.</string>
@@ -173,8 +161,6 @@
     <string name="lbl_playlist_add">Voeg toe aan afspeellijst</string>
     <string name="lng_playlist_created">Afspeellijst gemaakt</string>
     <string name="lng_playlist_added">Toegevoegd aan afspeellijst</string>
-    <string name="set_ui_desc">Wijzig het thema en de kleuren van de app</string>
-    <string name="set_personalize_desc">Pas UI elementen en gedrag aan</string>
     <string name="set_content_desc">Bepaal hoe muziek en afbeeldingen worden geladen</string>
     <string name="set_music">Muziek</string>
     <string name="set_observing">Automatisch herladen</string>
@@ -182,9 +168,7 @@
     <string name="set_separators_comma">Komma (,)</string>
     <string name="set_separators_plus">Plus (+)</string>
     <string name="set_separators_warning">Waarschuwing: Het gebruik van deze instelling kan ertoe leiden dat sommige tags verkeerd geïnterpreteerd worden als tags met meerdere waarden. U kunt dit oplossen door ongewenste scheidingstekens vooraf te laten gaan door een backslash (\\).</string>
-    <string name="set_hide_collaborators_desc">Toon alleen artiesten die rechtstreeks op een album worden genoemd (werkt het beste op goed getagde bibliotheken)</string>
     <string name="set_intelligent_sorting_desc">Sorteer namen die beginnen met cijfers of woorden zoals \"de\" correct (werkt het beste met Engelstalige muziek)</string>
-    <string name="desc_exit">Stop afspelen</string>
     <string name="lng_indexing">Uw muziekbibliotheek laden…</string>
     <string name="set_behavior">Gedrag</string>
     <string name="lbl_compilation_remix">Remix compilatie</string>
@@ -195,7 +179,6 @@
     <string name="set_separators_slash">Schuine streep (/)</string>
     <string name="set_replay_gain">Volume normalisatie</string>
     <string name="lbl_playlist">Afspeellijst</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="lbl_reset">Reset</string>
     <string name="set_images">Afbeeldingen</string>
     <string name="set_cover_mode_balanced">Snel</string>
@@ -257,7 +240,6 @@
     <string name="set_action_mode_next">Naar volgende</string>
     <string name="set_observing_desc">Laad de muziekbibliotheek opnieuw wanneer deze wordt gewijzigd (vereist permanente melding)</string>
     <string name="set_exclude_non_music">Sluit niet-muziek uit</string>
-    <string name="set_exclude_non_music_desc">Negeer audiobestanden die geen muziek zijn, zoals podcasts</string>
     <string name="set_cover_mode">Albumhoezen</string>
     <string name="set_playback">Afspelen</string>
     <string name="set_rescan">Scan muziek opnieuw</string>
@@ -273,21 +255,13 @@
     <string name="lbl_demo">Demo</string>
     <string name="lbl_demos">Demo\'s</string>
     <string name="lbl_sort_mode">Sorteer op</string>
-    <string name="lbl_sort_direction">Richting</string>
     <string name="lbl_replaygain_track">ReplayGain spoor aanpassing</string>
     <string name="lbl_replaygain_album">ReplayGain album aanpassing</string>
-    <string name="lbl_author">Auteur</string>
-    <string name="lbl_donate">Doneer</string>
-    <string name="lbl_supporters">Supporters</string>
-    <string name="lng_supporters_promo">Doneer aan het project om uw naam hier te krijgen!</string>
-    <string name="set_square_covers">Forceer vierkante albumhoezen</string>
-    <string name="set_square_covers_desc">Snijd alle albumhoezen bij tot een verhouding van 1:1</string>
     <string name="lbl_error_info">Fout informatie</string>
     <string name="lbl_copied">Gekopieerd</string>
     <string name="lbl_parent_detail">Bekijk</string>
     <string name="lbl_selection">Selectie</string>
     <string name="set_remember_pause">Onthoud pauze</string>
-    <string name="set_remember_pause_desc">Blijf afspelen/pauzeren tijdens het overslaan of bewerken van wachtrijen</string>
     <string name="lbl_empty_playlist">Lege afspeellijst</string>
     <string name="lbl_import_playlist">Importeer afspeellijst</string>
     <string name="lbl_import">Importeer</string>
@@ -312,14 +286,12 @@
     <string name="lng_empty_playlists">Je afspeellijsten zullen hier worden weergegeven.</string>
     <string name="set_with_hidden">Inclusief verborgen bestanden</string>
     <string name="lbl_github">Meld een probleem met GitHub</string>
-    <string name="lbl_email">Stuur een e-mail</string>
     <string name="lng_empty_albums">Je albums zullen hier worden weergegeven.</string>
     <string name="lng_empty_artists">Je artiesten zullen hier worden weergegeven.</string>
     <string name="lng_empty_genres">Je genres zullen hier worden weergegeven.</string>
     <string name="def_album">Onbekend album</string>
     <string name="cnt_mp4">MPEG-4 bevat %s</string>
     <string name="set_cover_mode_save_space">Ruimte besparen</string>
-    <string name="lbl_feedback">Feedback</string>
     <string name="lbl_start_playback">Afspelen</string>
     <string name="set_with_hidden_desc">Inclusief audiobestanden die verborgen zijn (excl. .cache)</string>
 </resources>

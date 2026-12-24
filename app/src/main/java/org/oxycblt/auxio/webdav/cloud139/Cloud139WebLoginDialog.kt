@@ -32,6 +32,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.oxycblt.auxio.R
 
 /**
  * 仅在「中国移动云盘直连模式」下、用户首次尝试把 `dlsite.json` 回写到同步盘时按需弹出的内置 WebView 登录窗。
@@ -71,7 +72,7 @@ object Cloud139WebLoginDialog {
         context: Context,
         onTokenCaptured: (normalizedToken: String) -> Unit,
         onCancelled: () -> Unit = {},
-        title: String = "登录中国移动云盘",
+        title: String = context.getString(R.string.lbl_cloud139_login),
     ) {
         val dm = context.resources.displayMetrics
         val dp = dm.density
@@ -102,7 +103,7 @@ object Cloud139WebLoginDialog {
                     android.R.attr.borderlessButtonStyle,
                 )
                 .apply {
-                    text = "切换电脑版"
+                    text = context.getString(R.string.lbl_web_switch_desktop)
                     minHeight = (40 * dp).toInt()
                 }
         topBar.addView(modeToggleBtn)
@@ -151,11 +152,11 @@ object Cloud139WebLoginDialog {
         modeToggleBtn.setOnClickListener {
             desktopMode = !desktopMode
             if (desktopMode) {
-                modeToggleBtn.text = "切换手机版"
+                modeToggleBtn.text = context.getString(R.string.lbl_web_switch_mobile)
                 webView.settings.userAgentString = DESKTOP_USER_AGENT
                 webView.loadUrl(DESKTOP_LOGIN_URL)
             } else {
-                modeToggleBtn.text = "切换电脑版"
+                modeToggleBtn.text = context.getString(R.string.lbl_web_switch_desktop)
                 webView.settings.userAgentString = MOBILE_USER_AGENT
                 webView.loadUrl(MOBILE_LOGIN_URL)
             }
@@ -190,7 +191,7 @@ object Cloud139WebLoginDialog {
             if (showNotFoundToast) {
                 Toast.makeText(
                         context,
-                        "尚未检测到登录凭据，请先完成移动云盘登录",
+                        context.getString(R.string.msg_cloud139_login_required),
                         Toast.LENGTH_SHORT,
                     )
                     .show()
@@ -238,9 +239,9 @@ object Cloud139WebLoginDialog {
             MaterialAlertDialogBuilder(context)
                 .setTitle(title)
                 .setView(container)
-                .setPositiveButton("我已登录，读取凭据", null)
-                .setNeutralButton("手动粘贴 Cookie", null)
-                .setNegativeButton("取消") { _, _ -> onCancelled() }
+                .setPositiveButton(context.getString(R.string.lbl_cloud139_read_credentials), null)
+                .setNeutralButton(context.getString(R.string.lbl_paste_cookie_manual), null)
+                .setNegativeButton(context.getString(R.string.lbl_cancel)) { _, _ -> onCancelled() }
                 .setOnCancelListener { if (!captured) onCancelled() }
                 .create()
 
@@ -293,7 +294,7 @@ object Cloud139WebLoginDialog {
         val pad = (16 * context.resources.displayMetrics.density).toInt()
         val input =
             EditText(context).apply {
-                hint = "粘贴 yun.139.com 的 authorization Cookie（可带 Basic 前缀）"
+                hint = context.getString(R.string.hint_cloud139_cookie)
                 setSingleLine(false)
                 maxLines = 4
             }
@@ -306,11 +307,11 @@ object Cloud139WebLoginDialog {
 
         val dialog =
             MaterialAlertDialogBuilder(context)
-                .setTitle("手动粘贴移动云盘写入凭据")
-                .setMessage("在浏览器登录 yun.139.com 后，从 Cookie 中复制 authorization 字段值粘贴到下方：")
+                .setTitle(context.getString(R.string.lbl_cloud139_paste_cookie_title))
+                .setMessage(context.getString(R.string.msg_cloud139_paste_cookie_guide))
                 .setView(wrapper)
-                .setPositiveButton("确认并继续写回", null)
-                .setNegativeButton("取消") { _, _ -> onCancelled() }
+                .setPositiveButton(context.getString(R.string.lbl_cloud139_confirm_writeback), null)
+                .setNegativeButton(context.getString(R.string.lbl_cancel)) { _, _ -> onCancelled() }
                 .create()
 
         dialog.setOnShowListener {
@@ -320,7 +321,7 @@ object Cloud139WebLoginDialog {
                         input.text?.toString()
                     )
                 if (token == null) {
-                    input.error = "未能识别有效的 authorization 凭据"
+                    input.error = context.getString(R.string.err_cloud139_invalid_cookie)
                     return@setOnClickListener
                 }
                 dialog.dismiss()

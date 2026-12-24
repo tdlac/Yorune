@@ -48,7 +48,6 @@
     <string name="lbl_sort_mode">დაალაგე</string>
     <string name="lbl_sort_asc">ზრდადობით</string>
     <string name="lbl_sort_dsc">კლებადობით</string>
-    <string name="lbl_sort_direction">მიხედვით</string>
     <string name="lbl_play">დაკვრა</string>
     <string name="lbl_playback">ეხლა იკვრება</string>
     <string name="lbl_play_next">შემდეგი</string>
@@ -69,11 +68,7 @@
     <string name="lbl_version">ვერსია</string>
     <string name="lbl_about">აპლიკაციის შესახებ</string>
     <string name="lbl_copied">დაკოპირებულია</string>
-    <string name="lbl_author">ავტორი</string>
     <string name="lbl_error_info">ინფორმაცია</string>
-    <string name="lbl_feedback">უკუკავშირი</string>
-    <string name="lbl_email">ელექტრონული შეტყობინების გაგზავნა</string>
-    <string name="lbl_donate">დონაცია</string>
     <string name="lng_indexing">სიმღერების ჩატვირთვა…</string>
     <string name="lng_queue_added">დაამატე რიგში</string>
     <string name="lng_playlist_imported">დასაკრავი სია იმპორტირებულია</string>
@@ -100,13 +95,11 @@
     <string name="set_locations">მუსიკის წყაროები</string>
     <string name="desc_skip_prev">ბოლო სიმღერაზე გადასვლა</string>
     <string name="lbl_library_counts">სტატისტიკა</string>
-    <string name="lbl_licenses">ლიცენზიები</string>
     <string name="lng_empty_playlists">თქვენი დასაკრავი სიები გამოჩნდება აქ.</string>
     <string name="fmt_lib_song_count">სიმღერების რაოდენობა: %d</string>
     <string name="fmt_lib_album_count">ალბომების რაოდენობა: %d</string>
     <string name="fmt_lib_artist_count">არტისტების რაოდენობა: %d</string>
     <string name="lbl_queue_add">დაამატე რიგში</string>
-    <string name="lbl_supporters">გულშემატკივრები</string>
     <string name="lng_empty_genres">თქვენი ჟანრები აქ გამოჩნდება.</string>
     <string name="fmt_lib_total_duration">სრული ხანგრძლივობა: %s</string>
     <string name="fmt_lib_genre_count">ჟანრების რაოდენობა: %d</string>

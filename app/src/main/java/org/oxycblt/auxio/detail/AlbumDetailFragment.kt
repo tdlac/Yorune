@@ -2929,9 +2929,14 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
                     val ctx = context
                     val sizeLabel =
                         if (ctx != null && song.size > 0L) {
-                            "${Formatter.formatFileSize(ctx, song.size)} · 点击展开压缩包文件夹"
+                            ctx.getString(
+                                R.string.msg_zip_tap_to_expand_with_size,
+                                Formatter.formatFileSize(ctx, song.size),
+                            )
+                        } else if (ctx != null) {
+                            ctx.getString(R.string.msg_zip_tap_to_expand)
                         } else {
-                            "点击展开压缩包文件夹"
+                            ""
                         }
                     nestedArchiveRows.add(
                         AlbumFolderEntry(
@@ -3057,9 +3062,9 @@ class AlbumDetailFragment : DetailFragment<Album, Song>(), AlbumDetailListAdapte
                     TextView(ctx).apply {
                         text =
                             if (sizeStr.isNotEmpty()) {
-                                "正在展开内层压缩包（$sizeStr），首次展开压缩格式内层包需拉取到本地缓存，请稍候…"
+                                ctx.getString(R.string.msg_zip_expanding_nested_with_size, sizeStr)
                             } else {
-                                "正在展开内层压缩包，请稍候…"
+                                ctx.getString(R.string.msg_zip_expanding_nested)
                             }
                         setTextAppearance(R.style.TextAppearance_Auxio_BodyMedium)
                         setPadding(0, 0, 0, (12 * density).toInt())

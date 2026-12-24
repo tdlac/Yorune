@@ -1,22 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="lbl_about">Аб праграме</string>
-    <string name="set_round_mode">Скругленыя вокладкі</string>
     <string name="lbl_code">Зыходны код</string>
-    <string name="lbl_licenses">Ліцэнзіі</string>
     <string name="lbl_library_counts">Бібліятэчная статыстыка</string>
     <string name="lng_widget">Прагляд і кіраванне прайграваннем музыкі</string>
     <string name="lng_indexing">Загрузка вашай музычнай бібліятэкі…</string>
-    <string name="set_personalize">Персаналізаваць</string>
     <string name="lng_observing">Адсочванне змяненняў у вашай музычнай бібліятэцы…</string>
     <string name="lng_queue_added">Дададзены ў чаргу</string>
-    <string name="lbl_author_name">Распрацавана Аляксандрам Кейпхартам</string>
     <string name="set_bar_action">Карыстальніцкае дзеянне панэлі прайгравання</string>
     <string name="set_play_song_from_album">Прайграць з альбома</string>
     <string name="set_separators_comma">Коска (,)</string>
     <string name="set_separators_plus">Плюс (+)</string>
     <string name="set_separators_and">Амперсанд (&amp;)</string>
-    <string name="set_ui">Афармленне</string>
     <string name="lbl_retry">Паўтарыць</string>
     <string name="lng_search_library">Пошук у вашай бібліятэцы…</string>
     <string name="lbl_remix_group">Рэміксы</string>
@@ -24,7 +19,6 @@
     <string name="info_app_desc">Просты, рацыянальны музычны плэер для Android.</string>
     <string name="lbl_observing">Маніторынг музычнай бібліятэкі</string>
     <string name="lbl_songs">Песні</string>
-    <string name="set_ui_desc">Змяніце тэму і колеры праграмы</string>
     <string name="lbl_all_songs">Ўсе песні</string>
     <string name="lbl_albums">Альбомы</string>
     <string name="lbl_album">Альбом</string>
@@ -87,7 +81,6 @@
     <string name="lbl_bitrate">Бітрэйт</string>
     <string name="lbl_sample_rate">Частата дыскрэтызацыі</string>
     <string name="lbl_reset">Скінуць</string>
-    <string name="lbl_wiki">Вікі</string>
     <string name="lbl_save">Захаваць</string>
     <string name="lbl_version">Версія</string>
     <string name="set_black_mode_desc">Выкарыстоўвайце чыста чорную цёмную тэму</string>
@@ -98,19 +91,15 @@
     <string name="set_headset_autoplay">Аўтапрайграванне гарнітуры</string>
     <string name="set_audio_desc">Наладзьце гук і паводзіны прайгравання</string>
     <string name="set_headset_autoplay_desc">Заўсёды пачынаць гульню, калі падключана гарнітура (можа працаваць не на ўсіх прыладах)</string>
-    <string name="set_repeat_pause_desc">Паўза, калі песня паўтараецца</string>
     <string name="set_replay_gain">Выраўноўванне гучнасці</string>
     <string name="set_pre_amp_with">Карэкціроўка з тэгамі</string>
     <string name="set_rewind_prev">Пераматайце назад, перш чым перайсці назад</string>
-    <string name="set_rewind_prev_desc">Перамотка назад, перш чым перайсці да папярэдняй песні</string>
     <string name="set_replay_gain_mode">Стратэгія ReplayGain</string>
-    <string name="set_pre_amp_desc">Папярэдні ўзмацняльнік прымяняецца да існуючай налады падчас прайгравання</string>
     <string name="set_pre_amp_warning">Папярэджанне: змяненне папярэдняга ўзмацняльніка на высокае дадатнае значэнне можа прывесці да пікаў на некаторых аўдыядарожках.</string>
     <string name="set_replay_gain_mode_track">Аддаць перавагу дарожцы</string>
     <string name="set_replay_gain_mode_album">Аддайце перавагу альбому</string>
     <string name="set_pre_amp">Папярэдні ўзмацняльнік ReplayGain</string>
     <string name="set_library">Бібліятэка</string>
-    <string name="set_locations_desc">Кіруйце месцам загрузкі музыкі</string>
     <string name="set_rescan">Перасканаваць музыку</string>
     <string name="set_reindex">Абнавіць музыку</string>
     <string name="set_reindex_desc">Перазагрузіце музычную бібліятэку, выкарыстоўваючы па магчымасці кэшаваныя тэгі</string>
@@ -127,7 +116,6 @@
     <string name="desc_auxio_icon">Значок Yorune</string>
     <string name="desc_shuffle">Ўключыце або выключыце перамешванне</string>
     <string name="desc_remove_song">Выдаліць гэтую песню з чаргі</string>
-    <string name="desc_exit">Спыніць прайграванне</string>
     <string name="desc_queue_bar">Адкрыйце чаргу</string>
     <string name="desc_clear_search">Ачысціць пошукавы запыт</string>
     <string name="desc_music_location_delete">Выдаліць тэчку</string>
@@ -197,11 +185,7 @@
     <string name="fmt_list">%1$s, %2$s</string>
     <string name="cdc_flac">Свабодны аўдыё кодэк без страты якасці (FLAC)</string>
     <string name="set_exclude_non_music">Выключыць іншыя гукавыя файлы</string>
-    <string name="set_round_mode_desc">Ўключыць закругленыя вуглы на дадатковых элементах інтэрфейсу (патрабуецца закругленне вокладак альбомаў)</string>
-    <string name="set_personalize_desc">Наладзьце элементы кіравання і паводзіны карыстацкага інтэрфейсу</string>
-    <string name="set_display">Экран</string>
     <string name="set_lib_tabs">Ўкладкі бібліятэкі</string>
-    <string name="set_lib_tabs_desc">Змяніць бачнасць і парадак укладак бібліятэкі</string>
     <string name="set_action_mode_next">Перайсці да наступнага</string>
     <string name="set_action_mode_repeat">Рэжым паўтору</string>
     <string name="set_behavior">Паводзіны</string>
@@ -210,7 +194,6 @@
     <string name="set_content_desc">Кіруйце загрузкай музыкі і малюнкаў</string>
     <string name="set_play_in_parent_with">Пры прайграванні з дэталяў прадмета</string>
     <string name="set_play_song_none">Гуляць з паказанага прадмета</string>
-    <string name="set_exclude_non_music_desc">Ігнаруйце аўдыяфайлы, якія не з\'яўляюцца музыкай, напрыклад, падкасты</string>
     <string name="set_play_song_from_artist">Гуляць ад выканаўцы</string>
     <string name="set_play_song_from_genre">Гуляць з жанру</string>
     <string name="set_keep_shuffle">Запамінаць перамешванне</string>
@@ -227,7 +210,6 @@
     <string name="set_images">Малюнкі</string>
     <string name="set_separators_semicolon">Кропка з коскай (;)</string>
     <string name="set_hide_collaborators">Схаваць суаўтараў</string>
-    <string name="set_hide_collaborators_desc">Паказваць толькі тых выканаўцаў, якія непасрэдна згадваюцца ў альбоме (лепш за ўсё працуе на добра пазначаных бібліятэках)</string>
     <string name="set_cover_mode">Вокладкі альбомаў</string>
     <string name="desc_tab_handle">Перамясціць гэту ўкладку</string>
     <string name="set_cover_mode_off">Адключаны</string>
@@ -261,13 +243,10 @@
     <string name="def_disc">Няма дыска</string>
     <string name="lbl_appears_on">З\'яўляецца на</string>
     <string name="fmt_editing">Рэдагаванне %s</string>
-    <string name="set_square_covers">Выкарыстоўваць квадратныя вокладкі альбомаў</string>
-    <string name="set_square_covers_desc">Абрэзаць усе вокладкі альбомаў да суадносін бакоў 1:1</string>
     <string name="lbl_song">Песня</string>
     <string name="set_play_song_by_itself">Прайграць песню самастойна</string>
     <string name="lbl_parent_detail">Выгляд</string>
     <string name="lbl_sort_mode">Сартаваць па</string>
-    <string name="lbl_sort_direction">Напрамак</string>
     <string name="desc_selection_image">Абярыце малюнак</string>
     <string name="lbl_selection">Абярыце</string>
     <string name="lbl_copied">Скапіравана</string>
@@ -293,12 +272,7 @@
     <string name="lbl_import_playlist">Імпартаваць плэйліст</string>
     <string name="lbl_replaygain_track">Рэгуляванне ReplayGain песні</string>
     <string name="lbl_replaygain_album">Рэгуляванне ReplayGain альбома</string>
-    <string name="lbl_author">Аўтар</string>
-    <string name="lbl_donate">Ахвярнасць</string>
-    <string name="lbl_supporters">Прыхільнікі</string>
-    <string name="lng_supporters_promo">Ахвяруйце на праект, каб ваша імя было дададзена тут!</string>
     <string name="set_remember_pause">Запамінаць паўзу</string>
-    <string name="set_remember_pause_desc">Пакідаць прайграванне/паўзу падчас пропуску або рэдагаванні чаргі</string>
     <string name="set_replay_gain_mode_off">Адкл.</string>
     <string name="lbl_start_playback">Пачаць прайграванне</string>
     <string name="lng_tasker_start">Запускаць auxio, выкарыстоўваючы раней захаваны стан. Калі захаваны стан недаступны, усе песні будуць ператасаваныя. Прайграванне пачнецца неадкладна. \n \nПапярэджанне: будзьце асцярожныя пры кіраванні гэтай службай, калі вы закрыеце яе, а затым паспрабуеце выкарыстоўваць зноў, вы, верагодна, прывядзеце да збою прыкладання.</string>
@@ -309,8 +283,6 @@
     <string name="lng_empty_genres">Тут будуць адлюстроўвацца вашыя жанры.</string>
     <string name="cdc_alac">Apple Lossless Audio Codec (ALAC)</string>
     <string name="cdc_unknown">Невядомы</string>
-    <string name="lbl_email">Адправіць электронны ліст</string>
-    <string name="lbl_feedback">Водгукі</string>
     <string name="lng_empty_songs">Вашыя песні будуць адлюстроўвацца тут.</string>
     <string name="lng_empty_artists">Тут з\'явяцца вашыя выканаўцы.</string>
     <string name="lng_empty_playlists">Тут будуць адлюстроўвацца вашыя плэйлісты.</string>

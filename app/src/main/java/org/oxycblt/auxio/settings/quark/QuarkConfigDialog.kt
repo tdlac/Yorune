@@ -120,8 +120,11 @@ class QuarkConfigDialog : ViewBindingMaterialDialogFragment<DialogQuarkConfigBin
             binding.quarkNonVipHint.isVisible = false
             binding.quarkLogoutBtn.isVisible = false
         } else {
-            val nick = webDavSettings.quarkNickname.ifBlank { "夸克用户" }
-            val vip = webDavSettings.quarkVipLabel.ifBlank { "已登录" }
+            val nick =
+                webDavSettings.quarkNickname.ifBlank {
+                    getString(R.string.lbl_quark_default_user)
+                }
+            val vip = webDavSettings.quarkVipLabel.ifBlank { getString(R.string.lbl_logged_in) }
             binding.quarkAuthStatus.text = getString(R.string.fmt_quark_status_signed_in, nick, vip)
             binding.quarkNonVipHint.isVisible = vip == "普通用户"
             binding.quarkLogoutBtn.isVisible = true

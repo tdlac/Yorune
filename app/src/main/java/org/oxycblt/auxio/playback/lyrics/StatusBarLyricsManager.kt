@@ -344,7 +344,7 @@ constructor(
         val text =
             when {
                 rawLine.isNotEmpty() -> rawLine.replace('\n', ' ')
-                isPreviewing -> PREVIEW_LYRIC_TEXT
+                isPreviewing -> context.getString(R.string.msg_status_bar_lyric_preview)
                 else -> ""
             }
 
@@ -583,8 +583,6 @@ constructor(
     }
 
     companion object {
-        private const val PREVIEW_LYRIC_TEXT =
-            "状态栏歌词实时预览 · 滚动速度会贴合每句歌词时长自适应调整 · Yorune"
         private const val PREVIEW_ADAPTIVE_DURATION_MS = 4_200L
     }
 }

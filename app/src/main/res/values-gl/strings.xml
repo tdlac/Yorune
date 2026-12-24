@@ -59,14 +59,11 @@
     <string name="lbl_size">Tamaño</string>
     <string name="lbl_bitrate">Tasa de bits</string>
     <string name="lbl_ok">De acordo</string>
-    <string name="set_ui_desc">Cambiar o tema e as cores da aplicación</string>
     <string name="lbl_cancel">Cancelar</string>
     <string name="lng_search_library">Buscando a túa biblioteca…</string>
     <string name="set_theme_auto">Automático</string>
     <string name="lbl_code">Código fonte</string>
-    <string name="lbl_wiki">Wiki</string>
     <string name="set_theme">Tema</string>
-    <string name="set_display">Pantalla</string>
     <string name="lbl_version">Versión</string>
     <string name="set_accent">Esquema de cores</string>
     <string name="set_black_mode">Tema negro</string>
@@ -86,14 +83,11 @@
     <string name="set_play_song_from_all">Reproducir dende todas as cancións</string>
     <string name="set_play_song_from_album">Reproducir dende álbum</string>
     <string name="set_observing">Recarga automática</string>
-    <string name="set_exclude_non_music_desc">Ignorar arquivos de audio que non sexan música, como os pódcasts</string>
     <string name="lbl_all_songs">Todas as cancións</string>
     <string name="lbl_song_detail">Ver as propiedades</string>
     <string name="lbl_props">Propiedades da canción</string>
     <string name="lbl_save">Gardar</string>
-    <string name="lbl_licenses">Licenzas</string>
     <string name="lng_queue_added">Engadido á cola</string>
-    <string name="set_personalize">Personalizar</string>
     <string name="set_replay_gain_mode_dynamic">Preferir álbum se un está en reprodución</string>
     <string name="clr_dynamic">Dinámico</string>
     <string name="clr_green">Verde</string>
@@ -119,13 +113,7 @@
     <string name="lbl_sample_rate">Frecuencia de mostraxe</string>
     <string name="lbl_about">Acerca de</string>
     <string name="lng_observing">Monitorizando cambios na túa biblioteca…</string>
-    <string name="lbl_author_name">Desenvolvido por Alexander Capehart</string>
-    <string name="set_ui">Aspecto e sensación</string>
-    <string name="set_round_mode">Modo redondo</string>
-    <string name="set_round_mode_desc">Habilita as esquinas redondeadas en elementos adicionais da interface de usuario (require que as portadas dos álbums estean redondeadas)</string>
-    <string name="set_personalize_desc">Personaliza os controis e o comportamento da interface de usuario</string>
     <string name="set_lib_tabs">Pestanas de biblioteca</string>
-    <string name="set_lib_tabs_desc">Cambiar a visibilidade e a orde das pestanas da biblioteca</string>
     <string name="set_bar_action">Acción personalizada da barra de reprodución</string>
     <string name="set_play_in_parent_with">Cando se reproduce dende os detalles</string>
     <string name="set_content_desc">Controla como se carga a música e as imaxes</string>
@@ -133,7 +121,6 @@
     <string name="set_separators_desc">Configura caracteres que denotan múltiples valores da etiqueta</string>
     <string name="set_separators_comma">Coma (,)</string>
     <string name="set_separators_semicolon">Punto e coma (;)</string>
-    <string name="set_hide_collaborators_desc">Mostrar só artistas que estean directamente acreditados nun álbum (funciona mellos en bibliotecas ben etiquetadas)</string>
     <string name="set_intelligent_sorting">Ignorar artigos ao ordenar</string>
     <string name="set_hide_collaborators">Agochar colaboradores</string>
     <string name="set_images">Imaxes</string>
@@ -144,7 +131,6 @@
     <string name="set_playback">Reprodución</string>
     <string name="set_headset_autoplay">Reprodución automática con auriculares</string>
     <string name="set_rewind_prev">Rebobinar antes de saltar cara atrás</string>
-    <string name="set_rewind_prev_desc">Rebobinar antes de saltar á canción anterior</string>
     <string name="set_replay_gain_mode_track">Preferir pista</string>
     <string name="set_replay_gain_mode_album">Preferir álbum</string>
     <string name="set_headset_autoplay_desc">Sempre comezar a reprodución cando se conectan uns auriculares (pode non funcionar en todos os dispositivos)</string>
@@ -159,7 +145,6 @@
     <string name="set_rescan_desc">Borrar a caché das etiquetas a recargar completamente a biblioteca de música (máis lento, pero máis completo)</string>
     <string name="desc_change_repeat">Cambiar o modo de repetición</string>
     <string name="desc_shuffle">Activar ou desactivar a mezcla</string>
-    <string name="desc_exit">Deter a reprodución</string>
     <string name="desc_queue_bar">Abrir a cola</string>
     <string name="desc_clear_search">Borrar o historial de busca</string>
     <string name="desc_music_location_delete">Quitar cartafol</string>
@@ -219,8 +204,6 @@
     </plurals>
     <string name="set_separators_plus">Máis (+)</string>
     <string name="set_intelligent_sorting_desc">Ignorar palabras como \"the\" ao ordenar por nome (funciona mellor con música en inglés)</string>
-    <string name="set_locations_desc">Xestionar dende onde se carga a música</string>
-    <string name="set_repeat_pause_desc">Pausar cando se repite unha canción</string>
     <string name="def_track">Ningunha pista</string>
     <string name="desc_skip_prev">Saltar á última canción</string>
     <string name="desc_track_number">Pista %d</string>
@@ -233,7 +216,6 @@
     <string name="set_pre_amp">Preamplificador ReplayGain</string>
     <string name="lbl_playlists">Listas de reprodución</string>
     <string name="lbl_playlist">lista de reprodución</string>
-    <string name="set_pre_amp_desc">O preamplificador aplícase ao axuste existente durante a reprodución</string>
     <string name="desc_playlist_image">Imaxe da lista de reprodución para %s</string>
     <string name="set_separators_and">ampersand</string>
     <string name="set_replay_gain">ganancia da repetición</string>

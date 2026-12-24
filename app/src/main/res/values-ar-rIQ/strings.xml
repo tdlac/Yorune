@@ -35,11 +35,8 @@
     <string name="lbl_about">حول</string>
     <string name="lbl_version">الإصدار</string>
     <string name="lbl_code">كود البرنامج</string>
-    <string name="lbl_licenses">التراخيص</string>
-    <string name="lbl_author_name">الكساندر كابيهارت</string>
     <!-- Settings namespace | Settings-related labels -->
     <string name="set_root_title">الإعدادات</string>
-    <string name="set_ui">المظهر والاحساس</string>
     <string name="set_theme">السمة</string>
     <string name="set_theme_auto">تلقائي</string>
     <string name="set_theme_day">فاتح</string>
@@ -47,24 +44,17 @@
     <string name="set_accent">نظام الألوان</string>
     <string name="set_black_mode">السمة السوداء</string>
     <string name="set_black_mode_desc">استخدام سمة اللون الاسود النقي</string>
-    <string name="set_display">عرض</string>
     <string name="set_lib_tabs">تبويتات المكتبة</string>
-    <string name="set_lib_tabs_desc">تغيير ظهور وترتيب تبويتات المكتبة</string>
-    <string name="set_round_mode">وضع دائري</string>
-    <string name="set_round_mode_desc">تفعيل الزوايا المدورة لحدات الواجهه الاضافية (يتطلب اغلفة الالبوم ان تكون مدورة)</string>
     <string name="set_audio">صوتيات</string>
     <string name="set_replay_gain_mode">صخب الصوت</string>
     <string name="set_replay_gain_mode_track">تفضيل المقطع</string>
     <string name="set_replay_gain_mode_album">تفضيل الالبوم</string>
     <string name="set_replay_gain_mode_dynamic">ديناميكي</string>
-    <string name="set_personalize">تخصيص</string>
     <string name="set_play_in_list_with">عند التشغيل من المكتبة</string>
     <string name="set_keep_shuffle">تذكر الخلط</string>
     <string name="set_keep_shuffle_desc">إبقاء وضع الخلط عند تشغيل اغنية جديدة</string>
     <string name="set_rewind_prev">تشجيع قبل التخطي للخلف</string>
-    <string name="set_rewind_prev_desc">ترجيع قبل التخطي إلى الاغنية السابقة</string>
     <string name="set_repeat_pause">ايقاف مؤقت عند التكرار</string>
-    <string name="set_repeat_pause_desc">ايقاف مؤقت عند تكرار تشغيل اغنية</string>
     <string name="set_content">محتوى</string>
     <!-- Error Namespace | Error Labels -->
     <string name="err_index_failed">فشل تحميل الموسيقى</string>
@@ -176,9 +166,7 @@
     <string name="lbl_indexing">تحميل الموسيقى</string>
     <string name="lbl_compilation">تجميع</string>
     <string name="lbl_mixes">مكسات دي جي</string>
-    <string name="lbl_wiki">ويكي</string>
     <string name="lbl_song">أغنية</string>
-    <string name="lbl_sort_direction">أتجاه</string>
     <string name="lbl_selection">أختيار</string>
     <string name="lbl_playlists">قوائم التشغيل</string>
     <string name="lbl_playlist">قائمة التشغيل</string>
@@ -204,28 +192,22 @@
     <string name="lbl_import">استيراد</string>
     <string name="lbl_export">تصدير</string>
     <string name="lbl_export_playlist">تصدير قائمة تشغيل</string>
-    <string name="lbl_feedback">ملاحظات</string>
     <string name="lbl_github">سجل مشكلة على GitHub</string>
-    <string name="lbl_email">أرسل ايميل</string>
-    <string name="lbl_donate">تبرع</string>
     <string name="set_action_mode_next">تخطى الى التالي</string>
     <string name="set_play_in_parent_with">عند التشغيل من خصائص العنصر</string>
     <string name="set_play_song_none">تشغيل من العناصر المعروظة</string>
     <string name="set_play_song_from_genre">تشغيل من النوع</string>
     <string name="set_content_desc">تحكم بكيفية تحميل الاموسيقى والصور</string>
     <string name="set_observing">التحميل التلقائي</string>
-    <string name="set_exclude_non_music_desc">تجاوز الملفات الصوتية الغير موسيقية, مثل البودكاست</string>
     <string name="set_separators_desc">تعريف الفواصل التي تدل على علامات متعددة</string>
     <string name="set_separators_semicolon">فاصلة منقوطة(;)</string>
     <string name="lbl_path_style">نمط المسار</string>
     <string name="lbl_more">ألمزيد</string>
     <string name="lbl_path_style_absolute">مطلق</string>
-    <string name="lbl_supporters">الداعمين</string>
     <string name="set_bar_action">فعالية شريط تشغيل مخصصة</string>
     <string name="set_separators_and">العطف(&amp;)</string>
     <string name="lbl_imported_playlist">قائمة تشغيل مستوردة</string>
     <string name="set_separators">فواصل متعددة القيم</string>
-    <string name="set_ui_desc">تغيير سمات والوان البرنامج</string>
     <string name="set_exclude_non_music">تجاوز غير الموسيقى</string>
     <string name="lbl_demo">مقطع تجريبي</string>
     <string name="lng_empty_songs">الاغاني الخاصة بك ستضهر هنا.</string>
@@ -234,13 +216,11 @@
     <string name="lbl_replaygain_album">تعديل تثبيت مستوى الصوت للالبوم</string>
     <string name="lng_playlist_imported">تم استيراد قائمة التشغيل</string>
     <string name="lng_playlist_exported">تم تصدير قائمة التشغيل</string>
-    <string name="lng_supporters_promo">تبرع للمشروع لتتم اضافة اسمك هنا!</string>
     <string name="set_action_mode_repeat">وضع التكرار</string>
     <string name="set_play_song_by_itself">تشغيل اغنية محددة</string>
     <string name="set_separators_plus">زائد(+)</string>
     <string name="lbl_import_playlist">استيراد قائمة تشغيل</string>
     <string name="lbl_empty_playlist">قائمة تشغيل فارغة</string>
-    <string name="set_personalize_desc">تخصيص ادوات تحكم الواجهه و سلوكها</string>
     <string name="lbl_path">المسار</string>
     <string name="set_intelligent_sorting">الترتيب الذكي</string>
     <string name="set_separators_slash">الشارحة(/)</string>
@@ -248,7 +228,6 @@
     <string name="lbl_path_style_relative">نسبي</string>
     <string name="lbl_windows_paths">إستخدام مسارات متوافقة مع نافذة</string>
     <string name="lng_tasker_start">تشغيل Yorune بأستخدام الحالة المحفوظه مسبقا. اذا لم تتوفر حالة, كل الاغاني ستشغل بشكل عشوائي.\n\nتحذير:كن حذرا بالتحكم بهذة الخدمة, اذا اغلقتها وفتحتها مجددا,قد يتوقف البرنامج عن العمل.</string>
-    <string name="lbl_author">المؤلف</string>
     <string name="set_music">الموسيقى</string>
     <string name="lng_empty_playlists">قوائم التشغيل الخاصة بك ستضهر هنا.</string>
     <string name="set_behavior">السلوك</string>
@@ -259,11 +238,8 @@
     <string name="set_separators_warning">تحذير: استخدام هذا الاعداد قد ينتج عنه ان يتم تفسير بعض العلامات بشكل خاطئ مثل ان تحتوي على قيم متعددة. يمكن ان يتم حل هذا بتقديم الفواصل الغير مرغوبةبالشارحة الخلفية(\\).</string>
     <string name="set_remember_pause">تذكر الايقاف</string>
     <string name="set_headset_autoplay">تشغيل تلقائي لسماعة الرأس</string>
-    <string name="set_square_covers">اجبار استخدام غلاف البوم مربع</string>
     <string name="set_audio_desc">تحديد الصوت وسلوك العرض</string>
     <string name="set_images">صور</string>
-    <string name="set_hide_collaborators_desc">اظهر فقط الفنانينالذين ذكرو مباشرة في الالبوم(يعمل بشكل افضل على المكتبات التي تم اضافة العلامات لها بشكل جيد)</string>
-    <string name="set_square_covers_desc">قص غلاف البوم بنسبة ١:١</string>
     <string name="set_playback">التشغيل</string>
     <string name="set_pre_amp_warning">تحذير: تغيير التضخيم المسبق الى ايجابي عالي قد ينتج عنه قمم في بعض الملفات الصوتية</string>
     <string name="desc_playlist_image">صور قائمة التشغيل %s</string>
@@ -274,8 +250,6 @@
     <string name="set_cover_mode_off">اطفاء</string>
     <string name="set_pre_amp_with">تعديل مع الاشارات</string>
     <string name="set_replay_gain">تسوية الصوت</string>
-    <string name="set_excluded_locations">مجلد مستثنى</string>
-    <string name="set_excluded_locations_desc">تحكم بالمجلدات المستثناة من تحميل الموسيقى</string>
     <string name="set_reindex_desc">اعادة تحميل المزسيقى باستخدام الاشارات المخزونة عند الامكان</string>
     <string name="set_rescan_desc">حذف خزن الاشارات و اعادة تحميل مكتقة الموسيقى بشكل كامل(ابطا، ولكن اكثر كمالا)</string>
     <string name="err_export_failed">لا يمكن تصدير قائمة التشغيل الى هذا الملف</string>
@@ -288,7 +262,6 @@
     <string name="set_library">مكتبة</string>
     <string name="set_replay_gain_mode_off">ايقاف</string>
     <string name="set_pre_amp_without">تغيير مع الاشارات</string>
-    <string name="set_locations_desc">تحكم بالمكان الذي يجب ان تحمل منه الموسيقى</string>
     <string name="set_rescan">اعادة البحث للموسيقى</string>
     <string name="err_import_failed">لا يمكن استيراد قائمة التشغيل من الملف</string>
     <string name="def_disc">لا يوجد قرص</string>
@@ -297,7 +270,5 @@
     <string name="set_cover_mode_save_space">توفير مساحه</string>
     <string name="set_cover_mode_balanced">متوازن</string>
     <string name="set_locations">مجلد موسيقى</string>
-    <string name="set_remember_pause_desc">استمر بالتشغيل/الايقاف عند تخطي او تعديل الطابور</string>
-    <string name="desc_exit">ايقاف التشغيل</string>
     <string name="desc_queue_bar">فتح الطابور</string>
 </resources>

@@ -20,6 +20,7 @@ package org.oxycblt.auxio.playback.lyrics.ai
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.annotation.StringRes
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -27,6 +28,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import org.json.JSONArray
 import org.json.JSONObject
+import org.oxycblt.auxio.R
 
 /** 常用 OpenAI 兼容翻译 API 服务商预设。 */
 enum class TranslateApiPreset(
@@ -34,6 +36,7 @@ enum class TranslateApiPreset(
     val displayName: String,
     val baseUrl: String,
     val defaultModel: String,
+    @StringRes val displayNameRes: Int = 0,
 ) {
     DEEPSEEK(
         id = "deepseek",
@@ -46,24 +49,28 @@ enum class TranslateApiPreset(
         displayName = "阿里云百炼",
         baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1",
         defaultModel = "qwen-plus",
+        displayNameRes = R.string.lbl_ai_preset_bailian,
     ),
     SILICONFLOW(
         id = "siliconflow",
         displayName = "硅基流动",
         baseUrl = "https://api.siliconflow.cn/v1",
         defaultModel = "Qwen/Qwen2.5-72B-Instruct",
+        displayNameRes = R.string.lbl_ai_preset_siliconflow,
     ),
     BIGMODEL(
         id = "bigmodel",
         displayName = "智谱 BigModel",
         baseUrl = "https://open.bigmodel.cn/api/paas/v4",
         defaultModel = "glm-4-flash",
+        displayNameRes = R.string.lbl_ai_preset_zhipu,
     ),
     VOLCENGINE(
         id = "volcengine",
         displayName = "火山引擎方舟",
         baseUrl = "https://ark.cn-beijing.volces.com/api/v3",
         defaultModel = "doubao-1-5-pro-32k-250115",
+        displayNameRes = R.string.lbl_ai_preset_volcengine,
     ),
     MOONSHOT(
         id = "moonshot",
@@ -94,13 +101,18 @@ enum class TranslateApiPreset(
         displayName = "魔搭 ModelScope",
         baseUrl = "https://api-inference.modelscope.cn/v1",
         defaultModel = "Qwen/Qwen2.5-72B-Instruct",
+        displayNameRes = R.string.lbl_ai_preset_modelscope,
     ),
     CUSTOM(
         id = "custom",
         displayName = "自定义",
         baseUrl = "",
         defaultModel = "",
+        displayNameRes = R.string.clr_custom,
     );
+
+    fun displayName(context: Context): String =
+        if (displayNameRes != 0) context.getString(displayNameRes) else displayName
 
     companion object {
         fun fromId(id: String?): TranslateApiPreset =
