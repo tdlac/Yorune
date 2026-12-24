@@ -34,8 +34,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
+import org.oxycblt.auxio.webdav.NdJson
 import org.oxycblt.musikr.Album
 import org.oxycblt.musikr.Song
 import timber.log.Timber as L
@@ -96,23 +95,7 @@ class CustomTagStore @Inject constructor(@ApplicationContext private val context
         if (!file.exists()) return
         val parsed =
             withContext(Dispatchers.IO) {
-                runCatching {
-                        val raw = file.readText(StandardCharsets.UTF_8)
-                        val obj = JSONObject(raw)
-                        val result = HashMap<String, List<String>>()
-                        val keys = obj.keys()
-                        while (keys.hasNext()) {
-                            val k = keys.next()
-                            val arr = obj.optJSONArray(k) ?: continue
-                            val list = ArrayList<String>(arr.length())
-                            for (i in 0 until arr.length()) {
-                                val v = arr.optString(i, "").trim()
-                                if (v.isNotEmpty()) list.add(v)
-                            }
-                            result[k] = list.distinct()
-                        }
-                        result
-                    }
+                runCatching { decodeTags(file.readText(StandardCharsets.UTF_8)) }
                     .onFailure { L.w(it, "Failed to read custom tags") }
                     .getOrNull()
             }
@@ -124,17 +107,12 @@ class CustomTagStore @Inject constructor(@ApplicationContext private val context
     private suspend fun persist(map: Map<String, List<String>>) {
         withContext(Dispatchers.IO) {
             runCatching {
-                    val obj = JSONObject()
-                    for ((key, list) in map) {
-                        val arr = JSONArray()
-                        for (tag in list) arr.put(tag)
-                        obj.put(key, arr)
-                    }
+                    val content = encodeTags(map)
                     val target = storageFile
                     val tmp = File(target.parentFile, "$FILE_NAME.tmp")
-                    tmp.writeText(obj.toString(), StandardCharsets.UTF_8)
+                    tmp.writeText(content, StandardCharsets.UTF_8)
                     if (!tmp.renameTo(target)) {
-                        target.writeText(obj.toString(), StandardCharsets.UTF_8)
+                        target.writeText(content, StandardCharsets.UTF_8)
                         tmp.delete()
                     }
                 }
@@ -150,5 +128,42 @@ class CustomTagStore @Inject constructor(@ApplicationContext private val context
 
         fun normalizeTags(tags: Iterable<String>): List<String> =
             tags.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
+        internal fun encodeTags(map: Map<String, List<String>>): String =
+            buildString {
+                append('{')
+                map.entries.forEachIndexed { index, (key, list) ->
+                    if (index > 0) append(',')
+                    append(NdJson.quote(key)).append(':').append('[')
+                    list.forEachIndexed { i, tag ->
+                        if (i > 0) append(',')
+                        append(NdJson.quote(tag))
+                    }
+                    append(']')
+                }
+                append('}')
+            }
+
+        internal fun decodeTags(raw: String): Map<String, List<String>>? =
+            try {
+                val obj =
+                    NdJson.parseTyped(raw) as? Map<*, *>
+                        ?: throw IllegalStateException("Expected a JSON object")
+                val result = HashMap<String, List<String>>()
+                for ((k, value) in obj) {
+                    val key = k as? String ?: continue
+                    val arr = value as? List<*> ?: continue
+                    val list = ArrayList<String>(arr.size)
+                    for (item in arr) {
+                        val v = (item as? String ?: "").trim()
+                        if (v.isNotEmpty()) list.add(v)
+                    }
+                    result[key] = list.distinct()
+                }
+                result
+            } catch (e: Exception) {
+                L.w(e, "Failed to read custom tags")
+                null
+            }
     }
 }

@@ -34,8 +34,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
+import org.oxycblt.auxio.webdav.NdJson
 import timber.log.Timber as L
 
 /**
@@ -108,25 +107,7 @@ class LyricQuoteStore @Inject constructor(@ApplicationContext private val contex
         val parsed =
             withContext(Dispatchers.IO) {
                 runCatching {
-                        val arr = JSONArray(file.readText(StandardCharsets.UTF_8))
-                        val map = LinkedHashMap<String, SavedLyricQuote>(arr.length())
-                        for (i in 0 until arr.length()) {
-                            val obj = arr.optJSONObject(i) ?: continue
-                            val q =
-                                SavedLyricQuote(
-                                    songUid = obj.optString("songUid", ""),
-                                    albumUid = obj.optString("albumUid", ""),
-                                    songTitle = obj.optString("songTitle", ""),
-                                    speakerName = obj.optString("speakerName", ""),
-                                    timeMs = obj.optLong("timeMs", 0L),
-                                    text = obj.optString("text", ""),
-                                    savedAtMs = obj.optLong("savedAtMs", 0L),
-                                )
-                            if (q.songUid.isNotEmpty() && q.text.isNotEmpty()) {
-                                map[q.id] = q
-                            }
-                        }
-                        map
+                        decodeQuotes(file.readText(StandardCharsets.UTF_8))
                     }
                     .onFailure { L.w(it, "Failed to read saved lyric quotes") }
                     .getOrNull()
@@ -139,23 +120,12 @@ class LyricQuoteStore @Inject constructor(@ApplicationContext private val contex
     private suspend fun persist(items: List<SavedLyricQuote>) {
         withContext(Dispatchers.IO) {
             runCatching {
-                    val arr = JSONArray()
-                    for (q in items) {
-                        val obj = JSONObject()
-                        obj.put("songUid", q.songUid)
-                        obj.put("albumUid", q.albumUid)
-                        obj.put("songTitle", q.songTitle)
-                        obj.put("speakerName", q.speakerName)
-                        obj.put("timeMs", q.timeMs)
-                        obj.put("text", q.text)
-                        obj.put("savedAtMs", q.savedAtMs)
-                        arr.put(obj)
-                    }
+                    val content = encodeQuotes(items)
                     val target = storageFile
                     val tmp = File(target.parentFile, "$FILE_NAME.tmp")
-                    tmp.writeText(arr.toString(), StandardCharsets.UTF_8)
+                    tmp.writeText(content, StandardCharsets.UTF_8)
                     if (!tmp.renameTo(target)) {
-                        target.writeText(arr.toString(), StandardCharsets.UTF_8)
+                        target.writeText(content, StandardCharsets.UTF_8)
                         tmp.delete()
                     }
                 }
@@ -165,5 +135,65 @@ class LyricQuoteStore @Inject constructor(@ApplicationContext private val contex
 
     companion object {
         const val FILE_NAME = "lyric_quotes.json"
+
+        internal fun encodeQuotes(items: List<SavedLyricQuote>): String =
+            buildString {
+                append('[')
+                items.forEachIndexed { index, q ->
+                    if (index > 0) append(',')
+                    append('{')
+                    append(NdJson.quote("songUid")).append(':').append(NdJson.quote(q.songUid))
+                    append(',')
+                    append(NdJson.quote("albumUid")).append(':').append(NdJson.quote(q.albumUid))
+                    append(',')
+                    append(NdJson.quote("songTitle")).append(':').append(NdJson.quote(q.songTitle))
+                    append(',')
+                    append(NdJson.quote("speakerName")).append(':').append(NdJson.quote(q.speakerName))
+                    append(',')
+                    append(NdJson.quote("timeMs")).append(':').append(q.timeMs)
+                    append(',')
+                    append(NdJson.quote("text")).append(':').append(NdJson.quote(q.text))
+                    append(',')
+                    append(NdJson.quote("savedAtMs")).append(':').append(q.savedAtMs)
+                    append('}')
+                }
+                append(']')
+            }
+
+        internal fun decodeQuotes(raw: String): LinkedHashMap<String, SavedLyricQuote>? =
+            try {
+                val arr =
+                    NdJson.parseTyped(raw) as? List<*>
+                        ?: throw IllegalStateException("Expected a JSON array")
+                val map = LinkedHashMap<String, SavedLyricQuote>(arr.size)
+                for (element in arr) {
+                    val obj = element as? Map<*, *> ?: continue
+                    val q =
+                        SavedLyricQuote(
+                            songUid = obj["songUid"] as? String ?: "",
+                            albumUid = obj["albumUid"] as? String ?: "",
+                            songTitle = obj["songTitle"] as? String ?: "",
+                            speakerName = obj["speakerName"] as? String ?: "",
+                            timeMs = optLong(obj, "timeMs"),
+                            text = obj["text"] as? String ?: "",
+                            savedAtMs = optLong(obj, "savedAtMs"),
+                        )
+                    if (q.songUid.isNotEmpty() && q.text.isNotEmpty()) {
+                        map[q.id] = q
+                    }
+                }
+                map
+            } catch (e: Exception) {
+                L.w(e, "Failed to read saved lyric quotes")
+                null
+            }
+
+        /** Preserves legacy optLong behavior, including numeric strings from older on-disk data. */
+        private fun optLong(obj: Map<*, *>, key: String): Long =
+            when (val value = obj[key]) {
+                is Number -> value.toLong()
+                is String -> value.toLongOrNull() ?: value.toDoubleOrNull()?.toLong() ?: 0L
+                else -> 0L
+            }
     }
 }

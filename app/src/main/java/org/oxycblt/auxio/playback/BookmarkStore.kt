@@ -27,8 +27,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.json.JSONArray
-import org.json.JSONObject
+import org.oxycblt.auxio.webdav.NdJson
 import timber.log.Timber as L
 
 /**
@@ -74,15 +73,6 @@ class BookmarkStore @Inject constructor(@ApplicationContext context: Context) {
         return decodeBookmarks(raw)
     }
 
-    private fun decodeBookmarks(raw: String): List<Bookmark> =
-        try {
-            val array = JSONArray(raw)
-            (0 until array.length()).mapNotNull { i -> array.optJSONObject(i)?.decode() }
-        } catch (e: Exception) {
-            L.w(e, "Dropping unreadable bookmark list")
-            emptyList()
-        }
-
     /** Add a bookmark, returning the stored entry. */
     fun add(albumUid: String, songUid: String, positionMs: Long, note: String): Bookmark {
         val bookmark =
@@ -114,37 +104,14 @@ class BookmarkStore @Inject constructor(@ApplicationContext context: Context) {
     }
 
     private fun write(albumUid: String, bookmarks: List<Bookmark>) {
-        val array = JSONArray()
-        bookmarks.forEach { array.put(it.encode()) }
-        prefs.edit { putString(albumUid, array.toString()) }
+        prefs.edit { putString(albumUid, encodeBookmarks(bookmarks)) }
         val updated = bookmarkIndex.replace(albumUid, bookmarks)
         bookmarkIndex = updated
         _countMap.value = updated.albumCounts
         _songBookmarksMap.value = updated.songBookmarks
     }
 
-    private fun Bookmark.encode() =
-        JSONObject().apply {
-            put(KEY_ID, id)
-            put(KEY_SONG, songUid)
-            put(KEY_POSITION, positionMs)
-            put(KEY_NOTE, note)
-            put(KEY_CREATED, createdAt)
-        }
-
-    private fun JSONObject.decode(): Bookmark? {
-        val id = optString(KEY_ID).takeIf { it.isNotEmpty() } ?: return null
-        val songUid = optString(KEY_SONG).takeIf { it.isNotEmpty() } ?: return null
-        return Bookmark(
-            id = id,
-            songUid = songUid,
-            positionMs = optLong(KEY_POSITION, 0L),
-            note = optString(KEY_NOTE),
-            createdAt = optLong(KEY_CREATED, 0L),
-        )
-    }
-
-    private companion object {
+    internal companion object {
         const val PREFS_NAME = "auxio_bookmarks"
 
         /** Bounds corrupted data; real use never approaches this for one work. */
@@ -155,5 +122,57 @@ class BookmarkStore @Inject constructor(@ApplicationContext context: Context) {
         const val KEY_POSITION = "pos"
         const val KEY_NOTE = "note"
         const val KEY_CREATED = "at"
+
+        internal fun encodeBookmarks(bookmarks: List<Bookmark>): String =
+            buildString {
+                append('[')
+                bookmarks.forEachIndexed { index, bookmark ->
+                    if (index > 0) append(',')
+                    append('{')
+                    append(NdJson.quote(KEY_ID)).append(':').append(NdJson.quote(bookmark.id))
+                    append(',')
+                    append(NdJson.quote(KEY_SONG)).append(':').append(NdJson.quote(bookmark.songUid))
+                    append(',')
+                    append(NdJson.quote(KEY_POSITION)).append(':').append(bookmark.positionMs)
+                    append(',')
+                    append(NdJson.quote(KEY_NOTE)).append(':').append(NdJson.quote(bookmark.note))
+                    append(',')
+                    append(NdJson.quote(KEY_CREATED)).append(':').append(bookmark.createdAt)
+                    append('}')
+                }
+                append(']')
+            }
+
+        internal fun decodeBookmarks(raw: String): List<Bookmark> =
+            try {
+                val array =
+                    NdJson.parseTyped(raw) as? List<*>
+                        ?: throw IllegalStateException("Expected a JSON array")
+                array.mapNotNull { element ->
+                    val obj = element as? Map<*, *> ?: return@mapNotNull null
+                    val id = (obj[KEY_ID] as? String)?.takeIf { it.isNotEmpty() }
+                        ?: return@mapNotNull null
+                    val songUid = (obj[KEY_SONG] as? String)?.takeIf { it.isNotEmpty() }
+                        ?: return@mapNotNull null
+                    Bookmark(
+                        id = id,
+                        songUid = songUid,
+                        positionMs = optLong(obj, KEY_POSITION),
+                        note = obj[KEY_NOTE] as? String ?: "",
+                        createdAt = optLong(obj, KEY_CREATED),
+                    )
+                }
+            } catch (e: Exception) {
+                L.w(e, "Dropping unreadable bookmark list")
+                emptyList()
+            }
+
+        /** Preserves legacy optLong behavior, including numeric strings from older on-disk data. */
+        private fun optLong(obj: Map<*, *>, key: String): Long =
+            when (val value = obj[key]) {
+                is Number -> value.toLong()
+                is String -> value.toLongOrNull() ?: value.toDoubleOrNull()?.toLong() ?: 0L
+                else -> 0L
+            }
     }
 }

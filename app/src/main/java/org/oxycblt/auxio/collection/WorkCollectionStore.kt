@@ -27,9 +27,8 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.json.JSONArray
-import org.json.JSONObject
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.webdav.NdJson
 import org.oxycblt.musikr.Album
 import timber.log.Timber as L
 
@@ -176,36 +175,39 @@ class WorkCollectionStore @Inject constructor(@ApplicationContext private val co
         }
     }
 
-    private fun encode(list: List<WorkCollection>): String {
-        val arr = JSONArray()
-        for (col in list) {
-            val obj = JSONObject()
-            obj.put("id", col.id)
-            obj.put("name", col.name)
-            obj.put("system", col.isSystem)
-            val ids = JSONArray()
-            col.albumIds.forEach { ids.put(it) }
-            obj.put("albums", ids)
-            arr.put(obj)
+    private fun encode(list: List<WorkCollection>): String =
+        buildString {
+            append('[')
+            list.forEachIndexed { index, col ->
+                if (index > 0) append(',')
+                append("{\"id\":").append(NdJson.quote(col.id))
+                append(",\"name\":").append(NdJson.quote(col.name))
+                append(",\"system\":").append(col.isSystem)
+                append(",\"albums\":[")
+                col.albumIds.forEachIndexed { i, id ->
+                    if (i > 0) append(',')
+                    append(NdJson.quote(id))
+                }
+                append("]}")
+            }
+            append(']')
         }
-        return arr.toString()
-    }
 
     private fun decode(raw: String): List<WorkCollection>? =
         runCatching {
-                val arr = JSONArray(raw)
+                val arr = NdJson.parseTyped(raw) as? List<*> ?: return@runCatching null
                 val out = mutableListOf<WorkCollection>()
-                for (i in 0 until arr.length()) {
-                    val obj = arr.optJSONObject(i) ?: continue
-                    val id = obj.optString("id").trim()
-                    val name = obj.optString("name").trim()
+                for (element in arr) {
+                    val obj = element as? Map<*, *> ?: continue
+                    val id = (obj["id"] as? String).orEmpty().trim()
+                    val name = (obj["name"] as? String).orEmpty().trim()
                     if (id.isEmpty() || name.isEmpty()) continue
-                    val albumsArr = obj.optJSONArray("albums")
+                    val albumsArr = obj["albums"] as? List<*>
                     val ids = mutableListOf<String>()
                     if (albumsArr != null) {
-                        for (j in 0 until albumsArr.length()) {
-                            val a = albumsArr.optString(j).trim()
-                            if (a.isNotEmpty()) ids += a
+                        for (a in albumsArr) {
+                            val album = (a as? String).orEmpty().trim()
+                            if (album.isNotEmpty()) ids += album
                         }
                     }
                     out +=
@@ -213,7 +215,7 @@ class WorkCollectionStore @Inject constructor(@ApplicationContext private val co
                             id = id,
                             name = name,
                             albumIds = ids.distinct(),
-                            isSystem = obj.optBoolean("system", id == ID_LISTEN_LATER),
+                            isSystem = (obj["system"] as? Boolean) ?: (id == ID_LISTEN_LATER),
                         )
                 }
                 out

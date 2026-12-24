@@ -27,8 +27,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.json.JSONArray
-import org.json.JSONObject
+import org.oxycblt.auxio.webdav.NdJson
 import timber.log.Timber as L
 
 data class CustomMetadataState(
@@ -115,51 +114,59 @@ class CustomMetadataStore @Inject constructor(@ApplicationContext context: Conte
             ?: CustomMetadataState()
     }
 
-    private fun encode(state: CustomMetadataState): String {
-        val root = JSONObject()
-        val aObj = JSONObject()
-        state.albumTitles.forEach { (k, v) -> aObj.put(k, v) }
-        val sObj = JSONObject()
-        state.songTitles.forEach { (k, v) -> sObj.put(k, v) }
-        val oObj = JSONObject()
-        state.albumTrackOrders.forEach { (k, v) ->
-            val arr = JSONArray()
-            v.forEach { arr.put(it) }
-            oObj.put(k, arr)
+    private fun encode(state: CustomMetadataState): String =
+        buildString {
+            append("{\"albumTitles\":")
+            appendStringObject(state.albumTitles)
+            append(",\"songTitles\":")
+            appendStringObject(state.songTitles)
+            append(",\"trackOrders\":{")
+            state.albumTrackOrders.entries.forEachIndexed { index, (key, value) ->
+                if (index > 0) append(',')
+                append(NdJson.quote(key)).append(':').append('[')
+                value.forEachIndexed { i, uid ->
+                    if (i > 0) append(',')
+                    append(NdJson.quote(uid))
+                }
+                append(']')
+            }
+            append("}}")
         }
-        root.put("albumTitles", aObj)
-        root.put("songTitles", sObj)
-        root.put("trackOrders", oObj)
-        return root.toString()
+
+    private fun StringBuilder.appendStringObject(map: Map<String, String>) {
+        append('{')
+        map.entries.forEachIndexed { index, (key, value) ->
+            if (index > 0) append(',')
+            append(NdJson.quote(key)).append(':').append(NdJson.quote(value))
+        }
+        append('}')
     }
 
     private fun decode(raw: String): CustomMetadataState? =
         runCatching {
-                val root = JSONObject(raw)
-                val albumTitles = mutableMapOf<String, String>()
-                root.optJSONObject("albumTitles")?.let { obj ->
-                    obj.keys().forEach { k ->
-                        val v = obj.optString(k).trim()
-                        if (v.isNotEmpty()) albumTitles[k] = v
+                val root = NdJson.parseTyped(raw) as? Map<*, *> ?: return@runCatching null
+                fun stringMap(key: String): MutableMap<String, String> {
+                    val out = mutableMapOf<String, String>()
+                    val obj = root[key] as? Map<*, *> ?: return out
+                    for ((k, value) in obj) {
+                        val v = (value as? String).orEmpty().trim()
+                        if (v.isNotEmpty()) out[k.toString()] = v
                     }
+                    return out
                 }
-                val songTitles = mutableMapOf<String, String>()
-                root.optJSONObject("songTitles")?.let { obj ->
-                    obj.keys().forEach { k ->
-                        val v = obj.optString(k).trim()
-                        if (v.isNotEmpty()) songTitles[k] = v
-                    }
-                }
+                val albumTitles = stringMap("albumTitles")
+                val songTitles = stringMap("songTitles")
                 val orders = mutableMapOf<String, List<String>>()
-                root.optJSONObject("trackOrders")?.let { obj ->
-                    obj.keys().forEach { k ->
-                        val arr = obj.optJSONArray(k) ?: return@forEach
+                val ordersObj = root["trackOrders"] as? Map<*, *>
+                if (ordersObj != null) {
+                    for ((k, value) in ordersObj) {
+                        val arr = value as? List<*> ?: continue
                         val list = mutableListOf<String>()
-                        for (i in 0 until arr.length()) {
-                            val item = arr.optString(i).trim()
-                            if (item.isNotEmpty()) list += item
+                        for (item in arr) {
+                            val uid = (item as? String).orEmpty().trim()
+                            if (uid.isNotEmpty()) list += uid
                         }
-                        if (list.isNotEmpty()) orders[k] = list
+                        if (list.isNotEmpty()) orders[k.toString()] = list
                     }
                 }
                 CustomMetadataState(albumTitles, songTitles, orders)

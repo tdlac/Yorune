@@ -34,8 +34,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import org.oxycblt.auxio.music.resolve
+import org.oxycblt.auxio.webdav.NdJson
 import org.oxycblt.musikr.Album
 import timber.log.Timber as L
 
@@ -146,33 +146,7 @@ class LyricFrameStore @Inject constructor(@ApplicationContext private val contex
         if (!file.exists()) return
         val parsed =
             withContext(Dispatchers.IO) {
-                runCatching {
-                        val obj = JSONObject(file.readText(StandardCharsets.UTF_8))
-                        val result = HashMap<String, LyricFrameConfig>()
-                        val keys = obj.keys()
-                        while (keys.hasNext()) {
-                            val k = keys.next()
-                            val v = obj.optJSONObject(k) ?: continue
-                            result[k] =
-                                LyricFrameConfig(
-                                    enabled = v.optBoolean("enabled", false),
-                                    albumTitle = v.optString("albumTitle", ""),
-                                    circle = v.optString("circle", ""),
-                                    // 向后兼容：P1 旧记录没有这些键，取默认值。
-                                    style = LyricFrameStyle.from(v.optString("style", null)),
-                                    imageKey = v.optString("imageKey", ""),
-                                    ratio = LyricFrameRatio.from(v.optString("ratio", null)),
-                                    focus =
-                                        LyricFrameFocus(
-                                            fx = v.optDouble("focusX", 0.5).toFloat(),
-                                            fy = v.optDouble("focusY", 0.5).toFloat(),
-                                            zoom = v.optDouble("zoom", 1.0).toFloat(),
-                                        ),
-                                    callVoiceMode = v.optBoolean("callVoiceMode", false),
-                                )
-                        }
-                        result
-                    }
+                runCatching { decodeConfigs(file.readText(StandardCharsets.UTF_8)) }
                     .onFailure { L.w(it, "Failed to read lyric frame config") }
                     .getOrNull()
             }
@@ -184,26 +158,12 @@ class LyricFrameStore @Inject constructor(@ApplicationContext private val contex
     private suspend fun persist(map: Map<String, LyricFrameConfig>) {
         withContext(Dispatchers.IO) {
             runCatching {
-                    val obj = JSONObject()
-                    for ((key, cfg) in map) {
-                        val v = JSONObject()
-                        v.put("enabled", cfg.enabled)
-                        v.put("albumTitle", cfg.albumTitle)
-                        v.put("circle", cfg.circle)
-                        v.put("style", cfg.style.key)
-                        v.put("imageKey", cfg.imageKey)
-                        v.put("ratio", cfg.ratio.key)
-                        v.put("focusX", cfg.focus.fx.toDouble())
-                        v.put("focusY", cfg.focus.fy.toDouble())
-                        v.put("zoom", cfg.focus.zoom.toDouble())
-                        v.put("callVoiceMode", cfg.callVoiceMode)
-                        obj.put(key, v)
-                    }
+                    val json = encodeConfigs(map)
                     val target = storageFile
                     val tmp = File(target.parentFile, "$FILE_NAME.tmp")
-                    tmp.writeText(obj.toString(), StandardCharsets.UTF_8)
+                    tmp.writeText(json, StandardCharsets.UTF_8)
                     if (!tmp.renameTo(target)) {
-                        target.writeText(obj.toString(), StandardCharsets.UTF_8)
+                        target.writeText(json, StandardCharsets.UTF_8)
                         tmp.delete()
                     }
                 }
@@ -213,6 +173,59 @@ class LyricFrameStore @Inject constructor(@ApplicationContext private val contex
 
     companion object {
         const val FILE_NAME = "lyric_frames.json"
+
+        internal fun encodeConfigs(map: Map<String, LyricFrameConfig>): String =
+            buildString {
+                append('{')
+                map.entries.forEachIndexed { index, (key, cfg) ->
+                    if (index > 0) append(',')
+                    append(NdJson.quote(key)).append(':')
+                    append("{\"enabled\":").append(cfg.enabled)
+                    append(",\"albumTitle\":").append(NdJson.quote(cfg.albumTitle))
+                    append(",\"circle\":").append(NdJson.quote(cfg.circle))
+                    append(",\"style\":").append(NdJson.quote(cfg.style.key))
+                    append(",\"imageKey\":").append(NdJson.quote(cfg.imageKey))
+                    append(",\"ratio\":").append(NdJson.quote(cfg.ratio.key))
+                    append(",\"focusX\":").append(finiteOr(cfg.focus.fx.toDouble(), "0.5"))
+                    append(",\"focusY\":").append(finiteOr(cfg.focus.fy.toDouble(), "0.5"))
+                    append(",\"zoom\":").append(finiteOr(cfg.focus.zoom.toDouble(), "1.0"))
+                    append(",\"callVoiceMode\":").append(cfg.callVoiceMode)
+                    append('}')
+                }
+                append('}')
+            }
+
+        internal fun decodeConfigs(raw: String): Map<String, LyricFrameConfig>? =
+            runCatching {
+                    val root = NdJson.parseTyped(raw) as? Map<*, *> ?: return@runCatching null
+                    val result = HashMap<String, LyricFrameConfig>()
+                    for ((k, value) in root) {
+                        val key = k as? String ?: continue
+                        val v = value as? Map<*, *> ?: continue
+                        result[key] =
+                            LyricFrameConfig(
+                                enabled = (v["enabled"] as? Boolean) ?: false,
+                                albumTitle = (v["albumTitle"] as? String) ?: "",
+                                circle = (v["circle"] as? String) ?: "",
+                                // 向后兼容：P1 旧记录没有这些键，取默认值。
+                                style = LyricFrameStyle.from(v["style"] as? String),
+                                imageKey = (v["imageKey"] as? String) ?: "",
+                                ratio = LyricFrameRatio.from(v["ratio"] as? String),
+                                focus =
+                                    LyricFrameFocus(
+                                        fx = (v["focusX"] as? Number)?.toFloat() ?: 0.5f,
+                                        fy = (v["focusY"] as? Number)?.toFloat() ?: 0.5f,
+                                        zoom = (v["zoom"] as? Number)?.toFloat() ?: 1.0f,
+                                    ),
+                                callVoiceMode = (v["callVoiceMode"] as? Boolean) ?: false,
+                            )
+                    }
+                    result
+                }
+                .getOrNull()
+
+        private fun finiteOr(value: Double, defaultStr: String): String =
+            if (value.isFinite()) value.toString() else defaultStr
 
         private fun fallbackKeyOf(cfg: LyricFrameConfig) = "${cfg.albumTitle}\u0000${cfg.circle}"
     }
