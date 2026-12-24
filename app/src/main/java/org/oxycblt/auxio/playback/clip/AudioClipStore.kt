@@ -27,9 +27,8 @@ import javax.inject.Singleton
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import org.json.JSONArray
-import org.json.JSONObject
 import org.oxycblt.auxio.R
+import org.oxycblt.auxio.webdav.NdJson
 import timber.log.Timber as L
 
 data class AudioClip(
@@ -204,69 +203,63 @@ class AudioClipStore @Inject constructor(@ApplicationContext private val context
     }
 
     private fun encode(playlists: List<ClipPlaylist>, clips: List<AudioClip>): String {
-        val root = JSONObject()
-        val pArr = JSONArray()
-        for (p in playlists) {
-            pArr.put(
-                JSONObject().apply {
-                    put("id", p.id)
-                    put("name", p.name)
-                    put("default", p.isDefault)
-                }
-            )
+        val sb = StringBuilder(256)
+        sb.append("{\"playlists\":[")
+        playlists.forEachIndexed { idx, p ->
+            if (idx > 0) sb.append(',')
+            sb.append("{\"id\":").append(NdJson.quote(p.id))
+            sb.append(",\"name\":").append(NdJson.quote(p.name))
+            sb.append(",\"default\":").append(p.isDefault).append('}')
         }
-        val cArr = JSONArray()
-        for (c in clips) {
-            cArr.put(
-                JSONObject().apply {
-                    put("id", c.id)
-                    put("songUid", c.songUid)
-                    put("albumUid", c.albumUid)
-                    put("title", c.title)
-                    put("startMs", c.startMs)
-                    put("endMs", c.endMs)
-                    put("playlistId", c.playlistId)
-                }
-            )
+        sb.append("],\"clips\":[")
+        clips.forEachIndexed { idx, c ->
+            if (idx > 0) sb.append(',')
+            sb.append("{\"id\":").append(NdJson.quote(c.id))
+            sb.append(",\"songUid\":").append(NdJson.quote(c.songUid))
+            sb.append(",\"albumUid\":").append(NdJson.quote(c.albumUid))
+            sb.append(",\"title\":").append(NdJson.quote(c.title))
+            sb.append(",\"startMs\":").append(c.startMs)
+            sb.append(",\"endMs\":").append(c.endMs)
+            sb.append(",\"playlistId\":").append(NdJson.quote(c.playlistId)).append('}')
         }
-        root.put("playlists", pArr)
-        root.put("clips", cArr)
-        return root.toString()
+        sb.append("]}")
+        return sb.toString()
     }
 
     private fun decode(raw: String) {
-        val root = JSONObject(raw)
-        val pArr = root.optJSONArray("playlists")
+        val root = NdJson.parseTyped(raw) as? Map<*, *> ?: return
+        val pArr = root["playlists"] as? List<*>
         val pOut = mutableListOf<ClipPlaylist>()
         if (pArr != null) {
-            for (i in 0 until pArr.length()) {
-                val o = pArr.optJSONObject(i) ?: continue
-                val id = o.optString("id").trim()
-                val name = o.optString("name").trim()
+            for (item in pArr) {
+                val o = item as? Map<*, *> ?: continue
+                val id = (o["id"] as? String).orEmpty().trim()
+                val name = (o["name"] as? String).orEmpty().trim()
                 if (id.isNotEmpty() && name.isNotEmpty()) {
-                    pOut += ClipPlaylist(id, name, o.optBoolean("default", id == DEFAULT_PLAYLIST_ID))
+                    val isDefault = (o["default"] as? Boolean) ?: (id == DEFAULT_PLAYLIST_ID)
+                    pOut += ClipPlaylist(id, name, isDefault)
                 }
             }
         }
-        val cArr = root.optJSONArray("clips")
+        val cArr = root["clips"] as? List<*>
         val cOut = mutableListOf<AudioClip>()
         if (cArr != null) {
-            for (i in 0 until cArr.length()) {
-                val o = cArr.optJSONObject(i) ?: continue
-                val id = o.optString("id").trim()
-                val songUid = o.optString("songUid").trim()
-                val startMs = o.optLong("startMs", -1L)
-                val endMs = o.optLong("endMs", -1L)
+            for (item in cArr) {
+                val o = item as? Map<*, *> ?: continue
+                val id = (o["id"] as? String).orEmpty().trim()
+                val songUid = (o["songUid"] as? String).orEmpty().trim()
+                val startMs = (o["startMs"] as? Number)?.toLong() ?: -1L
+                val endMs = (o["endMs"] as? Number)?.toLong() ?: -1L
                 if (id.isNotEmpty() && songUid.isNotEmpty() && endMs > startMs && startMs >= 0L) {
                     cOut +=
                         AudioClip(
                             id = id,
                             songUid = songUid,
-                            albumUid = o.optString("albumUid"),
-                            title = o.optString("title"),
+                            albumUid = (o["albumUid"] as? String).orEmpty(),
+                            title = (o["title"] as? String).orEmpty(),
                             startMs = startMs,
                             endMs = endMs,
-                            playlistId = o.optString("playlistId", DEFAULT_PLAYLIST_ID),
+                            playlistId = (o["playlistId"] as? String) ?: DEFAULT_PLAYLIST_ID,
                         )
                 }
             }
