@@ -29,3 +29,28 @@ jobs:
     # 挂上来只会首跑即红。格式欠账单独清一次再挂回门禁。
     - name: Run unit tests
       run: ./gradlew :musikr:testDebugUnitTest :app:testDebugUnitTest --info --stacktrace
+    - name: Annotate failed tests
+      if: failure()
+      run: |
+        python3 - <<'PY'
+        import glob, xml.etree.ElementTree as ET
+        n = 0
+        for f in glob.glob('**/build/test-results/**/TEST-*.xml', recursive=True):
+            try:
+                root = ET.parse(f).getroot()
+            except Exception:
+                continue
+            for tc in root.iter('testcase'):
+                bad = tc.find('failure')
+                if bad is None:
+                    bad = tc.find('error')
+                if bad is None:
+                    continue
+                msg = (bad.get('message') or '').splitlines()
+                first = msg[0][:300] if msg else ''
+                print('::error title=Test failed::%s.%s -> %s' % (tc.get('classname'), tc.get('name'), first.replace('%', '%25')))
+                n += 1
+                if n >= 40:
+                    break
+        print('failed testcases: %d' % n)
+        PY
