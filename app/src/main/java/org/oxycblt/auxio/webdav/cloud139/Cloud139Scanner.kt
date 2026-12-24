@@ -80,12 +80,13 @@ class Cloud139Scanner(
                 return deque.removeFirst()
             }
 
-        fun addAll(dirs: List<DirTask>) =
+        fun addAll(dirs: List<DirTask>) {
             synchronized(lock) {
                 if (isClosed) return
                 deque.addAll(dirs)
                 lock.notifyAll()
             }
+        }
 
         fun finishWork() =
             synchronized(lock) {

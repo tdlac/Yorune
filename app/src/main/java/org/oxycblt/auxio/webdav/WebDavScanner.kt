@@ -152,12 +152,13 @@ class WebDavScanner(
                 return deque.removeFirst()
             }
 
-        fun addAll(dirs: List<String>) =
+        fun addAll(dirs: List<String>) {
             synchronized(lock) {
                 if (isClosed) return
                 deque.addAll(dirs)
                 lock.notifyAll()
             }
+        }
 
         fun finishWork() =
             synchronized(lock) {
