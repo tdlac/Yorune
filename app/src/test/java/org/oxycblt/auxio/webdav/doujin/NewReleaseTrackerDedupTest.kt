@@ -112,4 +112,33 @@ class NewReleaseTrackerDedupTest {
         assertTrue(fresh.isEmpty())
         assertTrue(added.contains("RJ01999999"))
     }
+
+    @Test
+    fun `mergeCheckedCreators preserves concurrent unfollow and newly added creator`() {
+        val kept = TrackedCreator("cv:a", "CV A", CreatorKind.CV, setOf("RJ100"), 100L)
+        val unfollowed = TrackedCreator("cv:b", "CV B", CreatorKind.CV, setOf("RJ200"), 100L)
+        val newlyAdded = TrackedCreator("cv:c", "CV C", CreatorKind.CV, setOf("RJ300"), 200L)
+
+        // 用户在网络抓取期间取消关注 CV B 并新关注 CV C
+        val latest = listOf(kept, newlyAdded)
+        val checkedUpdates =
+            listOf(
+                kept.copy(knownWorkIds = setOf("RJ100", "RJ101"), lastCheckedMs = 500L),
+                unfollowed.copy(knownWorkIds = setOf("RJ200", "RJ201"), lastCheckedMs = 500L),
+            )
+
+        val merged = mergeCheckedCreators(latest, checkedUpdates)
+        assertEquals(listOf("cv:a", "cv:c"), merged.map { it.id })
+        assertEquals(setOf("RJ100", "RJ101"), merged[0].knownWorkIds)
+        assertEquals(500L, merged[0].lastCheckedMs)
+        assertEquals(setOf("RJ300"), merged[1].knownWorkIds)
+
+        val discovered =
+            listOf(
+                NewReleaseItem("RJ101", "Work A", "CV A", CreatorKind.CV, "url1", 500L, false),
+                NewReleaseItem("RJ201", "Work B", "CV B", CreatorKind.CV, "url2", 500L, false),
+            )
+        val activeDiscovered = filterActiveDiscovered(merged, discovered)
+        assertEquals(listOf("RJ101"), activeDiscovered.map { it.productId })
+    }
 }
