@@ -41,8 +41,8 @@ APK 只通过 GitHub Releases 分发；每次发版应一并上传该 tag 的源
 | 组件 | 作者 | 用途 | 许可证 |
 | --- | --- | --- | --- |
 | [androidx](https://github.com/androidx/androidx)（core / appcompat / activity / fragment / lifecycle / navigation / preference / recyclerview / viewpager2 / constraintlayout / coordinatorlayout / media / car.app / room / sqlite / window 等） | [Google](https://github.com/google) | 应用框架与索引数据库 | Apache-2.0 |
-| [media3](https://github.com/androidx/media)（exoplayer / session / ui / common / datasource / **datasource-okhttp** / decoder / extractor / container / database，1.3.1） | Google | 播放与会话 | Apache-2.0 |
-| [jellyfin-androidx-media](https://github.com/jellyfin/jellyfin-androidx-media)（`org.jellyfin.media3:media3-ffmpeg-decoder`，1.3.1+2，内含 [FFmpeg](https://ffmpeg.org/) 音频软解） | Jellyfin / FFmpeg Contributors | 软件音频解码（FLAC / ALAC / WMA 等兜底） | Apache-2.0（Java 封装） / LGPL-2.1+（FFmpeg 原生库） |
+| [media3](https://github.com/androidx/media)（exoplayer / session / ui / common / datasource / **datasource-okhttp** / decoder / extractor / container / database，1.5.0） | Google | 播放与会话 | Apache-2.0 |
+| [jellyfin-androidx-media](https://github.com/jellyfin/jellyfin-androidx-media)（`org.jellyfin.media3:media3-ffmpeg-decoder`，1.5.0+1，内含 [FFmpeg](https://ffmpeg.org/) 音频软解） | Jellyfin / FFmpeg Contributors | 软件音频解码（FLAC / ALAC / WMA 等兜底） | Apache-2.0（Java 封装） / LGPL-2.1+（FFmpeg 原生库） |
 | [SMBJ](https://github.com/hierynomus/smbj)（0.15.0，已排除 BouncyCastle） | Jeroen van Erp (Hierynomus) | 局域网 SMB / NAS 直连 | Apache-2.0 |
 | [Material Components](https://github.com/material-components/material-components-android)（1.14.0-alpha10） | Google | 界面组件 | Apache-2.0 |
 | [Kotlin](https://github.com/JetBrains/kotlin) stdlib / parcelize、[coroutines](https://github.com/Kotlin/kotlinx.coroutines)、[serialization](https://github.com/Kotlin/kotlinx.serialization)、annotations | JetBrains | 语言运行时 | Apache-2.0 |
@@ -107,8 +107,8 @@ APK 只通过 GitHub Releases 分发；每次发版应一并上传该 tag 的源
 ## 7. 原生二进制（`.so`）与 TagLib 说明
 
 - **不含 TagLib**：上游 musikr 模块通过 JNI 使用 TagLib（LGPL-2.1），本构建未启用：`musikr/src/main/cpp/taglib/` 为空目录，`musikr/build.gradle` 中 `externalNativeBuild`/`cmake` 已注释，不承担 TagLib 义务。
-- **随附 FFmpeg 软解库**：当前构建通过预编译依赖 `org.jellyfin.media3:media3-ffmpeg-decoder:1.3.1+2` 打入 `libffmpegJNI.so`（通过 `abiFilters` 仅保留 `arm64-v8a` 与 `armeabi-v7a`），遵循 LGPL-2.1+，与本项目 GPLv3 兼容。
-- **16 KB 内存页兼容说明**：`1.3.1+2` 预编译的 `libffmpegJNI.so` 为 4 KB ELF 对齐（`p_align = 4096`）。运行时在 `ExoPlaybackStateHolder` 中通过 `FfmpegLibrary.isAvailable()` 防御性探测，若在强制 16 KB 内存页设备上无法加载则安全回落至系统 `MediaCodecAudioRenderer` 不崩溃；后续将 Media3 升级至 1.5+ 时需同步升级至 16 KB 对齐版 `media3-ffmpeg-decoder`。
+- **随附 FFmpeg 软解库**：当前构建通过预编译依赖 `org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1` 打入 `libffmpegJNI.so`（通过 `abiFilters` 仅保留 `arm64-v8a` 与 `armeabi-v7a`），遵循 LGPL-2.1+，与本项目 GPLv3 兼容。
+- **16 KB 内存页兼容说明**：`1.5.0+1` 预编译的 `libffmpegJNI.so` 已满足 16 KB ELF LOAD 段对齐（`p_align = 16384`），并与全套 Media3 `1.5.0` 对齐；运行时在 `ExoPlaybackStateHolder` 中仍保留 `FfmpegLibrary.isAvailable()` 防御性探测，异常时安全回落至系统 `MediaCodecAudioRenderer`。
 
 ## 8. 本地素材清理状态
 
@@ -122,7 +122,7 @@ APK 只通过 GitHub Releases 分发；每次发版应一并上传该 tag 的源
 1. ☑ §3 已填公开仓库 <https://github.com/tdlac/Yorune>；发 Release 时确认源码归档与 APK 使用同一 tag。
 2. ☑ 关于页已新增「链接与反馈」卡片（源码 / 使用说明 / Issue），链接统一集中在 `util/ProjectLinks.kt`；上游 Auxio 链接仅保留为 GPLv3 署名，不再充当本项目源码。
 3. ☑ 包名策略已定：`applicationId` 为 `io.github.tdlac.yorune`，`values/donottranslate.xml` 的 `pkg_authority_cover` 已同步为 `io.github.tdlac.yorune.image.CoverProvider`，不会与上游发生 provider authority 冲突。注意升级用户数据不会自动迁移。
-4. ☑ 使用自己的 `yorune-release.jks` 签名（`keystore.properties` 不入库）；版本为 `1.2.0` / `versionCode 10200`，与上游 75 不冲突。
+4. ☑ 使用自己的 `yorune-release.jks` 签名（`keystore.properties` 不入库）；版本为 `1.3.0` / `versionCode 10300`，与上游 75 不冲突。
 5. ☑ 应用名与图标已改为 Yorune：`rootProject.name`、`info_app_name`、`@mipmap/ic_launcher` 均已切换。
 6. ☑ 按 §8 复核：密钥、APK、`release-page/`、`.agents/`、日志等均未进入 Git 追踪。
 7. ☑ `LICENSES.md` 与 `licenses/` 已随源码入库。
