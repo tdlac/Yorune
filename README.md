@@ -5,9 +5,8 @@
 <h1 align="center"><b>Yorune</b></h1>
 
 <p align="center">
-  <b>把囤积变成随时能听的图书馆</b><br/>
-  面向同人音声与专辑收藏的离线与云端音频播放器<br/>
-  <sub>A calm, editorial Material 3 audio player crafted for voice works and album collections.</sub>
+  <b>同人音声与专辑收藏播放器</b> · 由 <b>tdlac</b> 开发<br/>
+  <sub>ZIP 直读 / 网盘与 NAS 多源曲库 / 双语沉浸歌词 / 隐私脱敏 · 基于 Auxio 4.1.5 (GPLv3)</sub>
 </p>
 
 <p align="center">
@@ -42,7 +41,9 @@
 
 ## 简介 / Overview
 
-**Yorune** 由 **tdlac** 基于 [Auxio](https://github.com/OxygenCobalt/Auxio) 4.1.5 深度定制开发，面向同人音声、ASMR 与专辑收藏场景，遵循 **Editorial Audio MD3** 设计语言。
+**Yorune** 是 **tdlac** 基于 [Auxio](https://github.com/OxygenCobalt/Auxio) 4.1.5 二次开发的 Android 本地音乐播放器，遵循 **GPLv3**，面向同人音声、ASMR 与专辑收藏场景，采用 **Editorial Audio MD3** 设计语言。
+
+本地目录、ZIP 压缩包、网盘 / WebDAV / AList / SMB 统一入库；ZIP 无需解压即可作为虚拟目录直接播放。社团、系列与 CV 自动聚合，配合双语沉浸歌词、状态栏歌词与锁屏脱敏等隐私控制，围绕长时聆听与私人收藏设计。音乐文件与收听数据默认留在你的设备上。
 
 > [!NOTE]
 > 启动时每天最多静默检查一次 GitHub 最新 Release，发现新版本时在「关于」页提醒（亦可手动检查）。可在应用内直连 GitHub Release 资源下载 APK，下载完成后校验 SHA-256 再安装，也可改用浏览器下载。仅向 GitHub 公共 API 发起版本查询，**不上传任何个人信息**。
