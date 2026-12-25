@@ -184,6 +184,10 @@ class SubtitleAiSettings @Inject constructor(@ApplicationContext context: Contex
         get() = prefs.getBoolean(KEY_TINGWU_AUTO_TRANSLATE, true)
         set(value) = prefs.edit { putBoolean(KEY_TINGWU_AUTO_TRANSLATE, value) }
 
+    var tingwuBetaNoticeShown: Boolean
+        get() = prefs.getBoolean(KEY_TINGWU_BETA_NOTICE_SHOWN, false)
+        set(value) = prefs.edit { putBoolean(KEY_TINGWU_BETA_NOTICE_SHOWN, value) }
+
     val isTingwuLoggedIn: Boolean
         get() = loadTingwuCookies().any {
             it.name == "login_aliyunid_ticket" || it.name == "aliyungm_t"
@@ -319,6 +323,7 @@ class SubtitleAiSettings @Inject constructor(@ApplicationContext context: Contex
         const val KEY_TINGWU_LANG = "auxio_tingwu_source_lang"
         const val KEY_TINGWU_AUTO_DELETE_CLOUD = "auxio_tingwu_auto_delete_cloud"
         const val KEY_TINGWU_AUTO_TRANSLATE = "auxio_tingwu_auto_translate"
+        const val KEY_TINGWU_BETA_NOTICE_SHOWN = "auxio_tingwu_beta_notice_shown"
 
         const val KEY_TRANSLATE_PRESET = "auxio_subtitle_translate_preset"
         const val KEY_TRANSLATE_BASE_URL = "auxio_subtitle_translate_base_url"

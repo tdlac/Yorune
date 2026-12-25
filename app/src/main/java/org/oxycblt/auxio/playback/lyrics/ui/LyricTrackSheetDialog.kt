@@ -85,6 +85,13 @@ class LyricTrackSheetDialog : ViewBindingBottomSheetDialogFragment<SheetLyricTra
     override fun onBindingCreated(binding: SheetLyricTrackBinding, savedInstanceState: Bundle?) {
         super.onBindingCreated(binding, savedInstanceState)
 
+        // Beta 风险提示仅首次打开展示一次，后续不再常驻占用视觉空间
+        val showFirstNotice = !subtitleAiSettings.tingwuBetaNoticeShown
+        binding.lyricAiRiskNotice.isVisible = showFirstNotice
+        if (showFirstNotice) {
+            subtitleAiSettings.tingwuBetaNoticeShown = true
+        }
+
         binding.btnLyricAiCancel.setOnClickListener {
             subtitleTaskManager.cancelTask()
         }

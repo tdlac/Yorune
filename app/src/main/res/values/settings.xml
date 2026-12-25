@@ -139,9 +139,6 @@
     <string name="set_key_floating_lyrics_bg_color" translatable="false">auxio_floating_lyrics_bg_color</string>
     <string name="set_key_floating_lyrics_dual_line" translatable="false">auxio_floating_lyrics_dual_line</string>
 
-    <string name="set_key_notification_lyrics" translatable="false">auxio_notification_lyrics</string>
-    <string name="set_key_notification_lyrics_override" translatable="false">auxio_notification_lyrics_override</string>
-    <string name="set_key_notification_statusbar_lyrics" translatable="false">auxio_notification_statusbar_lyrics</string>
     <string name="set_key_lyric_display_mode" translatable="false">auxio_lyric_display_mode</string>
 
     <string-array name="entries_lyric_display_mode">

@@ -90,12 +90,15 @@
                         android:textSize="@dimen/token_text_title_sm" />
 
                     <TextView
+                        android:id="@+id/lyric_ai_risk_notice"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:text="@string/desc_tingwu_sheet_risk"
                         android:textColor="?attr/colorError"
-                        android:textSize="@dimen/token_text_overline" />
+                        android:textSize="@dimen/token_text_overline"
+                        android:visibility="gone"
+                        tools:visibility="visible" />
 
                     <TextView
                         android:id="@+id/lyric_ai_meta_label"
@@ -246,11 +249,12 @@
                             android:id="@+id/lyric_offset_value_badge"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:fontFamily="@font/maple_mono_semibold"
+                            android:fontFeatureSettings="tnum"
                             android:paddingHorizontal="10dp"
                             android:paddingVertical="3dp"
                             android:textColor="?attr/colorOnSurfaceVariant"
                             android:textSize="@dimen/token_text_caption"
-                            android:textStyle="bold"
                             tools:text="0.0s" />
 
                         <com.google.android.material.button.MaterialButton

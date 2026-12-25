@@ -94,15 +94,6 @@ interface PlaybackSettings : Settings<PlaybackSettings.Listener> {
     var floatingLyricsY: Int
     /** The appearance of the floating lyrics window. */
     var floatingLyricsStyle: FloatingLyricsStyle
-    /** Whether to render lyrics into the playback notification. */
-    val notificationLyricsEnabled: Boolean
-    /**
-     * Whether to push the current lyric line into MediaSession title/artist fields. Required for
-     * the Xiaomi media island to show lyrics, but lockscreen and car displays lose song info.
-     */
-    var notificationLyricsOverride: Boolean
-    /** Whether to broadcast lyrics through the miui status bar lyric protocol. */
-    var notificationStatusbarBroadcast: Boolean
     /** How multilingual lyric tracks are displayed when multiple sidecar files exist. */
     var lyricDisplayMode: LyricDisplayMode
     /** Playback speed multiplier (0.5f..2.0f). */
@@ -129,9 +120,6 @@ interface PlaybackSettings : Settings<PlaybackSettings.Listener> {
 
         /** Called when floating lyrics settings have changed. */
         fun onFloatingLyricsSettingsChanged() {}
-
-        /** Called when notification lyrics settings have changed. */
-        fun onNotificationLyricsSettingsChanged() {}
 
         /** Called when [lyricDisplayMode] has changed. */
         fun onLyricDisplayModeChanged() {}
@@ -407,35 +395,6 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
             }
         }
 
-    override val notificationLyricsEnabled: Boolean
-        get() = sharedPreferences.getBoolean(getString(R.string.set_key_notification_lyrics), true)
-
-    override var notificationLyricsOverride: Boolean
-        get() =
-            sharedPreferences.getBoolean(
-                getString(R.string.set_key_notification_lyrics_override),
-                false,
-            )
-        set(value) {
-            sharedPreferences.edit {
-                putBoolean(getString(R.string.set_key_notification_lyrics_override), value)
-                apply()
-            }
-        }
-
-    override var notificationStatusbarBroadcast: Boolean
-        get() =
-            sharedPreferences.getBoolean(
-                getString(R.string.set_key_notification_statusbar_lyrics),
-                false,
-            )
-        set(value) {
-            sharedPreferences.edit {
-                putBoolean(getString(R.string.set_key_notification_statusbar_lyrics), value)
-                apply()
-            }
-        }
-
     override var lyricDisplayMode: LyricDisplayMode
         get() =
             LyricDisplayMode.fromIntCode(
@@ -557,12 +516,6 @@ class PlaybackSettingsImpl @Inject constructor(@ApplicationContext context: Cont
             getString(R.string.set_key_floating_lyrics_dual_line) -> {
                 L.d("Dispatching floating lyrics setting change")
                 listener.onFloatingLyricsSettingsChanged()
-            }
-            getString(R.string.set_key_notification_lyrics),
-            getString(R.string.set_key_notification_lyrics_override),
-            getString(R.string.set_key_notification_statusbar_lyrics) -> {
-                L.d("Dispatching notification lyrics setting change")
-                listener.onNotificationLyricsSettingsChanged()
             }
             getString(R.string.set_key_lyric_display_mode) -> {
                 L.d("Dispatching lyric display mode change")

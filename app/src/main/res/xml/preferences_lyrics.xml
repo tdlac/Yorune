@@ -42,11 +42,6 @@
             app:summary="@string/set_statusbar_overlay_lyrics_desc"
             app:title="@string/set_statusbar_overlay_lyrics" />
 
-        <androidx.preference.SwitchPreferenceCompat
-            app:defaultValue="true"
-            app:key="@string/set_key_notification_lyrics"
-            app:title="@string/set_notification_lyrics" />
-
     </org.oxycblt.auxio.settings.ui.GroupHeaderPreferenceCategory>
 
 </PreferenceScreen>

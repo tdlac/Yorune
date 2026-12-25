@@ -86,7 +86,7 @@
                             android:textColor="?attr/colorOnPrimaryContainer"
                             android:textSize="@dimen/token_text_overline"
                             android:textStyle="bold"
-                            tools:text="未登录" />
+                            tools:text="已登录" />
                     </LinearLayout>
 
                     <TextView
@@ -98,28 +98,6 @@
                         android:text="@string/desc_tingwu_intro"
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="@dimen/token_text_caption" />
-
-                    <!-- Beta 与政策变动风险显著提示卡 -->
-                    <org.oxycblt.auxio.ui.RoundModeMaterialCardView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/token_space_sm"
-                        app:cardBackgroundColor="?attr/colorErrorContainer"
-                        app:cardCornerRadius="@dimen/token_radius_sm"
-                        app:cardElevation="0dp"
-                        app:strokeColor="?attr/colorError"
-                        app:strokeWidth="1dp">
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:lineSpacingExtra="2dp"
-                            android:paddingHorizontal="@dimen/token_space_md"
-                            android:paddingVertical="@dimen/token_space_sm"
-                            android:text="@string/desc_tingwu_beta_risk"
-                            android:textColor="?attr/colorOnErrorContainer"
-                            android:textSize="@dimen/token_text_caption" />
-                    </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -180,6 +158,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/token_space_xs"
+                        app:chipSpacingHorizontal="@dimen/token_space_sm"
                         app:selectionRequired="true"
                         app:singleSelection="true">
 
@@ -220,7 +199,7 @@
                         android:id="@+id/switch_tingwu_auto_translate"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/token_space_sm"
+                        android:layout_marginTop="@dimen/token_space_xs"
                         android:text="@string/lbl_tingwu_auto_translate"
                         android:textColor="?attr/colorOnSurface"
                         android:textSize="@dimen/token_text_body" />
@@ -229,7 +208,7 @@
                         android:id="@+id/switch_tingwu_auto_delete"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/token_space_xs"
+                        android:layout_marginTop="2dp"
                         android:text="@string/lbl_tingwu_auto_delete"
                         android:textColor="?attr/colorOnSurface"
                         android:textSize="@dimen/token_text_body" />
@@ -262,42 +241,100 @@
                     android:orientation="vertical"
                     android:padding="@dimen/token_space_lg">
 
+                    <!-- 卡片头：标题 + 配置状态胶囊 -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:fontFamily="@font/misans_semibold"
+                            android:text="@string/lbl_translate_api_title"
+                            android:textColor="?attr/colorOnSurface"
+                            android:textSize="@dimen/token_text_title_sm" />
+
+                        <TextView
+                            android:id="@+id/translate_status_badge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_cloud_pill_neutral"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="3dp"
+                            android:textColor="?attr/colorOnSurfaceVariant"
+                            android:textSize="@dimen/token_text_overline"
+                            android:textStyle="bold"
+                            tools:text="已配置" />
+                    </LinearLayout>
+
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/token_space_xs"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/desc_translate_api_intro"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="@dimen/token_text_caption" />
+
+                    <!-- 服务商预设：单行横向平滑滚动胶囊栏 -->
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/token_space_md"
                         android:text="@string/lbl_translate_preset"
                         android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="@dimen/token_text_caption" />
 
-                    <com.google.android.material.chip.ChipGroup
-                        android:id="@+id/translate_preset_group"
+                    <HorizontalScrollView
+                        android:id="@+id/translate_preset_scroll"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/token_space_xs"
-                        app:chipSpacingHorizontal="@dimen/token_space_sm"
-                        app:chipSpacingVertical="2dp"
-                        app:selectionRequired="true"
-                        app:singleSelection="true" />
+                        android:clipToPadding="false"
+                        android:overScrollMode="never"
+                        android:scrollbars="none">
 
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/translate_preset_group"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            app:chipSpacingHorizontal="@dimen/token_space_sm"
+                            app:selectionRequired="true"
+                            app:singleLine="true"
+                            app:singleSelection="true" />
+                    </HorizontalScrollView>
+
+                    <com.google.android.material.divider.MaterialDivider
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginVertical="@dimen/token_space_md"
+                        app:dividerColor="?attr/colorOutlineVariant" />
+
+                    <!-- 连接凭据输入框组 -->
                     <com.google.android.material.textfield.TextInputLayout
                         android:id="@+id/input_layout_base_url"
                         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/token_space_md"
                         android:hint="@string/lbl_translate_base_url"
+                        app:boxBackgroundColor="?attr/colorSurface"
                         app:boxCornerRadiusBottomEnd="14dp"
                         app:boxCornerRadiusBottomStart="14dp"
                         app:boxCornerRadiusTopEnd="14dp"
-                        app:boxCornerRadiusTopStart="14dp">
+                        app:boxCornerRadiusTopStart="14dp"
+                        app:boxStrokeColor="?attr/colorOutlineVariant">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/edit_base_url"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:fontFamily="@font/maple_mono"
                             android:inputType="textUri"
                             android:singleLine="true"
-                            android:textSize="@dimen/token_text_body_sm" />
+                            android:textSize="@dimen/token_text_caption" />
                     </com.google.android.material.textfield.TextInputLayout>
 
                     <com.google.android.material.textfield.TextInputLayout
@@ -307,19 +344,22 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/token_space_md"
                         android:hint="@string/lbl_translate_api_key"
+                        app:boxBackgroundColor="?attr/colorSurface"
                         app:boxCornerRadiusBottomEnd="14dp"
                         app:boxCornerRadiusBottomStart="14dp"
                         app:boxCornerRadiusTopEnd="14dp"
                         app:boxCornerRadiusTopStart="14dp"
+                        app:boxStrokeColor="?attr/colorOutlineVariant"
                         app:endIconMode="password_toggle">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/edit_api_key"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:fontFamily="@font/maple_mono"
                             android:inputType="textPassword"
                             android:singleLine="true"
-                            android:textSize="@dimen/token_text_body_sm" />
+                            android:textSize="@dimen/token_text_caption" />
                     </com.google.android.material.textfield.TextInputLayout>
 
                     <LinearLayout
@@ -336,17 +376,20 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:hint="@string/lbl_translate_model"
+                            app:boxBackgroundColor="?attr/colorSurface"
                             app:boxCornerRadiusBottomEnd="14dp"
                             app:boxCornerRadiusBottomStart="14dp"
                             app:boxCornerRadiusTopEnd="14dp"
-                            app:boxCornerRadiusTopStart="14dp">
+                            app:boxCornerRadiusTopStart="14dp"
+                            app:boxStrokeColor="?attr/colorOutlineVariant">
 
                             <com.google.android.material.textfield.TextInputEditText
                                 android:id="@+id/edit_model"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
+                                android:fontFamily="@font/maple_mono"
                                 android:singleLine="true"
-                                android:textSize="@dimen/token_text_body_sm" />
+                                android:textSize="@dimen/token_text_caption" />
                         </com.google.android.material.textfield.TextInputLayout>
 
                         <com.google.android.material.button.MaterialButton
@@ -356,61 +399,141 @@
                             android:layout_height="wrap_content"
                             android:layout_marginStart="@dimen/token_space_sm"
                             android:minHeight="48dp"
+                            android:paddingHorizontal="14dp"
+                            android:singleLine="true"
                             android:text="@string/lbl_fetch_models"
                             android:textSize="@dimen/token_text_body_sm"
                             app:cornerRadius="14dp" />
                     </LinearLayout>
 
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:id="@+id/input_layout_prompt"
-                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                    <!-- 可折叠高级区：自定义 System Prompt -->
+                    <org.oxycblt.auxio.ui.RoundModeMaterialCardView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="@dimen/token_space_md"
-                        android:hint="@string/lbl_translate_custom_prompt"
-                        app:boxCornerRadiusBottomEnd="14dp"
-                        app:boxCornerRadiusBottomStart="14dp"
-                        app:boxCornerRadiusTopEnd="14dp"
-                        app:boxCornerRadiusTopStart="14dp">
+                        app:cardBackgroundColor="?attr/colorSurface"
+                        app:cardCornerRadius="14dp"
+                        app:cardElevation="0dp"
+                        app:strokeColor="?attr/colorOutlineVariant"
+                        app:strokeWidth="@dimen/token_divider_height">
 
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/edit_custom_prompt"
+                        <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:gravity="top|start"
-                            android:inputType="textMultiLine"
-                            android:maxLines="6"
-                            android:minLines="3"
-                            android:textSize="@dimen/token_text_body_sm" />
-                    </com.google.android.material.textfield.TextInputLayout>
+                            android:orientation="vertical">
 
+                            <LinearLayout
+                                android:id="@+id/prompt_toggle_row"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:background="?attr/selectableItemBackground"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center_vertical"
+                                android:minHeight="52dp"
+                                android:orientation="horizontal"
+                                android:paddingHorizontal="@dimen/token_space_md"
+                                android:paddingVertical="@dimen/token_space_sm">
+
+                                <LinearLayout
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:fontFamily="@font/misans_semibold"
+                                        android:text="@string/lbl_prompt_expand_title"
+                                        android:textColor="?attr/colorOnSurface"
+                                        android:textSize="@dimen/token_text_body_sm" />
+
+                                    <TextView
+                                        android:id="@+id/prompt_status_summary"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="2dp"
+                                        android:text="@string/desc_prompt_using_default"
+                                        android:textColor="?attr/colorOnSurfaceVariant"
+                                        android:textSize="@dimen/token_text_overline" />
+                                </LinearLayout>
+
+                                <ImageView
+                                    android:id="@+id/prompt_toggle_chevron"
+                                    android:layout_width="20dp"
+                                    android:layout_height="20dp"
+                                    android:contentDescription="@null"
+                                    android:src="@drawable/ic_down_24"
+                                    app:tint="?attr/colorOnSurfaceVariant" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:id="@+id/prompt_expand_container"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="vertical"
+                                android:paddingHorizontal="@dimen/token_space_md"
+                                android:paddingBottom="@dimen/token_space_md"
+                                android:visibility="gone"
+                                tools:visibility="visible">
+
+                                <com.google.android.material.textfield.TextInputLayout
+                                    android:id="@+id/input_layout_prompt"
+                                    style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:hint="@string/lbl_translate_custom_prompt"
+                                    app:boxCornerRadiusBottomEnd="12dp"
+                                    app:boxCornerRadiusBottomStart="12dp"
+                                    app:boxCornerRadiusTopEnd="12dp"
+                                    app:boxCornerRadiusTopStart="12dp">
+
+                                    <com.google.android.material.textfield.TextInputEditText
+                                        android:id="@+id/edit_custom_prompt"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:gravity="top|start"
+                                        android:inputType="textMultiLine"
+                                        android:maxLines="6"
+                                        android:minLines="3"
+                                        android:textSize="@dimen/token_text_body_sm" />
+                                </com.google.android.material.textfield.TextInputLayout>
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btn_reset_prompt"
+                                    style="@style/Widget.Material3.Button.TextButton"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_gravity="end"
+                                    android:layout_marginTop="@dimen/token_space_xs"
+                                    android:minHeight="36dp"
+                                    android:text="@string/lbl_reset_default_prompt"
+                                    android:textSize="@dimen/token_text_caption" />
+                            </LinearLayout>
+                        </LinearLayout>
+                    </org.oxycblt.auxio.ui.RoundModeMaterialCardView>
+
+                    <com.google.android.material.divider.MaterialDivider
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginVertical="@dimen/token_space_md"
+                        app:dividerColor="?attr/colorOutlineVariant" />
+
+                    <!-- 底部操作栏：测试连接 + 保存配置 -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="@dimen/token_space_md"
                         android:gravity="end|center_vertical"
                         android:orientation="horizontal">
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_reset_prompt"
-                            style="@style/Widget.Material3.Button.TextButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:minHeight="40dp"
-                            android:text="@string/lbl_reset_default_prompt"
-                            android:textSize="@dimen/token_text_caption" />
-
-                        <View
-                            android:layout_width="0dp"
-                            android:layout_height="1dp"
-                            android:layout_weight="1" />
-
-                        <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_test_api"
                             style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:minHeight="40dp"
+                            android:layout_weight="1"
+                            android:minHeight="42dp"
                             android:text="@string/lbl_test_connection"
                             android:textSize="@dimen/token_text_body_sm"
                             app:cornerRadius="@dimen/token_radius_pill" />
@@ -418,10 +541,11 @@
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_save_api"
                             style="@style/Widget.Material3.Button"
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="@dimen/token_space_sm"
-                            android:minHeight="40dp"
+                            android:layout_weight="1"
+                            android:minHeight="42dp"
                             android:text="@string/lbl_save_api_config"
                             android:textSize="@dimen/token_text_body_sm"
                             app:cornerRadius="@dimen/token_radius_pill" />

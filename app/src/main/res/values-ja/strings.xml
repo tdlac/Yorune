@@ -693,6 +693,14 @@
     <string name="lbl_tingwu_auto_translate">聴悟の文字起こし完了後にAI翻訳を自動実行</string>
     <string name="lbl_tingwu_auto_delete">完了後、クラウドタスクをゴミ箱へ移動</string>
     <string name="lbl_translate_api_section">AI字幕翻訳 API（乙女ドラマ特化）</string>
+    <string name="lbl_translate_api_title">OpenAI 互換翻訳 API</string>
+    <string name="desc_translate_api_intro">乙女ドラマ向け翻訳プロンプト内蔵・タイムライン同期対応</string>
+    <string name="lbl_configured">設定済み</string>
+    <string name="lbl_not_configured">未設定</string>
+    <string name="lbl_prompt_expand_title">カスタム System Prompt</string>
+    <string name="desc_prompt_using_default">既定：乙女ドラマ向けプロンプトを使用中</string>
+    <string name="desc_prompt_customized">カスタムプロンプトを使用中</string>
+    <string name="lbl_got_it">了解</string>
     <string name="lbl_translate_preset">サービスプロバイダーのプリセット</string>
     <string name="lbl_translate_base_url">API ベース URL（OpenAI 互換）</string>
     <string name="lbl_translate_api_key">API Key</string>
@@ -842,12 +850,6 @@
     <string name="msg_overlay_permission_required">フローティング歌詞には「他のアプリの上に重ねて表示」権限を許可してください</string>
     <string name="msg_floating_lyrics_locked">フローティング歌詞をロックしました（タップ透過）。プレイヤーメニューまたは設定で解除できます</string>
     <string name="msg_floating_lyrics_unlocked">フローティング歌詞のロックを解除しました</string>
-    <string name="set_notification_lyrics">通知の歌詞</string>
-    <string name="set_notification_lyrics_desc">メディア再生通知に現在の歌詞行を表示します</string>
-    <string name="set_notification_lyrics_override">歌詞で曲情報を置換</string>
-    <string name="set_notification_lyrics_override_desc">歌詞を曲名・アーティスト欄に書き込み、展開時のアイランドに表示します。ロック画面・車載・Bluetooth コントロールでは曲名ではなく歌詞が表示されます</string>
-    <string name="set_notification_statusbar_lyrics">ステータスバー歌詞配信</string>
-    <string name="set_notification_statusbar_lyrics_desc">現在の歌詞をシャオミのフォーカス通知ステータスバーおよびサードパーティ製歌詞モジュールへ配信します</string>
     <string name="desc_favorite">お気に入り</string>
     <string name="desc_song_menu">曲目メニュー</string>
     <string name="lbl_favorite_playlist">お気に入り</string>

@@ -855,6 +855,14 @@
     <string name="lbl_tingwu_auto_translate">Auto-translate after Tingwu transcription</string>
     <string name="lbl_tingwu_auto_delete">Move cloud task to trash after completion</string>
     <string name="lbl_translate_api_section">AI Translation API (Otome Drama)</string>
+    <string name="lbl_translate_api_title">OpenAI-Compatible API</string>
+    <string name="desc_translate_api_intro">Built-in Otome Drama localization prompt with line-locked timing</string>
+    <string name="lbl_configured">Configured</string>
+    <string name="lbl_not_configured">Not configured</string>
+    <string name="lbl_prompt_expand_title">Custom System Prompt</string>
+    <string name="desc_prompt_using_default">Using built-in Otome Drama prompt</string>
+    <string name="desc_prompt_customized">Custom prompt active</string>
+    <string name="lbl_got_it">Got it</string>
     <string name="lbl_translate_preset">API provider preset</string>
     <string name="lbl_translate_base_url">API Base URL (OpenAI compatible)</string>
     <string name="lbl_translate_api_key">API Key</string>
@@ -1005,12 +1013,6 @@
     <string name="msg_overlay_permission_required">Please grant display over other apps permission for floating lyrics</string>
     <string name="msg_floating_lyrics_locked">Floating lyrics locked (touch-through enabled). Unlock in player menu or settings</string>
     <string name="msg_floating_lyrics_unlocked">Floating lyrics unlocked</string>
-    <string name="set_notification_lyrics">Notification lyrics</string>
-    <string name="set_notification_lyrics_desc">Display the current lyric line inside the media playback notification</string>
-    <string name="set_notification_lyrics_override">Lyrics replace song info</string>
-    <string name="set_notification_lyrics_override_desc">Write lyrics into the title and artist fields so the expanded island can show them. Lock screen, car and Bluetooth controls will then display lyrics instead of the song name</string>
-    <string name="set_notification_statusbar_lyrics">Status bar lyric broadcast</string>
-    <string name="set_notification_statusbar_lyrics_desc">Broadcast the current lyric to the Xiaomi focus notification status bar and third-party lyric modules</string>
     <string name="desc_favorite">Favorite</string>
     <string name="desc_song_menu">Song menu</string>
     <string name="lbl_favorite_playlist">Favorites</string>

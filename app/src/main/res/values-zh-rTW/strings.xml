@@ -818,6 +818,14 @@
     <string name="lbl_tingwu_auto_translate">聽悟轉寫完成後自動進行 AI 翻譯</string>
     <string name="lbl_tingwu_auto_delete">轉寫完成後將雲端工作移至回收桶</string>
     <string name="lbl_translate_api_section">AI 翻譯 API（女性向／乙女抓馬特化）</string>
+    <string name="lbl_translate_api_title">OpenAI 相容翻譯 API</string>
+    <string name="desc_translate_api_intro">內建女性向／乙女抓馬特化在地化提示詞，自動保軸潤飾</string>
+    <string name="lbl_configured">已設定</string>
+    <string name="lbl_not_configured">未設定</string>
+    <string name="lbl_prompt_expand_title">自訂 System Prompt</string>
+    <string name="desc_prompt_using_default">預設：已啟用女性向抓馬特化提示詞</string>
+    <string name="desc_prompt_customized">已啟用自訂提示詞</string>
+    <string name="lbl_got_it">我知道了</string>
     <string name="lbl_translate_preset">常用服務供應商預設</string>
     <string name="lbl_translate_base_url">API 基底網址（相容 OpenAI 格式）</string>
     <string name="lbl_translate_api_key">API Key</string>
@@ -967,12 +975,6 @@
     <string name="msg_overlay_permission_required">請授予懸浮歌詞「在其他應用程式上層顯示」權限</string>
     <string name="msg_floating_lyrics_locked">懸浮歌詞已鎖定（已啟用觸控穿透），可在播放頁或設定中解鎖</string>
     <string name="msg_floating_lyrics_unlocked">懸浮歌詞已解鎖</string>
-    <string name="set_notification_lyrics">通知列歌詞</string>
-    <string name="set_notification_lyrics_desc">在媒體播放通知中顯示目前歌詞行</string>
-    <string name="set_notification_lyrics_override">以歌詞取代曲目資訊</string>
-    <string name="set_notification_lyrics_override_desc">將歌詞寫入標題與演出者欄位，讓展開的動態島顯示歌詞；鎖定畫面、車機與藍牙播控將顯示歌詞而非曲名</string>
-    <string name="set_notification_statusbar_lyrics">狀態列歌詞廣播</string>
-    <string name="set_notification_statusbar_lyrics_desc">向小米焦點通知狀態列與第三方歌詞模組廣播目前歌詞</string>
     <string name="desc_favorite">喜愛</string>
     <string name="desc_song_menu">曲目選單</string>
     <string name="lbl_favorite_playlist">我喜愛的音樂</string>

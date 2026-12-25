@@ -19,6 +19,7 @@
 package org.oxycblt.auxio.settings.lyrics
 
 import android.os.Bundle
+import android.view.ContextThemeWrapper
 import android.view.LayoutInflater
 import android.view.View
 import androidx.core.view.isVisible
@@ -45,6 +46,7 @@ import org.oxycblt.auxio.playback.lyrics.ai.TingwuWebLoginDialog
 import org.oxycblt.auxio.playback.lyrics.ai.TranslateApiPreset
 import org.oxycblt.auxio.ui.ViewBindingFragment
 import org.oxycblt.auxio.util.applySafeReadingInsets
+import org.oxycblt.auxio.util.getAttrColorCompat
 import org.oxycblt.auxio.util.showToast
 import org.oxycblt.auxio.util.systemBarInsetsCompat
 
@@ -52,7 +54,7 @@ import org.oxycblt.auxio.util.systemBarInsetsCompat
  * 独立二级设置页：「字幕识别与 AI 翻译」。
  *
  * 集中配置通义听悟网页端登录与参数、OpenAI 兼容翻译 API（内置常用服务商地址预设、模型拉取与连通性测试），
- * 以及 App 私有字幕库的占用统计与清理。
+ * 以及 App 私有字幕库的占用统计与清理。Beta 风险提示仅首次打开时弹出一次，后续保持界面清爽。
  */
 @AndroidEntryPoint
 class SubtitleAiSettingsFragment : ViewBindingFragment<FragmentSubtitleAiSettingsBinding>() {
@@ -96,13 +98,25 @@ class SubtitleAiSettingsFragment : ViewBindingFragment<FragmentSubtitleAiSetting
         setupTingwuSection(binding)
         setupTranslateSection(binding)
         setupStoreSection(binding)
+        maybeShowFirstOpenNotice()
     }
 
     override fun onResume() {
         super.onResume()
         val binding = binding ?: return
         refreshTingwuStatus(binding)
+        refreshTranslateStatus(binding)
         refreshStoreStats(binding)
+    }
+
+    private fun maybeShowFirstOpenNotice() {
+        if (settings.tingwuBetaNoticeShown) return
+        settings.tingwuBetaNoticeShown = true
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(getString(R.string.lbl_tingwu_title))
+            .setMessage(getString(R.string.desc_tingwu_beta_risk))
+            .setPositiveButton(getString(R.string.lbl_got_it), null)
+            .show()
     }
 
     private fun setupTingwuSection(binding: FragmentSubtitleAiSettingsBinding) {
@@ -179,9 +193,19 @@ class SubtitleAiSettingsFragment : ViewBindingFragment<FragmentSubtitleAiSetting
     }
 
     private fun refreshTingwuStatus(binding: FragmentSubtitleAiSettingsBinding) {
+        val ctx = requireContext()
         val loggedIn = settings.isTingwuLoggedIn
         binding.tingwuStatusBadge.text =
             getString(if (loggedIn) R.string.lbl_logged_in else R.string.lbl_not_logged_in)
+        binding.tingwuStatusBadge.setBackgroundResource(
+            if (loggedIn) R.drawable.bg_cloud_pill_badge else R.drawable.bg_cloud_pill_neutral
+        )
+        binding.tingwuStatusBadge.setTextColor(
+            ctx.getAttrColorCompat(
+                if (loggedIn) com.google.android.material.R.attr.colorOnPrimaryContainer
+                else com.google.android.material.R.attr.colorOnSurfaceVariant
+            )
+        )
         binding.btnTingwuLogin.text =
             getString(if (loggedIn) R.string.lbl_tingwu_relogin else R.string.lbl_tingwu_login)
         binding.btnTingwuVerify.isVisible = loggedIn
@@ -190,24 +214,40 @@ class SubtitleAiSettingsFragment : ViewBindingFragment<FragmentSubtitleAiSetting
 
     private fun setupTranslateSection(binding: FragmentSubtitleAiSettingsBinding) {
         val ctx = requireContext()
+        val chipCtx =
+            ContextThemeWrapper(ctx, com.google.android.material.R.style.Widget_Material3_Chip_Filter)
         val group = binding.translatePresetGroup
         group.removeAllViews()
 
+        val pillRadius = resources.getDimension(R.dimen.token_radius_pill)
         val savedPreset = settings.translatePreset
+        var checkedChip: Chip? = null
+
         for (preset in TranslateApiPreset.entries) {
             val chip =
-                Chip(ctx, null, com.google.android.material.R.attr.chipStyle).apply {
+                Chip(chipCtx, null, com.google.android.material.R.attr.chipStyle).apply {
                     id = View.generateViewId()
-                    text = preset.displayName(requireContext())
+                    text = preset.displayName(ctx)
                     isCheckable = true
+                    isCheckedIconVisible = true
+                    chipCornerRadius = pillRadius
                     tag = preset
                     setEnsureMinTouchTargetSize(false)
                 }
             group.addView(chip)
             if (preset == savedPreset) {
+                checkedChip = chip
                 suppressPresetCallback = true
                 group.check(chip.id)
                 suppressPresetCallback = false
+            }
+        }
+
+        checkedChip?.let { target ->
+            binding.translatePresetScroll.post {
+                val scroll = binding.translatePresetScroll
+                val targetX = (target.left - (scroll.width - target.width) / 2).coerceAtLeast(0)
+                scroll.scrollTo(targetX, 0)
             }
         }
 
@@ -215,6 +255,15 @@ class SubtitleAiSettingsFragment : ViewBindingFragment<FragmentSubtitleAiSetting
         binding.editApiKey.setText(settings.translateApiKey)
         binding.editModel.setText(settings.translateModel)
         binding.editCustomPrompt.setText(settings.translateCustomPrompt)
+        refreshTranslateStatus(binding)
+        refreshPromptSummary(binding)
+
+        val hasCustomPrompt = settings.translateCustomPrompt.isNotBlank()
+        setPromptExpanded(binding, expanded = hasCustomPrompt, animate = false)
+        binding.promptToggleRow.setOnClickListener {
+            val next = !binding.promptExpandContainer.isVisible
+            setPromptExpanded(binding, expanded = next, animate = true)
+        }
 
         group.setOnCheckedStateChangeListener { chipGroup, checkedIds ->
             if (suppressPresetCallback) return@setOnCheckedStateChangeListener
@@ -228,6 +277,7 @@ class SubtitleAiSettingsFragment : ViewBindingFragment<FragmentSubtitleAiSetting
                 settings.translateBaseUrl = preset.baseUrl
                 settings.translateModel = preset.defaultModel
             }
+            refreshTranslateStatus(binding)
         }
 
         binding.btnFetchModels.setOnClickListener {
@@ -269,11 +319,14 @@ class SubtitleAiSettingsFragment : ViewBindingFragment<FragmentSubtitleAiSetting
         binding.btnResetPrompt.setOnClickListener {
             binding.editCustomPrompt.setText("")
             settings.translateCustomPrompt = ""
+            refreshPromptSummary(binding)
             requireContext().showToast(getString(R.string.msg_ai_prompt_restored))
         }
 
         binding.btnSaveApi.setOnClickListener {
             val ok = saveTranslateInputs(binding)
+            refreshTranslateStatus(binding)
+            refreshPromptSummary(binding)
             if (ok) {
                 requireContext().showToast(getString(R.string.msg_ai_config_saved))
             } else {
@@ -283,6 +336,8 @@ class SubtitleAiSettingsFragment : ViewBindingFragment<FragmentSubtitleAiSetting
 
         binding.btnTestApi.setOnClickListener {
             val ok = saveTranslateInputs(binding)
+            refreshTranslateStatus(binding)
+            refreshPromptSummary(binding)
             if (!ok) {
                 requireContext().showToast(getString(R.string.err_secure_storage_api_key_failed))
                 return@setOnClickListener
@@ -311,6 +366,44 @@ class SubtitleAiSettingsFragment : ViewBindingFragment<FragmentSubtitleAiSetting
                         )
                 }
             }
+        }
+    }
+
+    private fun refreshTranslateStatus(binding: FragmentSubtitleAiSettingsBinding) {
+        val ctx = requireContext()
+        val configured = settings.isTranslateConfigured
+        binding.translateStatusBadge.text =
+            getString(if (configured) R.string.lbl_configured else R.string.lbl_not_configured)
+        binding.translateStatusBadge.setBackgroundResource(
+            if (configured) R.drawable.bg_cloud_pill_badge else R.drawable.bg_cloud_pill_neutral
+        )
+        binding.translateStatusBadge.setTextColor(
+            ctx.getAttrColorCompat(
+                if (configured) com.google.android.material.R.attr.colorOnPrimaryContainer
+                else com.google.android.material.R.attr.colorOnSurfaceVariant
+            )
+        )
+    }
+
+    private fun refreshPromptSummary(binding: FragmentSubtitleAiSettingsBinding) {
+        val customized = binding.editCustomPrompt.text?.toString().orEmpty().isNotBlank()
+        binding.promptStatusSummary.text =
+            getString(
+                if (customized) R.string.desc_prompt_customized else R.string.desc_prompt_using_default
+            )
+    }
+
+    private fun setPromptExpanded(
+        binding: FragmentSubtitleAiSettingsBinding,
+        expanded: Boolean,
+        animate: Boolean,
+    ) {
+        binding.promptExpandContainer.isVisible = expanded
+        val targetRot = if (expanded) 180f else 0f
+        if (animate) {
+            binding.promptToggleChevron.animate().rotation(targetRot).setDuration(180L).start()
+        } else {
+            binding.promptToggleChevron.rotation = targetRot
         }
     }
 

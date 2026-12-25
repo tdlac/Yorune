@@ -41,8 +41,6 @@ import org.oxycblt.auxio.music.resolve
 import org.oxycblt.auxio.music.resolveNames
 import org.oxycblt.auxio.music.service.MediaSessionUID
 import org.oxycblt.auxio.music.service.toMediaDescription
-import org.oxycblt.auxio.playback.PlaybackSettings
-import org.oxycblt.auxio.playback.lyrics.LyricRepository
 import org.oxycblt.auxio.playback.state.PlaybackStateManager
 import org.oxycblt.auxio.playback.state.Progression
 import org.oxycblt.auxio.playback.state.QueueChange
@@ -66,10 +64,8 @@ private constructor(
     private val bitmapProvider: BitmapProvider,
     private val imageSettings: ImageSettings,
     private val mediaSessionInterface: MediaSessionInterface,
-    private val lyricRepository: LyricRepository,
-    private val playbackSettings: PlaybackSettings,
     private val privacyStore: PrivacyStore,
-) : PlaybackStateManager.Listener, ImageSettings.Listener, PlaybackSettings.Listener {
+) : PlaybackStateManager.Listener, ImageSettings.Listener {
 
     class Factory
     @Inject
@@ -78,8 +74,6 @@ private constructor(
         private val bitmapProvider: BitmapProvider,
         private val imageSettings: ImageSettings,
         private val mediaSessionInterface: MediaSessionInterface,
-        private val lyricRepository: LyricRepository,
-        private val playbackSettings: PlaybackSettings,
         private val privacyStore: PrivacyStore,
     ) {
         fun create(context: Context, foregroundListener: ForegroundListener) =
@@ -90,8 +84,6 @@ private constructor(
                 bitmapProvider,
                 imageSettings,
                 mediaSessionInterface,
-                lyricRepository,
-                playbackSettings,
                 privacyStore,
             )
     }
@@ -104,15 +96,13 @@ private constructor(
     val token: MediaSessionCompat.Token
         get() = mediaSession.sessionToken
 
-    private val _notification =
-        LyricNotificationManager(context, mediaSession, lyricRepository, playbackSettings)
+    private val _notification = LyricNotificationManager(context, mediaSession)
     val notification: ForegroundServiceNotification
         get() = _notification
 
     fun attach() {
         playbackManager.addListener(this)
         imageSettings.registerListener(this)
-        playbackSettings.registerListener(this)
         _notification.setForegroundActive(true)
         mediaSession.apply {
             isActive = true
@@ -144,7 +134,6 @@ private constructor(
         bitmapProvider.release()
         playbackManager.removeListener(this)
         imageSettings.unregisterListener(this)
-        playbackSettings.unregisterListener(this)
         mediaSession.apply {
             isActive = false
             release()
@@ -227,12 +216,6 @@ private constructor(
     override fun onImageSettingsChanged() {
         // Need to reload the metadata cover.
         updateMediaMetadata(playbackManager.currentSong, playbackManager.parent)
-    }
-
-    override fun onNotificationLyricsSettingsChanged() {
-        // Lyric settings changed: rebuild the notification and roll back metadata overrides if
-        // the user turned lyric replacement off.
-        _notification.onLyricSettingsChanged()
     }
 
     // --- MEDIASESSION OVERRIDES ---
